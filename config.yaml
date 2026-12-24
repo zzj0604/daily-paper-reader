@@ -25,3 +25,57 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - tag: switched-ets
+      description: 查找与切换系统、事件触发、数据驱动、zonotope等关键词相关联的论文，优先关注同时包含这些关键词的文章
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: switched systems
+          keyword_cn: 切换系统
+          query: switched systems with mode-dependent dynamics and stability analysis
+        - keyword: event-triggered control
+          keyword_cn: 事件触发控制
+          query: event-triggered control schemes for networked and resource-constrained systems
+        - keyword: data-driven control
+          keyword_cn: 数据驱动控制
+          query: data-driven control design using input-output data without explicit models
+        - keyword: switching signal
+          keyword_cn: 切换信号
+          query: switching signal design and dwell-time constraints in switched systems
+        - keyword: event-triggered observer
+          keyword_cn: 事件触发观测器
+          query: event-triggered state observer design under communication constraints
+        - keyword: zonotope state estimation
+          keyword_cn: zonotope状态估计
+          query: zonotope-based state estimation with bounded disturbances
+      intent_queries:
+        - query: data driven observer and switching law design for event triggered switched systems using zonotopic sets
+          query_cn: 基于zonotope集合的事件触发切换系统数据驱动观测器与切换律设计
+          enabled: true
+          source: manual
+          note: ''
+        - query: >-
+            research papers combining switching systems, event triggered mechanisms, data driven design, and zonotope
+            based set methods
+          query_cn: 同时结合切换系统、事件触发机制、数据驱动设计与zonotope集合方法的论文
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-12-24T11:47:57.935Z'
+source_backends:
+  arxiv:
+    papers_table: arxiv_papers
+    use_vector_rpc: true
+    vector_rpc: match_arxiv_papers
+    vector_rpc_exact: match_arxiv_papers_exact
+    use_bm25_rpc: true
+    bm25_rpc: match_arxiv_papers_bm25
+    sync_table: arxiv_sync_status
+    sync_success_value: success
+    schema: public
+    kind: supabase
+    enabled: true
+    url: https://lyucdwgefyfbmaiopjbk.supabase.co
+    anon_key: sb_publishable_lX-oi64Uxyd7SIVv3_w2Uw_MTOojeKq
