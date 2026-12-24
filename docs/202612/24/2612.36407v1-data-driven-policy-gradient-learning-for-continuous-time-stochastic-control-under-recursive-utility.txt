@@ -1,0 +1,7472 @@
+Title: Data-Driven Policy Gradient Learning for Continuous-Time Stochastic Control under Recursive Utility
+
+URL Source: https://arxiv.org/pdf/2612.36407v1
+
+Published Time: Wed, 23 Dec 2026 02:31:53 GMT
+
+Number of Pages: 44
+
+Markdown Content:
+# Data-Driven Policy Gradient Learning for Continuous-Time Stochastic Control under Recursive Utility 
+
+Lijun Bo ∗ Yijie Huang † Jingfei Wang ‡
+
+Abstract 
+
+This paper develops a model-free reinforcement learning (RL) algorithm for continuous-time stochastic control with recursive utility objective. Unlike the classical additive setting, the objective is given by the initial value of a backward stochastic differential equation (BSDE) whose driver depends on unobservable utility processes. Using the stochastic max-imum principle (SMP), we derive a policy-gradient formula that factorizes the Hamiltonian gradient into a marginal utility process and a Markovian normalized gradient. The former is learned by minimizing a penalized dual objective derived from the dual representation of recursive utility, while the latter is estimated through minimizing a weighted L2 approxi-mation error using an SMP-based perturbation target. These two learning procedures form the inner loops of a policy-gradient algorithm, with an outer loop for policy optimization. We establish the convergence of the algorithm and derive quantitative error estimates that separately characterize the contributions from the two inner loops, numerical differentiation, and Monte Carlo samplings. We further develop a variant based on the unpenalized dual representation to accommodate settings in which the initial utility is unobservable. Finally, numerical experiments demonstrate the effectiveness of the proposed approach. 
+
+Keywords : Recursive utility; continuous-time reinforcement learning; stochastic maximum principle; policy gradient; dual representation; error analysis. 
+
+MSC (2020) : 93E20, 49N80, 60H30, 68T05. 
+
+# 1 Introduction 
+
+Reinforcement learning (RL) uses data gathered through interaction with an environment to improve sequential decisions. In this paper, we study model-free RL for continuous-time stochas-tic control under recursive utility objective, with continuous state and action spaces. Recursive utility evaluates a consumption plan by combining current consumption with a risk-adjusted assessment of future utility. This formulation allows risk aversion and willingness to shift con-sumption across dates to vary independently. In the continuous-time formulation studied here, a backward stochastic differential equation (BSDE) represents this valuation, with preferences specified by its driver, the aggregator . Our objective is to learn an optimal feedback policy from sampled trajectories when the coefficients of the state dynamics are unknown. 
+
+1.1 Literature Review 
+
+Formally, recursive utility evaluates a consumption plan through its continuation value. In the discrete-time formulation of Epstein and Zin [17], the utility at time t satisfies Yt =
+
+> ∗
+
+Email: lijunbo@ustc.edu.cn, School of Mathematics and Statistics, Xidian University, Xi’an, 710126, China. 
+
+> †
+
+Email: yijie.huang@polyu.edu.hk, Department of Applied Mathematics, The Hong Kong Polytechnic Uni-versity, Kowloon, Hong Kong, China. 
+
+> ‡
+
+Email: wjf2104296@mail.ustc.edu.cn, School of Mathematical Sciences, University of Science and Technology of China, Hefei, 230026, China. 
+
+1arXiv:2612.36407v1 [math.OC] 22 Dec 2026 f (ct, μ t(Yt+1 )), where μt is a certainty-equivalent operator that maps the uncertain continu-ation utility Yt+1 to a deterministic equivalent, and f combines this equivalent with current consumption. This recursive structure, which builds on the preferences of Kreps and Por-teus [26], allows risk aversion and the elasticity of intertemporal substitution to be specified separately [18]. The separate roles of risk aversion and intertemporal substitution matter for pricing securi-ties whose payoffs are exposed to consumption risk. Duffie and Epstein [10] derived asset-pricing implications of stochastic differential utility, and Duffie and Skiadas [12] used utility gradients to relate marginal utility to state prices. Recursive formulations also accommodate ambigu-ity aversion and robust control criteria [7, 33]. Schroder and Skiadas [32] derived analytical consumption and portfolio policies for particular specifications of recursive utility. BSDEs provide a way to define continuation utility in continuous time. The stochastic differential utility of Duffie and Epstein [9] is described as the solution to the BSDE given by dY αt = −f (t, X αt , α t, Y αt , Z αt )d t + Zαt dWt, Y αT = g(XαT ),
+
+where the driver f is called the aggregator, g is the terminal payoff, and Y αt is the utility at time t
+
+following the continuation strategy αs on s ∈ [t, T ]. Pardoux and Peng [29] established existence and uniqueness for BSDEs with Lipschitz drivers under suitable integrability conditions. Duffie and Lions [11] characterized stochastic differential utility (SDU) through a partial differential equation (PDE), and the four-step scheme of Ma et al. [27] used a PDE to decouple forward-backward systems under appropriate regularity conditions. In mathematical finance, El Karoui and Quenez [15] used stochastic control to characterize price bounds for contingent claims in incomplete markets. El Karoui et al. [16] provided dual pricing representations for BSDEs with convex generators. With specified dynamics and payoffs, deep BSDE schemes use neural approximations and penalize terminal-condition errors [13, 19]. Deep backward schemes use neural regression across time steps to approximate the solution and its martingale integrand [21]. Recently, RL has attracted increasing attention in continuous-time stochastic control with additive objectives. In particular, continuous-time RL frameworks for regular stochastic control problems, including entropy-regularized exploration, policy-gradient methods, and q-learning, were developed in [22, 24, 34]; while a deterministic policy gradient (DPG) method for this class of continuous time problems was proposed in [6]. More recently, an SMP-based policy-gradient learning framework for additive objectives was introduced in [2, 3], covering both regular stochastic control and optimal stopping problems. RL for stochastic control with recursive utility has also been studied extensively in dis-crete time. Dixon et al. [8] formulated optimal consumption under Epstein-Zin preferences as a Markov decision process and develop a least-squares Q-learning method for a nonlin-ear monotone certainty equivalent. In the context of discrete-time portfolio choice, Chang [5] approximated the continuation certainty equivalent using K-sample Monte Carlo estimates, which are then used to construct value targets and multistep advantage estimates for actor-critic algorithms, including PPO and A2C. In continuous time, Jia [25] developed a martin-gale q-learning method for an exponential risk-sensitive objective by incorporating a quadratic-variation penalty. To the best of our knowledge, our approach is the first work to develop a model-free RL framework for continuous-time stochastic control with a general nonlinear SDU. 
+
+1.2 Our Contributions 
+
+We first explain why existing RL methods based on the Hamilton-Jacobi-Bellman (HJB) equa-tion cannot be directly extended to the SDU setting. In the classical additive reward setting, the continuous-time q-learning framework of Jia and Zhou [22, 24], exploits a martingale charac-terization that relies on running rewards directly observable along sampled trajectories. Under recursive utility, however, the running reward depends on the unobservable utility processes 2(Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ], and thus cannot be directly evaluated even when the aggregator f
+
+is fully known. A similar obstruction arises when extending the HJB-based DPG method of Cheng et al. [6] to recursive utility. The fundamental difficulty therefore lies not in the HJB for-mulation itself, but in the unavailability of the running rewards required by existing HJB-based RL algorithms. This observation motivates a variational approach to policy improvement that bypasses the need to evaluate the running reward along trajectories. Our starting point is the SMP (Peng [30]), which characterizes the sensitivity of the recursive utility with respect to control perturbations. Unlike the additive setting considered in [3], the recursive nature of the utility introduces an additional challenge, as the policy gradient depends on an unobservable marginal-utility process. To overcome this difficulty, we develop a duality-based policy gradient learning framework that combines two inner learning loops with an outer policy optimization loop. The first inner loop learns the marginal-utility process through a dual representation of recursive utility; while the second learns the normalized Hamiltonian gradient using utility variations under perturbed controls. The two learned quantities are then combined to estimate the policy gradient and update the policy parameter. Our main contributions are fourfold. The first contribution is a policy gradient representation for continuous time stochastic con-trol under recursive utility objective. By exploiting the SMP and the Markovian structure of parameterized feedback policies, we establish a factorization of the Hamiltonian action gradient into a marginal-utility process and a deterministic function of time and state. This factorization separates the path-dependent component arising from recursive utility from the Markovian com-ponent needed for policy improvement, providing the mathematical foundation for the proposed learning framework. The second contribution is the development of a model-free policy gradient learning algo-rithm based on this factorization. To learn the unobservable marginal-utility process, we exploit a dual representation of recursive utility and introduce a regularized dual objective with an ex-plicit gradient formula. The resulting dual learning procedure uses only sampled trajectories, observed terminal payoffs and the known aggregator, together with Brownian increments when required. The normalized Hamiltonian gradient is subsequently learned through a weighted approximation problem, whose gradient can be estimated from differences in the observed ini-tial utilities under baseline and perturbed controls. Combining these two learning procedures with a finite-difference approximation of the state sensitivity yields the proposed policy gradient algorithm. The third contribution is a convergence and error analysis of the proposed algorithm. We quantify the learning errors in both inner loops, including the bias introduced by dual regu-larization and its propagation into the Hamiltonian gradient estimation. Under appropriate regularity, approximation and summability conditions, we establish the convergence of objec-tive values and the vanishing of policy gradients. Furthermore, we derive a quantitative error estimate that separates the contributions of policy optimization, dual learning, function ap-proximation and numerical discretization. Sharper error estimates are further obtained when the aggregator is independent of the utility volatility. The fourth contribution is an extension of the proposed learning framework to the setting where the initial recursive utility is not directly observable. By exploiting the unpenalized dual representation, we estimate the utility variations required for policy improvement without re-lying on direct utility observations. This leads to an alternative algorithm with less demanding information requirements, at the expense of additional dual optimization. Although its theoreti-cal convergence remains open, numerical experiments illustrate the effectiveness of the proposed methods and the trade-off between their information requirements and computational costs. The remainder of the paper is organized as follows. Section 2 formulates the recursive-utility control problem and specifies the available observations. Section 3 derives the stochastic maximum principle and the associated policy-gradient formula, while Section 4 develops the 3dual representation and the deflator learning procedure. Section 5 presents the normalized-gradient estimator, the policy update, its Monte Carlo implementation, and the variant for unobservable initial utility. Section 6 establishes convergence results for the main algorithm. Section 7 reports numerical experiments for both z-independent and z-dependent aggregators. Appendix A collects the supporting proofs. 
+
+Notations. We list below some notations that will be used frequently throughout the paper: 
+
+| · | Euclidean norm on Euclidean spaces 
+
+∥h∥∞ The supremum of continuous function h : [0 , T ] × Rd × Rl → Rd
+
+∥X∥Lp ∥X∥Lp := ( E[∫︁ T 
+
+> 0
+
+|Xs|pds]) 1/p for a Rd-valued process X = ( Xt)t∈[0 ,T ]
+
+Lp(Ft) Set of real-valued Ft-measurable r.v.s ξ with E[|ξ|p] < ∞ for t ∈ [0 , T ]
+
+Id Identity matrix with dimension d × d
+
+m Lebesgue measure 
+
+BdR The d-dimensional ball centered at the origin with radius R > 0
+
+# 2 Problem Formulation 
+
+Let T > 0 be a finite terminal horizon and d, l, r ∈ N. Consider a r-dimensional standard Brownian motion W = ( Wt)t∈[0 ,T ] on a complete filtered probability space (Ω , F, F, P) with the reference filtration F = ( Ft)t∈[0 ,T ] satisfying the usual conditions. Denote by U [0 , T ] the collection of Rl-valued F-progressively measurable processes α = ( αt)t∈[0 ,T ] satisfying ∥α∥L2 <
+
+∞. For any α = ( αt)t∈[0 ,T ] ∈ U [0 , T ], the Rd-valued state process Xαt = ( Xαt )t∈[0 ,T ] under control α obeys the following stochastic differential equation (SDE): dXαt = b(t, X αt , α t)d t + σ(t, X αt , α t)d Wt, X0 = ξ ∈ Lp0 (F0), (1) where p0 > 4 and the coefficients ( b, σ ) : [0 , T ] × Rd × Rl → Rd × Rd×r are Borel measurable. We next introduce the stochastic recursive utility (also known as stochastic differential utility, SDU), which is proposed in Duffie and Epstein [9]. Mathematically speaking, for a given admissible control α ∈ U [0 , T ], the associated recursive utility process Y α = ( Y αt )t∈[0 ,T ]
+
+is characterized by the R × Rr-valued solution ( Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ] to the following backward stochastic differential equation (BSDE): dY αt = −f (t, X αt , α t, Y αt , Z αt )d t + Zαt dWt, Y αT = g(XαT ), (2) where, f : [0 , T ] × Rd × Rl × R × Rr → R referred to as the aggregator , depends on the time 
+
+t ∈ [0 , T ], the state x ∈ Rd, the action a ∈ Rl, the utility level y ∈ R and the utility volatility 
+
+z ∈ Rr; while g : Rd → R is the terminal payoff function. Throughout this paper, we assume that the driver f of BSDE (2) is fully known. This assumption is natural from an economic perspective, as the aggregator is a primitive that specifies the agent’s preferences, much like the utility function in the classical expected utility framework. For instance, specifying Epstein-Zin preferences means specifying the functional form of the aggregator f together with its preference parameters. Based on the SDU formulation (2), we define the objective functional as the expectation of initial utility, which is given by 
+
+J(α) := E [Y α 
+
+> 0
+
+] , ∀α ∈ U [0 , T ]. (3) For any t ∈ [0 , T ], Y αt represents the utility, evaluated at time t, of following the continuation 
+
+strategy αs for s ∈ [t, T ], while Zαt is referred to as the volatility of the utility process. Our aim is to maximize the objective functional J(α) over α ∈ U [0 , T ]. 4However, in practice, the agent has no access to the terminal utility function g or the coeffi-cients ( b, σ ) of the state dynamics. Instead, the agent interacts with the environment by explor-ing different policies and improving its policy based on the observed state-action pairs, Brownian increments, terminal utility and initial utility. More precisely, given a time discretization 0 = 
+
+t0 < t 1 < · · · < t NT = T , the information available to the agent under a given policy consists of 
+
+N independent sample trajectories of the form {(Xαtj , α tj , ∆Wtj := Wtj −Wtj−1 , g (XαT ), Y α 
+
+> 0
+
+)}NT
+
+> j=1
+
+.Denote by these N independent samples {(Xαtj ,i , α tj ,i , ∆Wtj ,i , g (XαT,i ), Y α
+
+> 0,i
+
+)}NT 
+
+> j=1
+
+for i = 1 , . . . , N .Notably, the observation of Brownian increments ∆ Wtj for j = 1 , . . . , N T is not required when the aggregator is independent of z-variable, as is the case for the Epstein-Zin aggregator; see Remark 4.7. Based on the observable data, our goal is to learn the optimal Markovian policy αt = α(t, X t)for t ∈ [0 , T ] under the SDU objective (3). To this end, we use a family of parameterized functions uψ : [0 , T ] × Rd → Rl with unknown parameter ψ ∈ Rp to learn α(t, x ) under the objective function on Rp given by 
+
+J (ψ) := E[Y αψ 
+
+> 0
+
+], ∀ψ ∈ Rp −→ sup 
+
+> ψ∈Rp
+
+J (ψ). (4) Here, the parameterized control αψ = ( αψt )t∈[0 ,T ] is given by αψt = uψ(t, X αψ 
+
+> t
+
+) for t ∈ [0 , T ]. We next derive a gradient representation of J (ψ) with respect to the policy parameter ψ that can be evaluated using the observable data. Such a representation enables us to employ a gradient ascent method to search for an optimal parameter ψ∗ ∈ Rp satisfying J (ψ∗) = sup ψ∈Rp J (ψ). 
+
+Remark 2.1. We emphasize that, in the SDU case, even if the aggregator f is fully known, the running reward ft := f (t, X αt , α t, Y αt , Z αt ) can not be directly observed, owing to its dependence on the unobservable solution (Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ] to the BSDE (2) . This prevents the direct implementation of the HJB-based continuous-time RL algorithms, such as the q-learning methods in Jia and Zhou [22, 24] and the deterministic policy gradient (DPG) method in Cheng et al. [6]. Moreover, although our algorithm only requires the initial utility Y αψ 
+
+> 0
+
+to be observed, in some practical situations even Y αψ 
+
+> 0
+
+may be unavailable to the agent. In Subsection 5.3, we discuss a variant of the algorithm for this case by indirectly estimating E[Y α 
+
+> 0
+
+].
+
+We impose the following assumptions on model coefficients throughout the paper. 
+
+Assumption 1. (A1) The functions (b, σ ) : [0 , T ]×Rd ×Rl → Rd ×Rd×r are jointly continuous in (t, x, a ) and are twice continuously differentiable in (x, a ). Moreover, there exists a constant M > 0 such that |∇ (x,a )(b, σ )( t, x, a )|+|∇ 2(x,a )(b, σ )( t, x, a )| ≤ M for all (t, x, a ) ∈
+
+[0 , T ] × Rd × Rl.
+
+(A2) The functions f : [0 , T ] × Rd × Rl × R × Rr → R and g : Rd → R are jointly con-tinuous in (t, x, a, y, z ), concave in (y, z ) and are twice continuously differentiable in 
+
+(x, a, y, z ). Moreover, there exists a constant M > 0 such that |∇ 2(x,a,y,z )f (t, x, a, y, z )| +
+
+|∇ (y,z )f (t, x, a, y, z )| + |∇ 2
+
+> x
+
+g(x)| ≤ M for all (t, x, a, y, z ) ∈ [0 , T ] × Rd × Rl × R × Rr.
+
+(A3) For ψ ∈ Rp, the parameterized function uψ : [0 , T ] × Rd → Rl is jointly continuous in 
+
+(t, x ) and is twice continuously differentiable in x ∈ Rd. Moreover, there exists a mapping 
+
+M1 : [0 , T ] → (0 , ∞) satisfying ∫︁ T 
+
+> 0
+
+|M1(t)|4dt < ∞ such that |uψ(t, 0) | + |∇ xuψ(t, x )| +
+
+|∇ 2
+
+> x
+
+uψ(t, x )| ≤ M1(t) for all (ψ, t, x ) ∈ Rp × [0 , T ] × Rd. Furthermore, assume that uψ(t, x )
+
+is also continuously differentiable in ψ ∈ Rp for every (t, x ) ∈ [0 , T ] × Rd, and there exists a constant M > 0 such that, for any (t, x ) ∈ [0 , T ] × Rd and ψ1, ψ 2 ∈ Rp,⃓⃓⃓ 
+
+uψ1
+
+(t, x ) − uψ2
+
+(t, x )⃓⃓⃓ +⃓⃓⃓ ∇xuψ1
+
+(t, x ) − ∇ xuψ2
+
+(t, x )⃓⃓⃓ 
+
+5+⃓⃓⃓ ∇ψuψ1
+
+(t, x ) − ∇ ψuψ2
+
+(t, x )⃓⃓⃓ ≤ M (1 + |x|)⃓⃓ ψ1 − ψ2⃓⃓ .
+
+In addition, assume that |∇ ψuψ(t, x )| ≤ M (1 + |x|) for all (ψ, t, x ) ∈ Rp × [0 , T ] × Rd.
+
+Remark 2.2. In the theory of SDU, the aggregator f is assumed to be non-increasing in y,i.e., f (t, x, a, y, z ) ≤ f (t, x, a, y ′, z ) for all y ≥ y′ under an arbitrary fixed (t, x, a, z ) ∈ [0 , T ] ×
+
+Rd × Rl × Rr. This ensures that the utility functional is monotone w.r.t. the terminal payoff (see Duffie and Epstein [9] and EI Karoui et al. [16] for details). Since this condition is not used in the subsequent derivation, we do not incorperate it among our assumptions. 
+
+For a parameterized function uψ : [0 , T ] × Rd → Rl satisfying Assumption 1-(A3) above, the corresponding parameterized state-utility process is given by 
+
+⎧⎨⎩
+
+dXαψ 
+
+> t
+
+= b(t, X αψ 
+
+> t
+
+, α ψt )d t + σ(t, X αψ 
+
+> t
+
+, α ψt )d Wt, Xαψ 
+
+> 0
+
+= ξ, 
+
+dY αψ 
+
+> t
+
+= −f (t, X αψ 
+
+> t
+
+, α ψt , Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)d t + Zαψ 
+
+> t
+
+dWt, Y αψ 
+
+> T
+
+= g(Xαψ 
+
+> T
+
+).
+
+(5) Similar as Lemma 2.1 in Bo et al. [3], we provide the following priori moment estimates for 
+
+Xαψ
+
+= ( Xαψ 
+
+> t
+
+)t∈[0 ,T ], whose proof is omitted. 
+
+Lemma 2.3. Let Assumption 1 hold. There exists a constant C > 0 depending only on T and 
+
+M introduced in Assumption 1 such that E[sup t∈[0 ,T ] |Xαψ 
+
+> t
+
+|p0 ] ≤ C{1 + E [|ξ|p0 ]} for all ψ ∈ Rp.
+
+Based on Lemma 2.3, we establish the well-posedness of the optimization problem (4), whose proof is delegated to Appendix A. 
+
+Lemma 2.4. Let Assumption 1 hold. Then, it holds that 
+
+sup 
+
+> ψ∈Rp
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Y αψ
+
+> t
+
+⃓⃓⃓ 
+
+> p02
+
++∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ Zαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p02
+
+dt]︄ < ∞. (6) 
+
+As a result, we have sup ψ∈Rp J (ψ) = sup ψ∈Rp E[Y αψ 
+
+> 0
+
+] < ∞.
+
+Now, we show that, under any parameterized feedback policy αψ, the utility process Y αψ
+
+as well as its associated volatility process Zαψ
+
+defined in (5) admits a decoupling field, which will play a crucial role in our subsequent analysis. The proof is deferred to Appendix A. 
+
+Lemma 2.5 (Decoupling Field of Utility Process) . Let Assumption 1 hold and ψ ∈ Rp be fixed. Then, the FBSDE (5) admits a jointly continuous decoupling field V ψ : [0 , T ] × Rd → R that is continuously differentiable in x ∈ Rd. More precisely, with αψt = uψ(t, X αψ 
+
+> t
+
+), it holds that, 
+
+dt × dP-a.s. 
+
+Y αψ 
+
+> t
+
+= V ψ(t, X αψ 
+
+> t
+
+), Zαψ 
+
+> t
+
+= σ(t, X αψ 
+
+> t
+
+, u ψ(t, X αψ 
+
+> t
+
+)) ⊤∇xV ψ(t, X αψ 
+
+> t
+
+). (7) 
+
+Furthermore, there exists a constant C > 0 depending only on T and M introduced in Assump-tion 1 such that, for any (t, x ) ∈ [0 , T ] × Rd,
+
+|V ψ(t, x )| ≤ C(1 + |x|2), |∇ xV ψ(t, x )| ≤ C(1 + |x|). (8) 
+
+# 3 The SMP-based RL under SDU 
+
+In this section, we propose a stochastic maximum principle (SMP)-based reinforcement learning (RL) method for the continuous-time stochastic control problem (3) under SDU (2). 63.1 Derivation of SMP for SDU 
+
+To simplify the notation, we write ηαt := ( t, X αt , α t) for t ∈ [0 , T ]. For any admissible controls 
+
+α, β ∈ U [0 , T ], define the perturbed policy αϵ := α+ϵβ with ϵ ∈ [0 , 1]. Obviously, αϵ ∈ U [0 , T ]. Let ( Xαϵ
+
+, Y αϵ
+
+, Z αϵ
+
+) = ( Xαϵ 
+
+> t
+
+, Y αϵ 
+
+> t
+
+, Z αϵ 
+
+> t
+
+)t∈[0 ,T ] be the solution of FBSDE (1)-(2) under αϵ. We first introduce the first variation processes in the following lemma, whose proof is delegated to Appendix A. 
+
+Lemma 3.1 (First Variation Processes) . Let Assumption 1 hold. Then, the following linear system of FBSDE given by 
+
+dΞ t =[︁ (∇xb(ηαt )) ⊤Ξt + ( ∇ab(ηαt )) ⊤βt]︁ dt +[︁ (∇xσ(ηαt )) ⊤Ξt + ( ∇aσ(ηαt )) ⊤βt]︁ dWt, Ξ0 = 0 ,
+
+dγt = −[︁ ∂yf (ηαt , Y αt , Z αt ) γt + ∇z f (ηαt , Y αt , Z αt )⊤ζt + ∇xf (ηαt , Y αt , Z αt )⊤Ξt (9) + ∇af (ηαt , Y αt , Z αt )⊤βt]︁ dt + ζ⊤ 
+
+> t
+
+dWt, γT = ( ∇xg(XαT )) ⊤ΞT
+
+admits a unique solution (Ξ , γ, ζ ) = (Ξ t, γ t, ζ t)t∈[0 ,T ]. Moreover, it holds that 
+
+lim  
+
+> ϵ→0
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+(︄⃓⃓⃓⃓ 
+
+Xαϵ 
+
+> t
+
+− Xαt
+
+ϵ − Ξt⃓⃓⃓⃓ 
+
+> 2
+
++⃓⃓⃓⃓ Y αϵ 
+
+> t
+
+− Y αt
+
+ϵ − γt⃓⃓⃓⃓ 
+
+> 2
+
+)︄ 
+
++∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓⃓ 
+
+Zαϵ 
+
+> t
+
+− Zαt
+
+ϵ − ζt⃓⃓⃓⃓ 
+
+> 2
+
+dt]︄ = 0 . (10) 
+
+Consequently, lim  
+
+> ϵ→0
+> J(αϵ)−J(α)
+> ϵ
+
+= E[γ0].
+
+We next state the following auxiliary result (cf. Proposition 6.2.1 in Pham [31]). 
+
+Lemma 3.2 (Linear BSDE Duality) . Let ρ = ( ρt)t∈[0 ,T ] be a bounded scalar adapted process, 
+
+θ = ( θt)t∈[0 ,T ] a bounded Rr-valued adapted process and δ = ( δt)t∈[0 ,T ] an adapted scalar process satisfying ∥δ∥L2 < ∞. Consider the linear BSDE given by dYt = −[ρtYt + θ⊤ 
+
+> t
+
+Zt + δt]d t + Z⊤ 
+
+> t
+
+dWt
+
+with terminal data YT = ξ ∈ L2(FT ). Let the scalar adapted process Λ = (Λ t)t∈[0 ,T ] satisfy the forward linear SDE dΛ t = Λ t(ρtdt + θ⊤ 
+
+> t
+
+dWt) with initial data Λ0 = 1 . Then, it holds that 
+
+Y0 = E[︃ ΛT ξ +∫︂ 
+
+> T
+> 0
+
+Λt δtdt]︃ . (11) 
+
+Remark 3.3. The process Λ = (Λ t)t∈[0 ,T ] is termed as the so-called marginal value (in units of Y0) of a unit of the terminal payoff. In fact, we have from (11) that the Gateaux derivative of Y0 w.r.t. ξ is just ΛT , and hence the marginal value at time 0 of the utility level Yt is Λt by time consistency. 
+
+Apply Lemma 3.2 to the linearized BSDE (9) by taking ρt = ∂yf (ηαt , Y αt , Z αt ), θt = ∇z f (ηαt , Y αt , Z αt ), 
+
+δt = ( ∇xf (ηαt , Y αt , Z αt )) ⊤Ξt +( ∇af (ηαt , Y αt , Z αt )) ⊤βt for t ∈ [0 , T ], and ξ = ( ∇xg(XαT )) ⊤ΞT . The resulting Λ α = (Λ αt )t∈[0 ,T ] is the forward adjoint (called the marginal-utility process ), which solves the following SDE using Lemma 3.2: dΛ αt = Λ αt[︂ ∂yf (ηαt , Y αt , Z αt )d t + ∇z f (ηαt , Y αt , Z αt )⊤dWt]︂ , Λ0 = 1 . (12) This is equivalent to Λαt = exp [︃∫︂ 
+
+> t
+> 0
+
+(∂yf (ηαs , Y αs , Z αs ) − 12 |∇ z f (ηαs , Y αs , Z αs )|2)d s +∫︂ 
+
+> t
+> 0
+
+∇z f (ηαs , Y αs , Z αs )⊤dWs]︃ . (13) Then, the representation (11) in Lemma 3.2 yields that 
+
+γ0 = E[︄ ΛαT (∇xg(XT )) ⊤ΞT +∫︂ 
+
+> T
+> 0
+
+Λαt(︁ (∇xf (ηαt , Y αt , Z αt )) ⊤Ξt + ( ∇af (ηαt , Y αt , Z αt )) ⊤βt)︁ dt]︄ . (14) 
+
+7We further introduce the adjoint processes ( P α, Q α) = ( P αt , Q αt )t∈[0 ,T ] which is the Rd × Rd×r-valued solution to the following BSDE: dP αt = −[︂ ∇xb(ηαt )P αt + ∇xσ(ηαt )⊤Qαt + Λ αt ∇xf (ηαt , Y αt , Z αt )]︂ dt + Qαt dWt,P αT = Λ αT ∇xg(XαT ). (15) The next lemma establishes the stability of the processes ( Xα, Y α, Z α, Λα, P α, Z α) with respect to control α ∈ U [0 , T ], whose proof is delegated to Appendix A. 
+
+Lemma 3.4 (Stability w.r.t. Control) . Let Assumption 1-(A1) and (A2) hold. Consider an ar-bitrary pair of controls α1, α 2 ∈ U [0 , T ] with ∥α1−α2∥L4 < ∞. Denote by (Xi, Y i, Z i, Λi, P i, Q i)
+
+the state, utility, deflator and adjoint processes evaluated along control αi (i = 1 , 2). Set 
+
+δ := α1 −α2, ∆X := X1 −X2, ∆Y := Y 1 −Y 2, ∆Z := Z1 −Z2, ∆Λ := Λ 1 −Λ2, ∆P := P 1 −P 2
+
+and ∆Q := Q1 − Q2. Then, there exists a constant C = C(T, M ) > 0 such that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Xt|2]︄ + E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Yt|2 +∫︂ 
+
+> T
+> 0
+
+|∆Zt|2dt]︄ 
+
++ E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Λ t|2]︄ + E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Pt|2 +∫︂ 
+
+> T
+> 0
+
+|∆Qt|2dt]︄ ≤ C∥δ∥2 
+
+> L4
+
+. (16) Next, we can present the variational identity and associated SMP based on the SDU, which is described as the following theorem: 
+
+Theorem 3.5 (Variational Identity and SMP) . Let Assumption 1 hold. Then, for any admis-sible controls direction α, β ∈ U [0 , T ], as ϵ → 0,
+
+J(αϵ) − J(α)
+
+ϵ = E[︃∫︂ 
+
+> T
+> 0
+
+∇aH(t, X αt , α t, Y αt , Z αt , P αt , Q αt , Λαt )⊤βtdt]︃ + O(ϵ∥β∥2 
+
+> L4
+
+), (17) 
+
+where, the term O(ϵ∥β∥2 
+
+> L4
+
+) denotes a remainder whose absolute value is bounded by Cϵ ∥β∥2
+
+> L4
+
+for some constant C > 0 independent of (ϵ, β ). The Hamiltonian H : [0 , T ] × Rd × Rl × R ×
+
+Rr × Rd × Rd×r × R → R is defined by 
+
+H(t, x, a, y, z, p, q, λ ) := p⊤b(t, x, a ) + tr( q⊤σ(t, x, a )) + λf (t, x, a, y, z ). (18) 
+
+The function ∇aH(t, x, a, y, z, p, q, λ ) is the gradient of the Hamiltonian in the action variable 
+
+a, which is given by 
+
+∇aH(t, x, a, y, z, p, q, λ ) = ∇ab(t, x, a ) p + ∇aσ(t, x, a )⊤q + λ ∇af (t, x, a, y, z ). (19) 
+
+Furthermore, if α∗ ∈ U [0 , T ] is optimal with the corresponding state-utility process (Xα∗
+
+, Y α∗
+
+, Z α∗
+
+) = (Xα∗ 
+
+> t
+
+, Y α∗ 
+
+> t
+
+, Z α∗ 
+
+> t
+
+)t∈[0 ,T ] and the adjoint process (Λ α∗
+
+, P α∗
+
+, Q α∗
+
+) = (Λ α∗ 
+
+> t
+
+, P α∗ 
+
+> t
+
+, Q α∗ 
+
+> T
+
+)t∈[0 ,T ] evaluated along α∗, then, dt × dP-a.s. 
+
+∇aH(t, X α∗ 
+
+> t
+
+, α ∗ 
+
+> t
+
+, Y α∗ 
+
+> t
+
+, Z α∗ 
+
+> t
+
+, P α∗ 
+
+> t
+
+, Q α∗ 
+
+> t
+
+, Λα∗ 
+
+> t
+
+) = 0 . (20) 
+
+Proof. We first establish the variational identity (17). To this end, applying the integration-by-parts formula to the state variation Ξ = (Ξ t)t∈[0 ,T ] and its adjoint process P α = ( P αt )t∈[0 ,T ], we obtain d(( P αt )⊤Ξt) = (︂ P α⊤ 
+
+> t
+
+(∇ab(ηαt )) ⊤βt + tr (︁ Qα⊤ 
+
+> t
+
+(∇aσ(ηαt )) ⊤βt)︁ − Λαt (∇xf (ηαt , Y αt , Z αt )) ⊤Ξt)︂ dt
+
++[︂ (Qαt )⊤Ξt + (( ∇xσ(ηαt )) ⊤Ξt)⊤P αt + (( ∇aσ(ηαt )) ⊤βt)⊤P αt]︂ dWt. (21) 8Recalling that P αT = Λ αT ∇xg(XαT ) and Ξ 0 = 0, and integrating (21) over [0 , T ], we obtain 
+
+E[︂ ΛαT (∇xg(XαT )) ⊤ΞT]︂ (22) = E[︃∫︂ 
+
+> T
+> 0
+
+(︂ (P αt )⊤(∇ab(ηαt )) ⊤βt + tr (︂ (Qαt )⊤(∇aσ(ηαt )) ⊤βt)︂ − Λαt (∇xf (ηαt , Y αt , Z αt )) ⊤Ξt)︂ dt]︃ .
+
+Combining (14) and (22), we further deduce that 
+
+γ0 = E[︂ ΛαT (∇xg(XαT )) ⊤ΞT]︂ + E[︃∫︂ 
+
+> T
+> 0
+
+Λt(︂ (∇xf (ηαt , Y αt , Z αt )) ⊤Ξt + ( ∇af (ηαt , Y αt , Z αt )) ⊤βt)︂ dt]︃ 
+
+= E[︃∫︂ 
+
+> T
+> 0
+
+(︂ ∇ab(ηαt )P αt + ∇aσ(ηαt )⊤Qαt + Λ αt ∇af (ηαt , Y αt , Z αt ))︂ ⊤
+
+βtdt]︃ . (23) By using (19), the equality (23) yields γ0 = E[∫︁ T 
+
+> 0
+
+∇aH(ηαt , Y αt , Z αt , P αt , Q αt , Λαt )⊤βtdt]. We next establish the order of the remainder. Let β ∈ U [0 , T ] satisfy E∫︁ T 
+
+> 0
+
+|βt|4dt < ∞,and suppose that αs := α + sβ ∈ U [0 , T ] for every s ∈ [0 , 1]. Applying the variational identity (17) with αs as the reference control and β as the perturbation direction, with all processes evaluated along αs, gives dds J(αs) = E[︃∫︂ 
+
+> T
+> 0
+
+∇aH(t, X αs 
+
+> t
+
+, α st , Y αs 
+
+> t
+
+, Z αs 
+
+> t
+
+, P αs 
+
+> t
+
+, Q αs 
+
+> t
+
+, Λαs 
+
+> t
+
+)⊤βtdt]︃ . (24) Consequently, by the fundamental theorem of calculus, J(α + ϵβ ) − J(α) = ∫︁ ϵ 
+
+> 0dds
+
+J(αs)d s, and hence 
+
+J(α + ϵβ ) − J(α)
+
+ϵ − E[︃∫︂ 
+
+> T
+> 0
+
+∇aH(t, α t)⊤βtdt]︃ 
+
+= 1
+
+ϵ∫︂ 
+
+> ϵ
+> 0
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(∇aH(t, α st ) − ∇ aH(t, α t)) ⊤βtdt]︃ ds (25) with notations defined by ∇aH(t, α st ) := ∇aH(t, X αs 
+
+> t
+
+, α st , Y αs 
+
+> t
+
+, Z αs 
+
+> t
+
+, P αs 
+
+> t
+
+, Q αs 
+
+> t
+
+, Λαs 
+
+> t
+
+) and ∇aH(t, α t) := 
+
+∇aH(t, X αt , α t, Y αt , Z αt , P αt , Q αt , Λαt ). By Lemma 3.4 and the Lipschitz continuity of ∇a(b, σ, f ) in ( x, a, y, z ), which follows from (A1)–(A2) of Assumption 1, there exists a constant C > 0 (depending only on T, M ) such that, for all s ∈ [0 , 1], 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+|∇ aH(t, α st ) − ∇ aH(t, α t)|2dt]︃ ≤ Cs 2 ∥β∥2 
+
+> L4
+
+. (26) Substituting (26) into (25) and applying the Cauchy-Schwarz inequality, we obtain, as ϵ → 0, ⃓⃓⃓⃓ 
+
+J(α + ϵβ ) − J(α)
+
+ϵ − E[︃∫︂ 
+
+> T
+> 0
+
+∇aH(t, α t)⊤βtdt]︃⃓⃓⃓⃓ ≤ Cϵ ∥β∥2 
+
+> L4
+
+, (27) which establishes the required O(ϵ) remainder estimate for the perturbation formula (57). Finally, we prove the necessary optimality condition. Fix an arbitrary admissible perturba-tion direction β ∈ U [0 , T ]. Since α∗ is optimal, we have J(α∗ + ϵβ ) ≤ J(α∗) for every ϵ ∈ [0 , 1] such that α∗+ϵβ ∈ U [0 , T ]. It follows that the right derivative at ϵ = 0 is nonpositive. In view of the variational identity (17), we therefore obtain E[∫︁ T 
+
+> 0
+
+∇aH(ηα∗ 
+
+> t
+
+, Y α∗ 
+
+> t
+
+, Z α∗ 
+
+> t
+
+, P α∗ 
+
+> t
+
+, Q α∗ 
+
+> t
+
+, Λα∗ 
+
+> t
+
+)⊤βtdt] ≤
+
+0 for every admissible perturbation direction β. This yields the first-order necessary condition (20), and completes the proof. 9Remark 3.6 (Sufficient Conditions) . Let α∗ ∈ U [0 , T ] and the corresponding state-utility process (Xα∗
+
+, Y α∗
+
+, Z α∗
+
+) = ( Xα∗ 
+
+> t
+
+, Y α∗ 
+
+> t
+
+, Z α∗ 
+
+> t
+
+)t∈[0 ,T ] satisfy (1) -(2) under this control α∗. Consider the triple process (Λ α∗
+
+, P α∗
+
+, Q α∗
+
+) = (Λ α∗ 
+
+> t
+
+, P α∗ 
+
+> t
+
+, Q α∗ 
+
+> t
+
+)t∈[0 ,T ] which solves (12) and (15) . Assume in addition that (i) b, σ are affine in (x, a ) ∈ Rd × Rl; (ii) the aggregator f is concave in 
+
+(x, a, y, z ) ∈ Rd × Rl × Rd × Rd×r jointly, and the terminal reward function g is concave in 
+
+x ∈ Rd. If they satisfy the maximum condition (20) in Theorem 3.5, then α∗ ∈ U [0 , T ] is optimal. In fact, for any admissible β ∈ U [0 , T ], we define ϕ(ϵ) := J(α∗ + ϵ(β − α)) for any 
+
+ϵ ∈ [0 , 1] . Then, under conditions (i) and (ii), the mapping ϕ is concave on [0 , 1] , and hence 
+
+J(β) − J(α∗) = ϕ(1) − ϕ(0) ≤ ϕ′(0) . However, ϕ′(0) = ddϵ J(α∗ + ϵ(β − α∗)) |ϵ=0 ≤ 0 by using 
+
+(17) and the maximum condition (20) . Consequently, J(β) ≤ J(α∗) for all β ∈ U [0 , T ]. Here, we used the fact that marginal-utility process Λα = (Λ αt )t∈[0 ,T ] is positive in terms of (13) .
+
+Note that the Hamiltonian gradient part in (17) depends not only on the time and state (t, X αt ), but also on the processes ( Y αt , Z αt , P αt , Q αt ). For the purpose of RL, we seek to represent the Hamiltonian gradient in terms of time and state alone. Using the decoupling field for the utility BSDE, we show that the adjoint BSDE, after normalization by the marginal utility weight Λαψ
+
+, admits a Markovian representation. 
+
+Lemma 3.7 (Decoupling Field of Adjoint Process) . Let Assumption 1 hold and fix ψ ∈ Rp.Define the following Rd × Rd×r-valued processes ( ˆP αψ
+
+, ˆQαψ
+
+) = ( ˆP αψ 
+
+> t
+
+, ˆQαψ 
+
+> t
+
+)t∈[0 ,T ] by 
+
+ˆP αψ 
+
+> t
+
+:= P αψ
+
+> t
+
+Λαψ
+
+> t
+
+, ˆQαψ 
+
+> t
+
+:= Qαψ
+
+> t
+
+Λαψ
+
+> t
+
+− ˆP αψ 
+
+> t
+
+∇z f (ηαψ 
+
+> t
+
+, Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)⊤, ∀t ∈ [0 , T ].
+
+Then, the pair of processes ( ˆP αψ
+
+, ˆQαψ
+
+) = ( ˆP αψ 
+
+> t
+
+, ˆQαψ 
+
+> t
+
+)t∈[0 ,T ] satisfies the following normalized adjoint BSDE given by 
+
+d ˆP αψ 
+
+> t
+
+= − ˆF ψ(t, X αψ 
+
+> t
+
+, α ψt , ˆP αψ 
+
+> t
+
+, ˆQαψ 
+
+> t
+
+) d t + ˆQαψ 
+
+> t
+
+dWt, ˆP αψ 
+
+> T
+
+= ∇g(Xαψ 
+
+> T
+
+). (28) 
+
+Here, the driver ˆF ψ : [0 , T ] × Rd × Rl × Rd × Rd×r → Rd is defined by 
+
+ˆF ψ(t, x, a, ˆp, ˆq) := ∇xb(t, x, a ) ˆ p + ( ∇xσ(t, x, a )) ⊤(︂ ˆq + ˆ p ∇z f (t, x, a, V ψ(t, x ), ˆz)⊤)︂ 
+
++ ∇yf (t, x, a, V ψ(t, x ), ˆz) ˆ p + ˆ q ∇z f (t, x, a, V ψ(t, x ), ˆz)+ ∇xf (t, x, a, V ψ(t, x ), ˆz), (29) 
+
+where, V ψ(t, x ) is the decoupling field given in Lemma 2.5 and ˆz := σ⊤(t, x, a )∇xV ψ(t, x ).Consequently, there exists a jointly continuous decoupling field vψ : [0 , T ] × Rd → Rd that is continuously differentiable in x ∈ Rd such that, dt × dP-a.s. 
+
+ˆP αψ 
+
+> t
+
+= vψ(t, X αψ 
+
+> t
+
+), ˆQαψ 
+
+> t
+
+= ( ∇xvψ(t, x )) ⊤σ(t, x, u ψ(t, x )) . (30) 
+
+Furthermore, there exists a constant C > 0 depending only on T and M introduced in Assump-tion 1 such that, for any (t, x ) ∈ [0 , T ] × Rd,
+
+|vψ(t, x )| + |∇ xvψ(t, x )| ≤ C(1 + |x|). (31) By applying Lemma 2.5 and Lemma 3.7, we can finally interprete the Hamiltonian gradient 
+
+∇aH as a deterministic function of ( t, X αψ 
+
+> t
+
+, Λαψ 
+
+> t
+
+) for every parameter ψ ∈ Rp.
+
+Proposition 3.8 (Hamiltonian Gradient Factorization) . Let Assumption 1 hold. Then, for any 
+
+ψ ∈ Rp, the Hamiltonian gradient admits the following factorization, dt × dP-a.s. 
+
+∇aH(t, X αψ 
+
+> t
+
+, α ψt , Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+, P αψ 
+
+> t
+
+, Q αψ 
+
+> t
+
+, Λαψ 
+
+> t
+
+) = Λ αψ 
+
+> t
+
+Φψ(t, X αψ 
+
+> t
+
+), (32) 10 where the function Φψ(t, x ) is given by, for any (t, x ) ∈ [0 , T ] × Rd,
+
+Φψ (t, x ) = ∇aA(︁ t, x, u ψ (t, x ), V ψ (t, x ), σ (t, x, u ψ (t, x )) ⊤∇xV ψ (t, x ), v ψ (t, x ), (∇xvψ (t, x )) ⊤σ(t, x, u ψ (t, x )) + vψ (t, x )∇z f (t, x, u ψ (t, x ), V ψ (t, x ), σ ⊤(t, x, u ψ (t, x ))( ∇xV ψ (t, x )) ⊤).
+
+Here, V ψ and vψ are the decoupling fields provided in Lemma 2.5 and Lemma 3.7. The so-called the advantage rate function A : [0 , T ] × Rd × Rl × R × Rr × Rd × Rd×r → R is defined by 
+
+A(t, x, a, y, z, p, q ) := b(t, x, a )⊤p + tr( σ(t, x, a )⊤q) + f (t, x, a, y, z ).Proof. The desired result follows directly from Lemma 2.5, Lemma 3.7 and the representation of Hamiltonian gradient (19). 
+
+3.2 The Policy Gradient Formula 
+
+In this subsection, we derive the policy gradient formula based on the SMP. The following result provides an exact representation of the gradient of parameterized objective function. 
+
+Proposition 3.9. Let Assumption 1 hold. Then, for any ψ ∈ Rp,
+
+∇ψJ (ψ) = E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> t
+
+(︁ ∇ψuψ(t, X αψ 
+
+> t
+
+) + ∇ψXαψ 
+
+> t
+
+∇xuψ(t, X αψ 
+
+> t
+
+))︁ Φψ(t, X t)d t]︃ . (33) 
+
+Here, the gradient process ∇ψXuψ
+
+= ( ∇ψXuψ 
+
+> t
+
+)t∈[0 ,T ] solves the following linearized SDE that 
+
+∇ψXuψ 
+
+> 0
+
+= 0 and 
+
+d( ∇ψXαψ 
+
+> t
+
+) = [︁ ∇ψXαψ 
+
+> t
+
+(∇xb(ηαψ 
+
+> t
+
+) + ∇xuψ(t, X αψ 
+
+> t
+
+)∇ab(ηαψ 
+
+> t
+
+)) + ∇ψuψ(t, X αψ 
+
+> t
+
+)∇ab(ηαψ 
+
+> t
+
+)]︁ dt
+
++[︁ ∇ψXαψ 
+
+> t
+
+(∇xσ(ηαψ 
+
+> t
+
+) + ∇xuψ(t, X αψ 
+
+> t
+
+)∇aσ(ηαψ 
+
+> t
+
+)) + ∇ψuψ(t, X αψ 
+
+> t
+
+)∇aσ(ηαψ 
+
+> t
+
+)]︁ dWt. (34) 
+
+Proof. By the chain rule, the gradient of ψ → J (ψ) is the gradient of α → J(α) in the direction of the total parameter sensitivity ∇ψuψ(t, X uψ 
+
+> t
+
+) + ∇xuψ(t, X uψ 
+
+> t
+
+)∇ψXuψ 
+
+> t
+
+. Then, the desired gradient formula (33) follows from (17) and (32). 
+
+Remark 3.10. Compared with the additive case as in Bo et al. [3], two new difficulties arise from the SDU. 
+
+• Lack of a Markovian decoupling representation for Λα = (Λ αt )t∈[0 ,T ]. In the additive case, we have ∂yf ≡ ∇z f ≡ 0, Λαt ≡ 1 by (32) , and the adjoint process equals the value-function gradient, i.e., P αψ 
+
+> t
+
+= vψ(t, X t) for t ∈ [0 , T ]. Consequently, 
+
+∇aH itself is a deterministic function of (t, x ) and can be learned as a static function (cf. Lemma 3.2 and Eq. (15) in [3]). However, in the recursive utility case, Λα =(Λ αt )t∈[0 ,T ] is a stochastic exponential (a genuine path functional), and hence the gra-dient ∇aH(t, X αψ 
+
+> t
+
+, α ψt , Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+, P αψ 
+
+> t
+
+, Q αψ 
+
+> t
+
+, Λαψ 
+
+> t
+
+) = Λ αψ 
+
+> t
+
+Φψ(t, X αψ 
+
+> t
+
+) is not a function of 
+
+(t, X αψ 
+
+> t
+
+) alone. Hence, the direct learning of the Hamiltonian gradient in the additive case is no longer applicable. This also explains why the unweighted deterministic policy gradient (without Λα) cannot be directly extended to the recursive utility setting. 
+
+• Unobservability of the marginal utility process Λα = (Λ αt )t∈[0 ,T ]. The process 
+
+Λα = (Λ αt )t∈[0 ,T ] represents the marginal utility (the utility gradient ∂Y α 
+
+> 0
+
+/∂Y αt ), connected to the value process (Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ] through ∂yf and ∇z f . Although the ag-gregator f is fully known, the pair (Y α, Z α) is not directly observable at intermediate times. Consequently, Λα can not be computed directly from the available trajectory data and must instead be learned. Developing a data-driven method for learning this marginal utility process is the objective of Section 4. 
+
+11 4 The Dual Formulation and Learning Λα
+
+As discussed in the preceding section, implementing the SMP-based policy gradient method requires the unobserved marginal utility process Λ α. In this section, we derive a dual represen-tation of recursive utility and use it to construct a data-driven method for learning Λ α.
+
+4.1 The Dual Representation 
+
+Let ( t, x, a ) ∈ [0 , T ] × Rd × Rl. Recall that f (t, x, a, y, z ) is concave in ( y, z ) ∈ R × Rr in Assumption 1, the sign associated with risk-averse recursive utility. For a dual slope ( μ, ν ) ∈
+
+R × Rr, define the concave conjugate of f in ( y, z ) as follows: 
+
+f †(t, x, a, μ, ν ) := sup 
+
+> (y,z )∈R×Rr
+
+{f (t, x, a, y, z ) − μy − ν⊤z}. (35) The effective domain of f † is dom( f †) := {(t, x, a, μ, ν ) ∈ [0 , T ] × Rd × Rl × R × Rr; −∞ <f †(t, x, a, μ, ν ) < ∞} . The bound on the utility gradient in Assumption 1 implies dom( f †) ⊂
+
+[0 , T ] × Rd × Rl × { (μ, ν ) ∈ R × Rr; |μ|2 + |ν|2 ≤ M 2}, where M > 0 is the constant in that assumption. For ( t, x, a, μ, ν ) ∈ [0 , T ]×Rd ×Rl ×R×Rr, write the Fenchel maximizer, whenever it is well defined, by (y∗, z ∗)( t, x, a, μ, ν ) := arg max 
+
+> (y,z )∈R×Rr
+
+{f (t, x, a, y, z ) − μy − ν⊤z}. (36) The next lemma states when the Fenchel maximizer is well defined and continuous. Its proof is reported in Appendix A. 
+
+Lemma 4.1. Let Assumption 1 hold. For any (t, x, a ) ∈ [0 , T ]×Rd×Rl and (μ, ν ) ∈ int dom( f †),the function (y, z ) → f (t, x, a, y, z ) − μy − ν⊤z attains its maximum at some point (y∗, z ∗) = (y∗, z ∗)( t, x, a, μ, ν ), which satisfies that 
+
+∇(y,z )f (t, x, a, y ∗, z ∗) = ( μ, ν ), f †(t, x, a, μ, ν ) = f (t, x, a, y ∗, z ∗) − μy ∗ − ν⊤z∗. (37) 
+
+Furthermore, the argmax correspondence (t, x, a, μ, ν ) ↦ → arg max (y,z ){f (t, x, a, y, z ) − μy − ν⊤z}
+
+is upper hemicontinuous. 
+
+Assumption 1-(A2) bounds the norm of ∇(y,z )f by M . In view of (37), let Π M be the set of 
+
+R × Rr-valued, F-adapted processes ( K, L ) = ( Kt, L t)t∈[0 ,T ] satisfying sup t∈[0 ,T ] |(Kt, L t)| ≤ M ,
+
+P-a.s. The next lemma gives the concave counterpart of the variational price representation of El Karoui et al. [16, Proposition 3.6]. Their convex-generator result takes an essential supremum over feasible deflators. We omit the analogous proof here. 
+
+Lemma 4.2 (Dual Representation of Recursive Utility) . Let Assumption 1 hold. For a pair 
+
+(K, L ) ∈ ΠM , let ΛK,L = (Λ K,L t )t∈[0 ,T ] be the unique solution of linear SDE dΛ K,L t = Λ K,L t (Ktdt+
+
+L⊤ 
+
+> t
+
+dWt) with ΛK,L  
+
+> 0
+
+= 1 . Then, for any α ∈ U [0 , T ], the dual representation is given by 
+
+E[Y α 
+
+> 0
+
+] = inf 
+
+> (K,L )∈ΠM
+
+E[︃ ΛK,L T g(XαT ) + ∫︂ 
+
+> T
+> 0
+
+ΛK,L t f †(t, X αt , α t, K t, L t)d t]︃ , (38) 
+
+where the infimum is attained at 
+
+K∗ 
+
+> t
+
+= ∂yf (t, X αt , α t, Y αt , Z αt ), L∗ 
+
+> t
+
+= ∇z f (t, X αt , α t, Y αt , Z αt ), ∀t ∈ [0 , T ]. (39) 
+
+Remark 4.3 (The Supervision Signal) . The supremum in (35) ranges over dummy variables 
+
+(y, z ), independently of the utility processes (Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ]. The right-hand side of 
+
+(38) uses the trajectory, the driving noise increments needed to evaluate the deflator, and the known functions f and g. It does not require (Y α, Z α) or the state coefficients (b, σ ). For the unpenalized dual problem, the minimizing pair is (K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] in (39) , provided that this pair is admissible. Minimizing the unpenalized objective in (38) therefore provides a supervision signal for the true gradients. 
+
+12 The following lemma characterizes the objective function J(α) in (3) for any admissible dual pair. Its proof is provided in Appendix A. 
+
+Lemma 4.4. Let Assumption 1 hold. Consider an arbitrary control α ∈ U [0 , T ]. Then, for any dual pair (K, L ) ∈ ΠM ,
+
+E [Y α 
+
+> 0
+
+] = E[︃ ΛK,L T g(XαT ) + ∫︂ 
+
+> T
+> 0
+
+ΛK,L t(︁ f (t, X αt , α t, Y αt , Z αt ) − KtY αt − L⊤ 
+
+> t
+
+Zαt)︁ dt]︃ .
+
+4.2 Learning Λα by Penalized Dual Minimization 
+
+Fix the policy parameter ψ ∈ Rp. We seek to learn Λ α = (Λ αt )t∈[0 ,T ]. In light of Lemma 2.5 and the density dynamics (12), the coefficients determine ln Λ α by Itˆ o’s formula. We parameterize them as Kt := hw1 
+
+> 1
+
+(t, X t) and Lt := hw2 
+
+> 2
+
+(t, X t) for t ∈ [0 , T ]. The maps hw1 
+
+> 1
+
+: [0 , T ] × Rd → R
+
+and hw2 
+
+> 2
+
+: [0 , T ] × Rd → Rr are parameterized functions satisfying Assumption 2 below, with parameters w = ( w1, w 2) ∈ Rq1 × Rq2 = Rq (q = q1 + q2). 
+
+Assumption 2. Let M > 0 be the constant given in Assumption 1-(A2) . For any (t, x ) ∈
+
+[0 , T ] × Rd, the parameterized mappings w1 → hw1 
+
+> 1
+
+(t, x ) and w2 → hw2 
+
+> 2
+
+(t, x ) are continuously twice differentiable. Moreover, for any (w, t, x ) ∈ Rq × [0 , T ] × Rd, the parameterized function 
+
+(hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+) : [0 , T ] × Rd → R × Rr satisfies that, for some constant C > 0 depending on (T, M )
+
+only, 
+
+|hw1 
+
+> 1
+
+(t, x )| + |hw2 
+
+> 2
+
+(t, x )| ≤ M, |∇ w(hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+)( t, x )| + |∇ 2
+
+> w
+
+(hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+)( t, x )| ≤ C(1 + |x|2).
+
+Remark 4.5. The constant M in Assumption 1-(A2) is known since we have full information about the aggregator f .
+
+The corresponding candidate deflator has the following expression for t ∈ [0 , T ]. Λwt := Λ K,L t = exp (︃∫︂ 
+
+> t
+> 0
+
+(hw1 
+
+> 1
+
+(s, X s) − 12 |hw2 
+
+> 2
+
+(s, X s)|2)d s +∫︂ 
+
+> t
+> 0
+
+hw2 
+
+> 2
+
+(s, X s)⊤dWs)︃ . (40) Lemma 4.2 identifies the original utility value through unpenalized Fenchel dual minimization. When the true slope is admissible and represented by the learning class, the original objective (38) and (39) therefore serves as a perfect criterion for learning the true gradients. However, gradient-based learning requires uniformly Lipschitz continuous gradients for the parameterized objective. Since the aggregator f only admits concavity in ( y, z ) alone, the unpenalized conju-gate f † maybe not smooth, and its Fenchel maximizers ( y∗, z ∗) need not to be unique. Even when uniqueness holds, these maximizers may not be integrable. Consequently, the parameter-ized loss need not have a uniformly Lipschitz gradient on the candidate class, and the constant required by the Taylor descent and summability argument may be infinite. This unboundedness issue can persist even under strict concavity without a uniform upper bound for the Hessian matrix ∇2(y,z )f .To obtain explicit uniform bounds, we introduce a quadratic penalty in the primal maxi-mization, with penalty parameter λ > 0. The resulting conjugate is the Moreau envelope of the unpenalized conjugate, which is defined by, for ( t, x, a, μ, ν ) ∈ C M := [0 , T ] × Rd × Rl × B1+ rM ,
+
+f †
+
+> λ
+
+(t, x, a, μ, ν ) := sup 
+
+> (y,z )∈R×Rr
+
+{︂ f (t, x, a, y, z ) − μy − ν⊤z − λ
+
+2 (|y|2 + |z|2)}︂ . (41) Since ∥∇ (y,z )f (·)∥∞ ≤ M using Assumption 1, the negative quadratic term dominates the at-most-linear growth of the remaining terms, ensuring that the supremum is attained. Moreover, the strict concavity induced by the penalty guarantees a unique maximizer given by (y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν ) := arg max 
+
+> (y,z )∈R×Rr
+
+{︃ f (t, x, a, y, z ) − μy − ν⊤z − λ
+
+2(︁ |y|2 + |z|2)︁}︃ . (42) 13 The first-order condition reads that 
+
+∇(y,z )f (t, x, a, (y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν )) = ( μ, ν ⊤)⊤ + λ(y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν ). (43) This together with the bounds on ( μ, ν ) and ∇(y,z )f yields that 
+
+|(y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν )| ≤ 2Mλ , ∀(t, x, a, μ, ν ) ∈ C M . (44) Then, the envelope identity and implicit differentiation give that, for ( t, x, a, μ, ν ) ∈ C M ,
+
+∇(μ,ν )f †
+
+> λ
+
+(t, x, a, μ, ν ) = −(y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν )) , (45) 
+
+∇(x,a )f †
+
+> λ
+
+(t, x, a, μ, ν ) = ∇(x,a )f (t, x, a, (y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν )) (46) 
+
+∇(μ,ν )(y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν ) = (︂ ∇2(y,z )f (t, x, a, (y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+)( t, x, a, μ, ν )) − λI r+1 )︂ 
+
+> −1
+
+. (47) Since f is concave in ( y, z ), its primal Hessian is negative semidefinite. Thus, the penalty ensures the invertibility and gives that (︁ 
+
+∇2(y,z )f − λI 1+ r)︁ −1 ⪰ − λ−1Ir+1 , ∀(t, x, a, μ, ν ) ∈ C M . (48) Combining this bound with (45) and (47), we obtain 
+
+∇2(μ,ν )f †
+
+> λ
+
+(t, x, a, μ, ν ) ⪯ λ−1Ir+1 , ∀(t, x, a, μ, ν ) ∈ C M . (49) Hence, the conjugate gradient is uniformly Lipschitz with Lipschitz coefficient λ−1. This is the uniform smoothness estimate required in the Taylor descent argument. Inspired by Lemma 4.2 and Remark 4.3, we minimize the following parameterized objective over w ∈ Rq,
+
+Lλ 
+
+> 1
+
+(w; ψ) := E[︃ ΛwT g(Xαψ 
+
+> T
+
+) + ∫︂ 
+
+> T
+> 0
+
+Λwt f †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , h w1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+), h w2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+))d t]︃ . (50) One can easily verify that inf w∈Rq Lλ 
+
+> 1
+
+(w; ψ) > −∞ . Since the first-order condition (43) iden-tifies the gradient ∇(y,z )f at the penalized maximizer as the candidate process ( Kw, L w) = (Kwt , L wt )t∈[0 ,T ] plus the penalty parameter times that maximizer, the true gradient given by 
+
+∇(y,z )f (t, X αψ 
+
+> t
+
+, α ψt , Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+) needs not minimize the penalized objective Lλ 
+
+> 1
+
+(w; ψ), and the difference Lλ 
+
+> 1
+
+(w; ψ) − E[Y αψ 
+
+> 0
+
+] may be negative because the penalty decreases the dual objec-tive. Although the quadratic penalty introduces a bias into the learned parameterized func-tions, we will show in Section 6 that the weighted error of the learned pair is bounded by 2M (Lλ 
+
+> 1
+
+(w; ψ) − inf w′∈Rq Lλ 
+
+> 1
+
+(w′; ψ)) + O(λ), so that this bias is of order O(λ) once the penal-ized objective is minimized. In return, the penalty ensures uniformly bounded maximizers and a smooth loss gradient. This leads to an inherent trade-off: a larger λ yields a tighter upper bound on the dual Hessian, while a smaller λ reduces the bias. We will treat λ as an algorithmic parameter and quantify in the outer-loop analysis how its decay balances the two inner-loop errors and outer-loop error. For fixed ψ ∈ Rp and the associated state process Xαψ
+
+= ( Xαψ 
+
+> t
+
+)t∈[0 ,T ], the dependence on 
+
+w enters through hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+and Λ w. The next lemma derives the gradient ∇wLλ 
+
+> 1
+
+(w; ψ) using the product and chain rules. 
+
+Lemma 4.6 (Gradient of Dual Objective) . Fix ψ ∈ Rp. Then, Lλ 
+
+> 1
+
+(·; ψ) ∈ C1(Rq). Furthermore, for any w = ( w1, w 2) ∈ Rq, its gradient is given by 
+
+∇wLλ 
+
+> 1
+
+(w; ψ) = E[︂ ∇wΛwT g(Xαψ 
+
+> T
+
+)]︂ + E[︃∫︂ 
+
+> T
+> 0
+
+(︂ f †
+
+> λ
+
+(t) ∇wΛwt + Λ wt ∇wf †
+
+> λ
+
+(t))︂ dt]︃ , (51) 14 where, the process f †
+
+> λ
+
+(t) := f †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , K wt , L wt ) with Kwt := hw1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+) and Lwt := hw2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+)
+
+for t ∈ [0 , T ]. The gradient ∇wΛwt = (( ∇w1 Λwt )⊤, (∇w2 Λwt )⊤)⊤ solves the following linear SDE: 
+
+⎧⎪⎪⎨⎪⎪⎩
+
+∇w1 Λwt =∫︂ 
+
+> t
+> 0
+
+(Kws ∇w1 Λws + Λ ws ∇w1 Kws ) d s +∫︂ 
+
+> t
+> 0
+
+∇w1 Λws (Lws )⊤dWs,
+
+∇w2 Λwt =∫︂ 
+
+> t
+> 0
+
+Kws ∇w2 Λws ds +∫︂ 
+
+> t
+> 0
+
+(︂ ∇w2 Λws (Lws )⊤ + Λ ws ∇w2 Lws)︂ dWs.
+
+(52) 
+
+The gradient of the Moreau envelope is defined by 
+
+∇wf †
+
+> λ
+
+(t) = (︄ ∇w1 hw1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+)∂μf †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , K wt , L wt )
+
+∇w2 hw2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+)∇ν f †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , K wt , L wt ))︄ . (53) The deflator Λ w in (40), its gradient ∇wΛw in (52), and the penalized conjugate f † 
+
+> λ
+
+in (41) can be evaluated when the trajectory, the driving increments of W = ( Wt)t∈[0 ,T ] and the aggregator 
+
+f are available. We apply gradient descent to Lλ 
+
+> 1
+
+(w; ψ) with parameter w = ( w1, w 2) ∈ Rq using the following updates: 
+
+w1 ← w1 − κw1 ∇w1 Lλ 
+
+> 1
+
+(w; ψ), w2 ← w2 − κw2 ∇w2 Lλ 
+
+> 1
+
+(w; ψ) (54) with the corresponding learning rates given by κw1 , κ w2 > 0. 
+
+Remark 4.7 (The Epstein-Zin Aggregator) . For the z-independent Epstein–Zin aggregator (Epstein and Zin [17]), one can take hw2 
+
+> 2
+
+≡ 0. Consequently, Λwt = exp( ∫︁ t 
+
+> 0
+
+hw1 
+
+> 1
+
+(s, X s)d s) for 
+
+t ∈ [0 , T ] has no direct Brownian integral, and only hw1 
+
+> 1
+
+is required to be learned. Moreover, 
+
+f †(c, μ ) = sup y∈R{f (c, y ) − μy } with (c, μ ) ∈ R+ × R reduces to the Legendre transform of 
+
+y → f (c, y ) with c > 0 fixed. In particular, consider the normalized Epstein-Zin aggregator with elasticity of intertemporal substitution (EIS) ψ̸ = 1 (set ρ = 1 /ψ ), relative risk aversion γ̸ = 1 
+
+and discount rate δ > 0, which is given by 
+
+f (c, y ) = δ
+
+1 − ρ[︂ c1−ρ((1 − γ)y) ρ−γ 
+
+> 1−γ
+
+− (1 − γ)y]︂ , ∀(c, y ) ∈ R+ × R. (55) 
+
+In this case, we have ∇z f ≡ 0 (and hence ν ≡ 0); while for (c, y ) ∈ R+ × R, one has 
+
+∂yf (c, y ) = δ
+
+1 − ρ[︂ c1−ρ(ρ − γ)((1 − γ)y)− 1−ρ 
+
+> 1−γ
+
+− (1 − γ)]︂ .
+
+The maximizer y∗(μ) in (36) satisfies the first-order condition ∂yf (c, y ∗(μ)) = μ. Substituting gives f †(c, μ ) = f (c, y ∗(μ)) − μy ∗(μ) for (c, μ ) ∈ R+ × R. In the additive CRRA case ρ = γ,the derivative is ∂yf ≡ − δ. Hence, μ = −δ and Λt = e−δt are deterministic. The limiting cases 
+
+ρ = 1 and γ = 1 are understood in the usual logarithmic sense. 
+
+# 5 The Algorithm 
+
+5.1 Learning Φψ and Policy Parameter ψ
+
+In this subsection, we complete the algorithm by describing how to learn the function Φ ψ in (33) and update the optimal policy parameter ψ ∈ Rp, following the methodology of Bo et al. [3]. Fix ψ ∈ Rp and suppose that the weight process Λ w∗(ψ) has been learned. We approximate Φψ : [0 , T ] × Rd → Rl by a parametrized function hθ : [0 , T ] × Rd → Rl satisfying Assumption 3 below with unknown θ ∈ Rn and minimize the following Λ αψ
+
+-weighted L2 loss given by 
+
+L2(θ; ψ) = 12 E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> t
+
+⃓⃓⃓ hθ(t, X αψ 
+
+> t
+
+) − Φψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ . (56) 15 Assumption 3. For any (t, x ) ∈ [0 , T ] × Rd, the parameterized function θ → hθ(t, x ) is twice continuously differentiable. There exists a positive mapping t → M1(t) satisfying ∫︁ T 
+
+> 0
+
+M1(t)4dt ≤
+
+M with M introduced in Assumption 1 such that, for any (θ, t, x ) ∈ Rn × [0 , T ] × Rd,
+
+|hθ(t, x )| + |∇ θhθ(t, x )| + |∇ 2
+
+> θ
+
+hθ(t, x )| ≤ M1(t)(1 + |x|2).
+
+A direct calculation yields the following gradient formula, for θ ∈ Rn,
+
+∇θ L2(θ; ψ) = E[︄∫︂ 
+
+> T
+> 0
+
+Λαψ 
+
+> t
+
+∇θ hθ (t, X αψ 
+
+> t
+
+)hθ (t, X αψ 
+
+> t
+
+)d t]︄ − E[︄∫︂ 
+
+> T
+> 0
+
+Λαψ 
+
+> t
+
+∇θ hθ (t, X αψ 
+
+> t
+
+)Φ ψ (t, X αψ 
+
+> t
+
+)d t]︄ .
+
+The 1st term in the above display can be evaluated by replacing the unknown weight Λ αψ
+
+with its learned approximation Λ w∗(ψ). The 2nd term, however, involves the unknown function Φ ψ
+
+and is estimated using the SMP perturbation formula (17). More precisely, for each component 
+
+θl (l = 1 , . . . , n ) of θ ∈ Rn, we take the perturbation direction βt = ∇θl hθ(t, X αψ 
+
+> t
+
+) to obtain, for 
+
+l = 1 , . . . , n ,
+
+E[︃∫︂ 
+
+> T
+> 0
+
+Λw∗(ψ) 
+
+> t
+
+∂θl h(·, X αψ 
+
+> ·
+
+)⊤Φψ(t, X αψ 
+
+> t
+
+)d t]︃ ≈
+
+E[︂ Y αψ +ϵ∂ θl h(·,X αψ 
+
+> ·)0
+
+]︂ − E[Y α 
+
+> 0
+
+]
+
+ϵ . (57) Hence, the approximating partial derivatives are given by, for l = 1 , . . . , n ,ˆ︁ 
+
+∂θl L2(θ; ψ) = E[︃∫︂ 
+
+> T
+> 0
+
+Λw∗(ψ) 
+
+> t
+
+∂θl hθ(t, X αψ 
+
+> t
+
+)⊤hθ(t, X αψ 
+
+> t
+
+)d t]︃ −
+
+E[︂ Y αψ +ϵ∂ θl hθ (·,X ·)0]︂ − E[Y α 
+
+> 0
+
+]
+
+ϵ . (58) Denote by ˆ︂ ∇θL2(θ; ψ) = ( ˆ︂ ∂θ1 L2(θ; ψ), . . . , ˆ︂ ∂θn L2(θ; ψ)) ⊤ and update the parameter θ by (inex-act) gradient descent given by 
+
+θ ← θ − κθˆ︂ ∇θL2(θ; ψ), (59) where κθ > 0 is the learning rate. This is the recursive analogue of the inner loop in [3]. It follows from Lemma 3.4 that the approximation error of (57) is O(ϵ∥∇ θhθ(·, X αψ 
+
+> ·
+
+)∥2 
+
+> L4
+
+). With both Λ w∗(ψ) = (Λ w∗(ψ) 
+
+> t
+
+)t∈[0 ,T ] and hθ∗(ψ) : [0 , T ] × Rd → Rl being learned, we approxi-mate the gradient ∇ψJ (ψ) in Proposition 3.9 by ˆ︁ 
+
+∇ψJ (ψ) = E[︃∫︂ 
+
+> T
+> 0
+
+Λw∗(ψ)
+
+> t
+
+(︁ ∇ψuψ(t, X αψ 
+
+> t
+
+) + ∆ ψ,δ t ∇xuψ(t, X αψ 
+
+> t
+
+))︁ hθ∗(ψ)(t, X αψ 
+
+> t
+
+)d t]︃ , (60) where ∆ψ,δ t := (∆ ψ,δ, 1 
+
+> t
+
+, . . . , ∆ψ,δ,p t ) ∈ Rp×d with ∆ψ,δ,m t = Xαψ+emδ t −Xαψt 
+
+> δ
+
+being the finite difference approximation to ∇ψXαψ 
+
+> t
+
+along the vector m-th standard basis vector em =(0 , . . . , 0, 1, 0, . . . , 0) ⊤. Thanks to Lemma 3.4 in [3], the squared error caused by replacing the state sensitivity ∇ψXαψ 
+
+> t
+
+by ∆ ψ,δ t is of order δ2. We then update the policy parameter 
+
+ψ ∈ Rp according to (inexact) gradient ascent given by 
+
+ψ ← ψ + κψˆ︁ ∇ψJ (ψ) (61) with κψ > 0 being the learning rate. 
+
+5.2 Monte Carlo and Algorithm Implementation 
+
+In this subsection, we present the complete implementable algorithm. We approximate all expectations and integrals using Monte Carlo averages over sampled trajectories. Specifically, for a time discretization 0 = t0 < t 1 < · · · < t NT = T with ∆ tj := tj+1 −tj for j = 0 , 1, . . . , N T −
+
+1, and collect N trajectories to form the dataset given by 
+
+D ={︂(︁ Xαψ 
+
+> tj,i
+
+, α ψtj ,i , g (Xαψ 
+
+> T,i
+
+), ∆Wtj ,i , Y αψ
+
+> 0,i
+
+)︁ ; i = 1 , . . . , N, j = 0 , . . . , N T}︂ . (62) 16 Implementation of Λ and dual Objective. Fix the policy parameter ψ ∈ Rp. Then, for any w ∈ Rq, the recursion of Λ w is given by, for j = 0 , 1, . . . , N T − 1, Λwtj+1 ,i = Λ wtj ,i exp (︂(︁ hw1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+) − 12 |hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)|2)︁ ∆tj + hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)⊤∆Wtj ,i )︂ ,
+
+Λwt0 = 1 , (63) and the Monte-Carlo dual objective is given by 
+
+Lλ,N,N T 
+
+> 1
+
+(w; ψ) (64) = 1
+
+N
+
+> N
+
+∑︂ 
+
+> i=1
+
+⎛⎝ 
+
+> NT−1
+
+∑︂ 
+
+> j=0
+
+Λwtj ,i f †
+
+> λ
+
+(︁ tj , X αψ 
+
+> tj,i
+
+, α ψtj ,i , h w1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+), h w2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+))︁ ∆tj + Λ wtNT ,i g(Xαψ 
+
+> tNT,i
+
+)
+
+⎞⎠ .
+
+Implementation of gradient of L1. Differentiating (63) with respect to w ∈ Rq gives the recursion of ∇wΛw with initial condition ∇wΛwt0,i = 0, for j = 0 , 1, . . . , N T − 1, 
+
+∇w1 Λwtj+1 ,i =(︂ ∇w1 Λwtj ,i + Λ wtj ,i ∇w1 hw1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+)∆ tj)︂ exp (︁ ξtj ,i )︁ , (65) 
+
+∇w2 Λwtj+1 ,i =(︂ ∇w2 Λwtj ,i + Λ wtj ,i ∇w2 hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)(︁ ∆Wtj ,i − hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)∆ tj)︁)︂ exp (︁ ξtj ,i )︁ ,
+
+where ξtj ,i := (︁ hw1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+) − 12 |hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)|2)︁ ∆tj + hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)⊤∆Wtj ,i is the exponent in (63), so that (65) is the exact derivative of (63) and has (52) as its continuous counterpart. Hence, by Lemma 4.6, the Monte-Carlo and time-discretized gradient of the dual objective is given by ˆ︂ 
+
+∇wL1
+
+> λ,N,N T
+
+(w; ψ) (66) := 1
+
+N
+
+> N
+
+∑︂ 
+
+> i=1
+
+(︃ 
+
+∇wΛwtNT ,i g(Xαψ 
+
+> tNT,i
+
+) +  
+
+> NT−1
+
+∑︂ 
+
+> j=0
+
+(︂ 
+
+f †
+
+> λ,i
+
+(tj ) ∇wΛwtj ,i + Λ wtj ,i ∇wf †
+
+> λ,i
+
+(tj ))︂ ∆tj)︃ ,
+
+where f †
+
+> λ,i
+
+(tj ) and ∇wf †
+
+> λ,i
+
+(tj ) = (︁ (∇w1 f †
+
+> λ,i
+
+(tj )) ⊤, (∇w2 f †
+
+> λ,i
+
+(tj )) ⊤)︁ ⊤ are computed as follows: 
+
+f †
+
+> λ,i
+
+(tj ) = f †
+
+> λ
+
+(tj , X αψ 
+
+> tj,i
+
+, α ψtj ,i , h w1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+), h w2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)) ,
+
+∇w1 f †
+
+> λ,i
+
+(tj ) = ∇w1 hw1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+)∂μf †
+
+> λ
+
+(tj , X αψ 
+
+> tj,i
+
+, α ψtj ,i , h w1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+), h w2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)) ,
+
+∇w2 f †
+
+> λ,i
+
+(tj ) = ∇w2 hw2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)∇ν f †
+
+> λ
+
+(tj , X αψ 
+
+> tj,i
+
+, α ψtj ,i , h w1 
+
+> 1
+
+(tj , X αψ 
+
+> tj,i
+
+), h w2 
+
+> 2
+
+(tj , X αψ 
+
+> tj,i
+
+)) .
+
+The corresponding Monte Carlo estimation error for the gradient is 
+
+eλ,N,N T (w; ψ) := ˆ︂ ∇wL1
+
+> λ,N,N T
+
+(w; ψ) − ∇ wLλ 
+
+> 1
+
+(w; ψ), (67) which tends to 0 as N, N T → ∞ .
+
+Implementation of inner loop 2. Fix the policy parameter ψ ∈ Rp. Then, for any θ ∈
+
+Rn, it follows from (58) that the Monte-Carlo and time-discretized version ˆ︂ ∇θL2
+
+> N,N T
+
+(θ; ψ) = (ˆ︂ ∂θ1 L2
+
+> N,N T
+
+(θ; ψ), . . . , ˆ︂ ∂θn L2
+
+> N,N T
+
+(θ; ψ)) ⊤ is given by, for l = 1 , . . . , n ,ˆ︁ 
+
+∂θl L2
+
+> N,N T
+
+(θ; ψ) (68) = 1
+
+N
+
+> N
+
+∑︂ 
+
+> i=1
+
+⎛⎜⎝ 
+
+> NT−1
+
+∑︂ 
+
+> j=0
+
+Λw∗(ψ)  
+
+> tj,i
+
+∂θl hθ(tj , X αψ 
+
+> tj,i
+
+)⊤hθ(tj , X αψ 
+
+> tj,i
+
+)∆ tj − Y αψ     
+
+> ·+ϵ∂ θlhθ(·,X αψ
+> ·,i )0,i
+
+− Y αψ
+
+> 0,i
+
+ϵ
+
+⎞⎟⎠ .
+
+17 To quantify the approximation error of the gradient estimator in (68), we decompose it into three parts: the learning error eΛ(θ; ψ) of Λ αψ
+
+, the first-order variation error evar (θ; ψ), and the Monte-Carlo and time-discretization error eN,N T 
+
+> MC
+
+(θ; ψ). More precisely, the learning error is given by 
+
+eΛ(θ; ψ) := E[︃∫︂ 
+
+> T
+> 0
+
+(Λ w∗(ψ) 
+
+> t
+
+− Λαψ 
+
+> t
+
+)∇θhθ(t, X αψ 
+
+> t
+
+)hθ(t, X αψ 
+
+> t
+
+)d t]︃ . (69) The first-order variation error evar = ( eϵ
+
+> var ,1
+
+, . . . , e ϵ
+
+> var ,n
+
+)⊤ is defined by, for l = 1 , . . . , n eϵ
+
+> var ,l
+
+(θ; ψ) := 1
+
+ϵ E[︃ Y αψ +ϵ∂ θl hθ (·,X αψ  
+
+> ·)0
+
+− Y αψ
+
+> 0
+
+]︃ − E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ 
+
+> t
+
+∂θl hθ(t, X αψ 
+
+> t
+
+)⊤Φψ(t, X αψ 
+
+> t
+
+)d t]︃ . (70) Then, |evar (θ; ψ)| is of order O(ϵ∥∇ θh(·, X αψ 
+
+> ·
+
+)∥2 
+
+> L4
+
+) by using (27). Finally, we define the Monte-Carlo and time-discretization error by 
+
+eN,N T 
+
+> MC
+
+(θ; ψ) := ˆ︂ ∇θL2
+
+> N,N T
+
+(θ; ψ) −ˆ︂ ∇θL2(θ; ψ). (71) 
+
+Implementation of policy gradient. The time-discretized version of (60) becomes that, for ψ ∈ Rp,ˆ︁ 
+
+∇ψ J N,N T
+
+(ψ) = 1
+
+N
+
+> N
+
+∑︂  
+
+> i=1
+> NT−1
+
+∑︂ 
+
+> j=0
+
+Λw∗(ψ) 
+
+> tj,i
+
+(︁ ∇ψ uψ (tj , X αψ 
+
+> tj,i
+
+) + ∆ ψ,δ tj ,i ∇xuψ (tj , X αψ 
+
+> tj,i
+
+))︁ hθ (tj , X αψ 
+
+> tj,i
+
+)∆ tj , (72) 
+
+where the state sensitivity ∆ ψ,δ tj ,i is the i-th sample realization of ∆ ψ,δ tj . To quantify the approx-imation error of the policy gradient estimator in (72), we decompose it into three parts: the (Λ , Φ)-learning error EΛ,Φ(ψ), the finite difference error Eδ 
+
+> dif
+
+(ψ), and the Monte-Carlo and time-discretization error EN,N T 
+
+> MC
+
+(ψ). More precisely, let Gψ(t) := ∇ψuψ(t, X αψ 
+
+> t
+
+)+ ∇ψXαψ 
+
+> t
+
+∇xuψ(t, X αψ 
+
+> t
+
+). We define the (Λ , Φ)-learning error by 
+
+EΛ,Φ(ψ) := E[︃∫︂ 
+
+> T
+> 0
+
+Gψ(t)(︂ Λw∗(ψ) 
+
+> t
+
+hθ∗(ψ)(t, X αψ 
+
+> t
+
+) − Λαψ 
+
+> t
+
+Φψ(t, X αψ 
+
+> t
+
+))︂ dt]︃ . (73) The finite difference error is given by 
+
+Eδ 
+
+> dif
+
+(ψ) := E[︃∫︂ 
+
+> T
+> 0
+
+Λw∗(ψ)
+
+> t
+
+(︁ ∆ψ,δ t − ∇ ψXαψ
+
+> t
+
+)︁ ∇xuψ(t, X αψ 
+
+> t
+
+)hθ∗(ψ)(t, X αψ 
+
+> t
+
+)d t]︃ . (74) Lastly, we define the Monte-Carlo and time-discretization error by 
+
+EN,N T 
+
+> MC
+
+(ψ) := ˆ︁ ∇ψJ N,N T
+
+(ψ) −ˆ︁ ∇ψJ (ψ). (75) The complete learning procedure is summarized in Algorithm 1. The two inner loops are the recursive analogues of the SMP-RL inner loop [3]. Specifically, the first inner loop learns the state-price density Λ α = (Λ αt )t∈[0 ,T ] via the dual formulation using the explicit Monte Carlo gradient (66), while the second inner loop learns the normalized Hamiltonian gradient Φ under the Λ-weight. An important feature of the proposed algorithm is that neither the value function V (t, x ) nor the associated utility processes ( Y α, Z α) = ( Y αt , Z αt )t∈[0 ,T ] need to be explicitly learned throughout the learning procedure. 
+
+5.3 The Case of Unobservable Initial Utility 
+
+So far, we have assumed that the initial utility Y αψ 
+
+> 0
+
+is observed, as in the dataset (62); it is used in the 2nd inner loop through finite difference terms ( E[Y αψ +ϵ∇θl hθ 
+
+> 0
+
+] − E[Y αψ 
+
+> 0
+
+]) /ϵ for l = 1 , . . . , n 
+
+in (68). As noted in Remark 2.1, in some practical situations even Y αψ 
+
+> 0
+
+is not observable, and the available data consist only of the state-action trajectories, the terminal utility and the Brownian increments. In this subsection, we propose a variant of the algorithm for this case. We only provide the algorithm and will not give a convergence analysis for it. 18 Algorithm 1 Dual-based Λ learning + SMP policy gradient for recursive utility (Monte Carlo) 
+
+Require: initial parameters w = ( w1, w 2), θ, ψ ; learning rates κw1 , κ w2 , κ θ, κ ψ; perturbation steps ϵ, δ ; penalty parameter λ; iteration numbers Niter , N inner −1, N inner −2; number of tra-jectories N ; time grid NT . 
+
+> 1:
+
+for ℓ = 1 to Niter do  
+
+> 2:
+
+(1) Data collection: using the current policy αψ, sample N trajectories 
+
+D(ℓ) ={︂(︁ Xαψ 
+
+> tj,i
+
+, α ψtj ,i , g (Xαψ 
+
+> T,i
+
+), ∆Wtj ,i , Y αψ
+
+> 0,i
+
+)︁ ; i = 1 , . . . , N, j = 0 , . . . , N T}︂ . 
+
+> 3:
+
+(2) Inner loop 1 (learning Λw by dual minimization):  
+
+> 4:
+
+for k = 1 to Ninner −1 do  
+
+> 5:
+
+build {Λwtj ,i } by (63), and compute the Moreau envelope f †
+
+> λ,i
+
+(tj ) by (42);  
+
+> 6:
+
+compute ˆ︂ ∇wL1
+
+> λ,N,N T
+
+by (66), with the log-sensitivity given by (65);  
+
+> 7:
+
+update w1 ← w1 − κw1ˆ︂ ∇w1 L1
+
+> λ,N,N T
+
+and w2 ← w2 − κw2ˆ︂ ∇w2 L1
+
+> λ,N,N T
+
+. 
+
+> 8:
+
+end for  
+
+> 9:
+
+inner loop 1 terminates with w∗(ψ).  
+
+> 10:
+
+(3) Inner loop 2 (learning Φψ under the Λ-weight):  
+
+> 11:
+
+for k = 1 to Ninner −2 do  
+
+> 12:
+
+run the perturbed policy αψ + ϵ ∇θl hθ(·, X αψ 
+
+> ·
+
+) and collect the data {︁ 
+
+Y αψ +ϵ∇θl hθ (·,X αψ  
+
+> ·)0,i
+
+; i = 1 , . . . , N }︁ , l = 1 , . . . , n.  
+
+> 13:
+
+compute ˆ︂ ∇θL2
+
+> N,N T
+
+by (68), with Λ αψ
+
+replaced by Λ w∗(ψ) from the inner loop 1;  
+
+> 14:
+
+update θ ← θ − κθˆ︂ ∇θL2
+
+> N,N T
+
+. 
+
+> 15:
+
+end for  
+
+> 16:
+
+inner loop 2 terminates with θ∗(ψ).  
+
+> 17:
+
+(4) Policy update (SMP policy gradient):  
+
+> 18:
+
+compute the finite difference state sensitivity {∆ψ,δ tj ,i } with perturbation step δ; 
+
+> 19:
+
+compute ˆ︁ ∇ψJ N,N T
+
+by (72), with hθ∗(ψ) and Λ w∗(ψ) returned by the two inner loops;  
+
+> 20:
+
+update ψ ← ψ + κψˆ︁ ∇ψJ N,N T
+
+. 
+
+> 21:
+
+end for  
+
+> 22:
+
+Output: learned parameters w, θ, ψ .19 Estimating E[Y α 
+
+> 0
+
+] via the dual representation. For a given (Markovian) policy α ∈
+
+U [0 , T ], the dual representation (38) in Lemma 4.2 expresses E[Y α 
+
+> 0
+
+] as the infimum of an expectation that depends only on the observable quantities ( Xα, α, g (Xα), ∆W ), i.e., 
+
+E[Y α 
+
+> 0
+
+] = inf 
+
+> (K,L )∈ΠM
+
+E[︃ ΛK,L T g(XαT ) + ∫︂ 
+
+> T
+> 0
+
+ΛK,L t f †(t, X αt , α t, K t, L t)d t]︃ ,
+
+and the infimum is attained at the pair ( K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] given by (39). This suggests using RHS of (38) as a surrogate observation of the initial utility. As in Subsection 4.2, we parameterize Kt = hw1 
+
+> 1
+
+(t, X αt ) and Lt = hw2 
+
+> 2
+
+(t, X αt ) by using a family of parameterized functions (hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+) satisfying Assumption 2. Then, we define the following unpenalized dual loss given by 
+
+L1(w; α) := E[︃ ΛwT g(XαT ) + ∫︂ 
+
+> T
+> 0
+
+Λwt f †(t, X αt , α t, h w1 
+
+> 1
+
+(t, X αt ), h w2 
+
+> 2
+
+(t, X αt ))d t]︃ . (76) This is just the loss representation (50) with λ = 0 (so that f † 
+
+> 0
+
+= f †). Its gradient is computed as in (51), with f † and the Fenchel maximizer ( y∗, z ∗) of (36) replacing f † 
+
+> λ
+
+and ( y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+). In particular, ∇wf † is given by (53) with ∇μf † = −y∗ and ∇ν f † = −z∗. Minimizing L1(w; α) by the gradient descent with learning rates κw1 > 0 and κw2 > 0 yields that ˆ︂ E[Y α 
+
+> 0
+
+] := LN,N T 
+
+> 1
+
+( ˆ w; α), ˆK∗ 
+
+> t
+
+:= h ˆw1 
+
+> 1
+
+(t, X αt ), ˆL∗ 
+
+> t
+
+:= h ˆw2 
+
+> 2
+
+(t, X αt ),
+
+where ˆw ∈ Rq is the parameter at which the minimization terminates, LN,N T 
+
+> 1
+
+is the Monte Carlo version of (76) (the counterpart of (64) with f † in place of f †
+
+> λ
+
+), and Λ ˆw is the associated deflator. The quadratic penalty of Section 4.2 is not needed here. Its role was to ensure the uniform smoothness of the dual objective required by the convergence analysis of the first inner loop, whereas here the dual minimization serves only as a numerical device producing the estimates for ˆ︂ E[Y α 
+
+> 0
+
+]. Consequently, the penalty parameter λ disappears, and the pair of processes ( K, L ) = (Kt, L t)t∈[0 ,T ] is kept in Π M solely through the parameterization. 
+
+The second inner loop with dual estimates. Inspecting (68), the sample values Y αψ 
+
+> 0,i
+
+and 
+
+Y αψ +ϵ∇θl hθ 
+
+> 0,i
+
+enter only through their sample averages, this is because that 1
+
+N
+
+> N
+
+∑︂ 
+
+> i=1
+
+Y αψ +ϵ∇θl hθ 
+
+> 0,i
+
+− Y αψ
+
+> 0,i
+
+ϵ = ¯Y αψ +ϵ∇θl hθ
+
+− ¯Y αψ
+
+ϵ , ¯Y αψ
+
+:= 1
+
+N
+
+> N
+
+∑︂ 
+
+> i=1
+
+Y αψ 
+
+> 0,i
+
+.
+
+Therefore, when Y α 
+
+> 0
+
+is not observable, we replace these two sample averages by the dual es-timates ˆ︂ E[Y αψ 
+
+> 0
+
+] and ˆ︂ E[Y αψ,ϵ l 
+
+> 0
+
+], the latter being computed for each perturbed policy αψ,ϵ l := 
+
+αψ + ϵ∇θl hθ(·, X αψ 
+
+> ·
+
+) for l = 1 , . . . , n , and we keep the remaining terms of (68) unchanged, with Λw∗(ψ) replaced by the deflator Λ ˆw(ψ) returned by the dual minimization for the current policy 
+
+αψ. This gives the following Monte Carlo gradient given by, for l = 1 , . . . , n ,ˆ︁ 
+
+∂θl L2
+
+> N,N T
+
+(θ; ψ)= 1
+
+N
+
+> N
+
+∑︂  
+
+> i=1
+> NT−1
+
+∑︂ 
+
+> j=0
+
+Λ ˆw(ψ)  
+
+> tj,i
+
+∂θl hθ(tj , X αψ 
+
+> tj,i
+
+)⊤hθ(tj , X αψ 
+
+> tj,i
+
+)∆ tj −ˆ︂ E[Y αψ,ϵ l 
+
+> 0
+
+] −ˆ︂ E[Y αψ 
+
+> 0
+
+]
+
+ϵ . (77) Then, the parameter θ is updated via the gradient (77). The policy update of ψ is unchanged, i.e., the gradient (72) with hθ∗(ψ) and Λ ˆw(ψ).20 The three-loop algorithm. The resulting procedure consists of three nested loops. The outer loop updates the policy parameter ψ ∈ Rp, while the middle loop updates the pa-rameter θ ∈ Rn of parameterized function hθ(t, x ) according to (77). The innermost loop uses the dual representation (38) to estimate the expected initial utility under both the cur-rent policy and its perturbed counterparts, along with the corresponding optimal dual pairs (K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] under the current policy. The optimal dual pair is then used to construct the deflators serving as weights in the middle loop. The complete procedure is sum-marized in Algorithm 2. We do not establish a convergence result for this algorithm. Indeed, the convergence analysis in Section 6 concerns the algorithm with an observable initial utility 
+
+Y αψ 
+
+> 0
+
+, for which the first inner loop is based on the penalized dual loss (50). The analysis does not directly carry over to the dual-based estimates ˆ︂ E[Y α 
+
+> 0
+
+] used in (77). 
+
+Algorithm 2 Dual-based three-loop algorithm for recursive utility when Y α 
+
+> 0
+
+is unobservable 
+
+Require: initial parameters w = ( w1, w 2), θ, ψ ; learning rates κw1 , κ w2 , κ θ, κ ψ; perturbation steps ϵ, δ ; iteration numbers Niter , N inner , N dual ; number of trajectories N ; time grid NT . 
+
+> 1:
+
+for ℓ = 1 to Niter do  
+
+> 2:
+
+(1) Data collection: using the current policy αψ, sample N trajectories 
+
+D(ℓ) ={︂(︁ Xαψ 
+
+> tj,i
+
+, α ψtj ,i , g (Xαψ 
+
+> T,i
+
+), ∆Wtj ,i )︁ ; i = 1 , . . . , N, j = 0 , . . . , N T}︂ . 
+
+> 3:
+
+(2) Third loop (dual estimation of the initial utility): for α = αψ run  
+
+> 4:
+
+for m = 1 to Ndual do  
+
+> 5:
+
+build {Λwtj ,i } by (63) along the trajectories of α, and compute f †(tj ) and its gradient from (36) and (37);  
+
+> 6:
+
+compute ˆ︂ ∇wL1
+
+> N,N T
+
+(w; α) as in (66) with f † and the Fenchel maximizer ( y∗, z ∗) in place of f † 
+
+> λ
+
+and ( y∗
+
+> λ
+
+, z ∗
+
+> λ
+
+);  
+
+> 7:
+
+update w ← w − κwˆ︂ ∇wL1
+
+> N,N T
+
+(w; α).  
+
+> 8:
+
+end for  
+
+> 9:
+
+third loop terminates with ˆ w(ψ); set ˆ︂ E[Y αψ 
+
+> 0
+
+] := LN,N T 
+
+> 1
+
+( ˆ w(ψ); αψ), ˆK∗ 
+
+> t
+
+:= h ˆw1(ψ)1 (t, X αψ 
+
+> t
+
+), ˆL∗ 
+
+> t
+
+:= h ˆw2(ψ)2 (t, X αψ 
+
+> t
+
+).  
+
+> 10:
+
+(3) Second loop (learning Φψ under the Λ-weight):  
+
+> 11:
+
+for k = 1 to Ninner do  
+
+> 12:
+
+for each l = 1 , . . . , n , run the third loop on the perturbed policy αψ,ϵ l := αψ +
+
+ϵ ∇θl hθ(·, X αψ 
+
+> ·
+
+) and return ˆ︂ E[Y αψ,ϵ l 
+
+> 0
+
+] together with the corresponding dual pair;  
+
+> 13:
+
+compute ˆ︂ ∇θL2
+
+> N,N T
+
+by (77) with Λ ˆw(ψ) from Step (2);  
+
+> 14:
+
+update θ ← θ − κθˆ︂ ∇θL2
+
+> N,N T
+
+. 
+
+> 15:
+
+end for  
+
+> 16:
+
+second loop terminates with θ∗(ψ).  
+
+> 17:
+
+(4) Policy update (SMP policy gradient):  
+
+> 18:
+
+compute the finite difference state sensitivity {∆ψ,δ tj ,i } with perturbation step δ; 
+
+> 19:
+
+compute ˆ︁ ∇ψJ N,N T
+
+by (72), with hθ∗(ψ) and Λ ˆw(ψ); 
+
+> 20:
+
+update ψ ← ψ + κψˆ︁ ∇ψJ N,N T
+
+. 
+
+> 21:
+
+end for  
+
+> 22:
+
+Output: learned parameters θ, ψ , and along the final trajectories the dual pair ( ˆK∗, ˆL∗)and the deflator Λ ˆw(ψ).21 6 Convergence Analysis 
+
+In this section we analyze the convergence of the three loops of Algorithm 1. For the inner loops the policy parameter ψ ∈ Rp is fixed, and λ > 0 is the penalty parameter of (41). We begin with inner loop 1, i .e. the dual descent (54) for fixed ψ and λ.The parameter is split as w = ( w1, w 2) ∈ Rq1 × Rq2 , where w1 parameterizes the drift hw1
+
+> 1
+
+and w2 parameterizes the volatility hw2 
+
+> 2
+
+of the deflator (40). (54) updates the two blocks with the separate learning rates κ(k) 
+
+> w1
+
+and κ(k) 
+
+> w2
+
+. We write the iteration in matrix form as follows: 
+
+w(k+1) = w(k) − κ(k) 
+
+> w
+
+∇wLλ 
+
+> 1
+
+(w(k); ψ), κ(k) 
+
+> w
+
+:= (︄ κ(k) 
+
+> w1
+
+Iq1 00 κ(k) 
+
+> w2
+
+Iq2)︄ 
+
+. (78) 
+
+Proposition 6.1 (Convergence of Inner Loop 1) . Let Assumptions 1 and 2 hold. Fix ψ ∈
+
+Rp and λ > 0. Let (w(k))k≥0 be the sequence generated by the inner loop of Algorithm 1, i.e., the iteration (78) with the gradient ∇wLλ 
+
+> 1
+
+(w(k); ψ) implemented by its Monte-Carlo and time-discretized estimator ˆ︂ ∇wL1 
+
+> λ,N k,N T
+
+(w(k); ψ) (see (66) ) from an arbitrary w(0) ∈ Rq. We impose the conditions on learning rates (κ(k) 
+
+> w1
+
+, κ (k) 
+
+> w2
+
+)k≥1 and the Monte Carlo discretization error 
+
+eλ,N k ,N T (w(k); ψ) (here N, N T may depend on k but we omit it for notational simplicity): 
+
+κ(k) 
+
+> wi
+
+↓ 0,∑︂ 
+
+> k≥0
+
+κ(k) 
+
+> wi
+
+= ∞ (i = 1 , 2) ,∑︂ 
+
+> k≥0
+
+(κ(k) 
+
+> w1
+
++ κ(k) 
+
+> w2
+
+)⃓⃓⃓ eλ,N k ,N T (w(k); ψ)⃓⃓⃓ 2
+
+< ∞. (79) 
+
+Then, Lλ 
+
+> 1
+
+(w(k); ψ) converges and ∇wLλ 
+
+> 1
+
+(w(k); ψ) → 0 as k → ∞ . Furthermore, for any w ∈ Rq,
+
+E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|2 dt]︃ ≤ 2M(︃ Lλ 
+
+> 1
+
+(w; ψ) − inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ))︃ (80) + 2 M d rep  
+
+> λ
+
+(ψ) + M λ {︃ 2E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)|2dt]︃ + 8 T}︃ .
+
+Here, (K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] is the optimal dual pair introduced in (39) , and the represen-tation gap is defined by 
+
+drep  
+
+> λ
+
+(ψ) := (︂ inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ) − E[︁ Y αψ
+
+> 0
+
+]︁)︂ 
+
+> +
+
+. (81) 
+
+Moreover, the quadratic penalty introduces at most an O(λ) bias in the dual value, in the sense that 
+
+0 ≤ J (ψ) − inf 
+
+> (K,L )∈ΠM
+
+E[︃ ΛK,L T g(Xαψ 
+
+> T
+
+) + ∫︂ 
+
+> T
+> 0
+
+ΛK,L t f †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , K t, L t)d t]︃ 
+
+≤ λ{︃ E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ 
+
+> t
+
+|(Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)|2dt]︃ + 4 T}︃ . (82) 
+
+Consequently, the representation gap in (81) vanishes whenever the optimal dual pair in the above infimum is representable by the parameterized mappings (hw1 , h w2 ) for w ∈ Rq.Proof. To ease the notation, we write g(k) := ∇wLλ 
+
+> 1
+
+(w(k); ψ) and e(k) := eλ,N k ,N T (w(k); ψ). Then, the iteration (78) reads w(k+1) = w(k) − κ(k) 
+
+> w
+
+(g(k) + e(k)). It follows from Lemma A.1 together with the Taylor’s expansion that 
+
+Lλ 
+
+> 1
+
+(w(k+1) ; ψ) − L λ 
+
+> 1
+
+(w(k); ψ) ≤ − (g(k))⊤κ(k) 
+
+> w
+
+(g(k) + e(k)) + Cλ
+
+2⃓⃓⃓ κ(k) 
+
+> w
+
+(g(k) + e(k))⃓⃓⃓ 2
+
+,
+
+22 where Cλ > 0 is a constant which depends on λ only. Note that ( g(k))⊤κ(k) 
+
+> w
+
+(g(k) + e(k)) ≥ 
+
+> 12
+
+(g(k))⊤κ(k) 
+
+> w
+
+g(k) − 12 (e(k))⊤κ(k) 
+
+> w
+
+e(k), |κ(k) 
+
+> w
+
+(g(k) + e(k))|2 ≤ 2( g(k))⊤(κ(k) 
+
+> w
+
+)2g(k) + 2( e(k))⊤(κ(k) 
+
+> w
+
+)2e(k)
+
+and, since κ(k) 
+
+> wi
+
+→ 0 by (79), ( κ(k) 
+
+> w
+
+)2 ⪯ κ(k) 
+
+> w
+
+/(4 Cλ) for k large enough. Then, we obtain, for k
+
+large enough 
+
+Lλ 
+
+> 1
+
+(w(k+1) ; ψ) ≤ L λ 
+
+> 1
+
+(w(k); ψ) − 14 (g(k))⊤κ(k) 
+
+> w
+
+g(k) + 34 (e(k))⊤κ(k) 
+
+> w
+
+e(k). (83) By (79), we have ∑︁ k≥0(e(k))⊤κ(k) 
+
+> w
+
+e(k) < ∞, so that |κ(k) 
+
+> w
+
+e(k)| → 0. Hence, we can deduce by summing (83) over k and using Lλ 
+
+> 1
+
+(w; ψ) ≥ inf w∈Rq Lλ 
+
+> 1
+
+(w; ψ) > −∞ that ∑︁ k≥0(g(k))⊤κ(k) 
+
+> w
+
+g(k) <
+
+∞. By the boundedness and Lipschitz continuity of ∇wLλ 
+
+> 1
+
+(·; ψ), the increments obey that ⃓⃓⃓ 
+
+∇wLλ 
+
+> 1
+
+(w(k+1) ; ψ) − ∇ wLλ 
+
+> 1
+
+(w(k); ψ)⃓⃓⃓ ≤ Lλ⃓⃓⃓ κ(k) 
+
+> w
+
+(g(k) + e(k))⃓⃓⃓ .
+
+Since ∑︁ k(e(k))⊤κ(k) 
+
+> w
+
+e(k) < ∞ by (79), the elementary argument in the proof of Proposition 4.1 in [3] carries over with this κ-weighted increment bound and gives that Lλ 
+
+> 1
+
+(w(k); ψ) converges and ∇wLλ 
+
+> 1
+
+(w(k); ψ) → 0 when k → ∞ .Now, we turn to verifying (80). By applying Lemma 4.4 to ( K, L ) = ( Kw, L w) and by using the definition (50) of Lλ 
+
+> 1
+
+(w; ψ), one has 
+
+Lλ 
+
+> 1
+
+(w; ψ) − E[Y αψ 
+
+> 0
+
+] = E[︃∫︂ 
+
+> T
+> 0
+
+Λwt(︂ f †
+
+> λ
+
+(t) − f (t, X αψ 
+
+> t
+
+, α ψt , Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+))︂ dt]︃ 
+
++ E[︃∫︂ 
+
+> T
+> 0
+
+Λwt(︂ Kwt Y αψ 
+
+> t
+
++ ( Lwt )⊤Zαψ
+
+> t
+
+)︂ dt]︃ . (84) Fix ( t, x, a, μ, ν ) ∈ C M and ( y, z ) ∈ R × Rr. Set ( μ∗, ν ∗) := ( ∂yf, ∇z f )( t, x, a, y, z ). Using the uniform bound on the Hessian matrix ∇2(y,z )f in Assumption 1, we have 
+
+f (t, x, a, y ′, z ′) ≥ f (t, x, a, y, z ) + ( μ∗, ν ∗)⊤(( y′, z ′) − (y, z )) − M
+
+2⃓⃓ (y′, z ′) − (y, z )⃓⃓ 2 .
+
+In terms of (41), it holds for any ( y′, z ′) ∈ R × Rr that 
+
+f †
+
+> λ
+
+(t, x, a, μ, ν ) ≥ f (t, x, a, y ′, z ′) − μy ′ − ν⊤z′ − λ
+
+2 (|y′|2 + |z′|2).
+
+Choosing ( y′, z ′) = ( y, z ) + M −1(( μ∗, ν ∗) − (μ, ν )) and combining the above inequalities, we obtain 
+
+f †
+
+> λ
+
+(t, x, a, μ, ν ) − f (t, x, a, y, z ) + μy + ν⊤z ≥ 12M |(μ, ν ) − (μ∗, ν ∗)|2
+
+− λ
+
+2⃓⃓ (y, z ) + M −1(( μ∗, ν ∗) − (μ, ν )) ⃓⃓ 2 . (85) In particular, since |(μ∗, ν ∗)| ≤ M and |(μ, ν )| ≤ M , we have ⃓⃓ (y, z ) + M −1(( μ∗, ν ∗) − (μ, ν )) ⃓⃓ 2 ≤
+
+2|(y, z )|2 + 8. Consequently, inserting it into (85), we deduce that 
+
+|(μ, ν ) − (μ∗, ν ∗)|2 ≤ 2M(︂ f †
+
+> λ
+
+(t, x, a, μ, ν ) − f (t, x, a, y, z ) + μy + ν⊤z)︂ + 2 M λ (|(y, z )|2 + 4) .
+
+Plugging this estimate with ( μ, ν ) = ( Kwt , L wt ) and ( y, z ) = ( Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+) into (84), and using Λw ≥ 0, we conclude that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|2 dt]︃ ≤ 2M(︂ Lλ 
+
+> 1
+
+(w; ψ) − E[Y αψ 
+
+> 0
+
+])︂ 
+
+23 + M λ {︃ 2E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)|2dt]︃ + 8 T}︃ . (86) It remains to replace E[Y αψ 
+
+> 0
+
+] by the infimum in (86). We first have from (86) that 
+
+Lλ 
+
+> 1
+
+(w; ψ) − E[Y αψ 
+
+> 0
+
+] = (︃ Lλ 
+
+> 1
+
+(w; ψ) − inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ))︃ −(︃ E[Y αψ 
+
+> 0
+
+] − inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ))︃ 
+
+≤(︃ Lλ 
+
+> 1
+
+(w; ψ) − inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ))︃ +(︃ inf  
+
+> w′∈Rq
+
+Lλ 
+
+> 1
+
+(w′; ψ) − E[Y αψ 
+
+> 0
+
+])︃ 
+
+> +
+
+. (87) Combining (86) and (87) proves (80). It remains to verify (82). Note that neither the identity (84) nor the pointwise bound (85) uses the parametrization: the identity (84) holds by using Lemma 4.4 for every pair ( K, L ) ∈ ΠM , and (85) is stated for arbitrary ( μ, ν ) ∈ C M and (y, z ) ∈ R × Rr. Hence, for any ( K, L ) ∈ ΠM , it holds that 0 ≤ E[︃∫︂ 
+
+> T
+> 0
+
+ΛK,L t |(Kt, L t) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|2 dt]︃ 
+
+≤ 2M{︃ E[︃ ΛK,L T g(Xαψ 
+
+> T
+
+) + ∫︂ 
+
+> T
+> 0
+
+ΛK,L t f †
+
+> λ
+
+(t, X αψ 
+
+> t
+
+, α ψt , K t, L t)d t]︃ − J (ψ)}︃ 
+
++ M λ {︃ 2E[︃∫︂ 
+
+> T
+> 0
+
+ΛK,L t |(Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)|2dt]︃ + 8 T}︃ . (88) Taking the infimum over Π M on both sides of (88), the upper bound in (82) then holds by the fact ( K∗, L ∗) ∈ ΠM and the lower bound follows directly from f † 
+
+> λ
+
+≤ f †. The proof is therefore complete. The error of the deflator itself, rather than of its slope, is the quantity that enters the analysis of inner loop 2 and of the outer loop. The next Corollary quantifies the error of the deflators. 
+
+Corollary 6.2. Let Assumptions 1 and 2 hold. Fix ψ ∈ Rp and λ > 0. Set Kwt := hw1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+)
+
+and Lwt := hw2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+) for t ∈ [0 , T ]. Then, for any w ∈ Rq and q0 ≥ 1,
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λwt − Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> q0
+
+]︄ ≤ Cq0 (T, M ){︃ E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|2 dt]︃}︃ 
+
+> 1/2
+
+, (89) 
+
+where, the process (K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] is the optimal dual pair of (39) and the constant 
+
+Cq0 (T, M ) > 0 depends only on (q0, T, M ). In particular, when f is independent of z, i.e., 
+
+hw2 
+
+> 2
+
+≡ 0, the estimate improves to 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λwt − Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> q0
+
+]︄ ≤ Cq0 (T, M ) E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |(Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|2 dt]︃ , (90) 
+
+for q0 ≥ 2 and some constant Cq0 (T, M ) > 0 which depends only on (q0, T, M ).Proof. For any q0 ≥ 1 and t ∈ [0 , T ], we can derive by using standard moment estimates that sup  
+
+> t∈[0 ,T ]
+
+E [(Λ wt )q0 ] ≤ eq0M T + q0(q0−1) 2 M 2T . (91) To ease the notation, we set Dt := Λ wt − Λαψ 
+
+> t
+
+, δKt := Kwt − K∗ 
+
+> t
+
+and δLt := Lwt − L∗ 
+
+> t
+
+for 
+
+t ∈ [0 , T ]. Note that both Λ w = (Λ wt )t∈[0 ,T ] and Λ αψ
+
+= (Λ αψ 
+
+> t
+
+)t∈[0 ,T ] are stochastic exponentials 24 with respective coefficients ( Kw, L w) = ( Kwt , L wt )t∈[0 ,T ] and ( K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ]. Then, we have dDt = ( Kwt Dt + Λ wt δKt )d t + ( Lwt Dt + Λ wt δLt )⊤dWt, D0 = 0 .
+
+By Itˆ o’s formula to |Dt|q0 , Cauchy-Schwarz inequality and Gronwall’s inequality, there exists a constant C = Cq0 (T, M ) > 0 depending on ( q0, T, M ) only such that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|Dt|q0]︄ ≤ CE[︃∫︂ 
+
+> T
+> 0
+
+(Λ wt )q0 |(Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)|q0 dt]︃ . (92) Since both ( Kw, L w) = ( Kwt , L wt )t∈[0 ,T ] and ( K∗, L ∗) = ( K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)t∈[0 ,T ] take values in B1+ rM , we have |(δKt , δ Lt )| ≤ 2M for all t ∈ [0 , T ]. The Cauchy-Schwarz inequality together with (91) gives that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(Λ wt )q0 |δt|q0 dt]︃ ≤{︃ E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |δt|2dt]︃}︃ 
+
+> 1/2
+
+{︃ 
+
+(2 M )2q0−2E[︃∫︂ 
+
+> T
+> 0
+
+(Λ wt )2q0−1dt]︃}︃ 
+
+> 1/2
+
+≤ C{︃ E[︃∫︂ 
+
+> T
+> 0
+
+Λwt |δt|2dt]︃}︃ 
+
+> 1/2
+
+,
+
+which verifies (89). In particular, when hw2 
+
+> 2
+
+≡ 0, we have Λ wt = exp( ∫︁ t 
+
+> 0
+
+hw1 
+
+> 1
+
+(s, X αψ 
+
+> s
+
+)d s) ≤ eM T ,and hence (Λ wt )q0 ≤ e(q0−1) M T Λwt . (92) then yields that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|Dt|q0]︄ ≤ Cq0 (T, M )E[︃∫︂ 
+
+> T
+> 0
+
+Λwt⃓⃓ (Kwt , L wt ) − (K∗ 
+
+> t
+
+, L ∗ 
+
+> t
+
+)⃓⃓ q0 dt]︃ .
+
+For q0 ≥ 2, |δt| ≤ 2M gives |δt|q0 ≤ (2 M )q0−2|δt|2, and therefore (90) holds. We turn to the convergence of inner loop 2 and analyze the learning error for the normalized Hamiltonian gradient Φ ψ. For fixed ψ ∈ Rp, suppose that the first inner loop terminates with 
+
+w∗(ψ) and we define the function V (·; ψ) : Rn → R by 
+
+V (θ; ψ) := L2(θ; ψ) + 12 E[︃∫︂ 
+
+> T
+> 0
+
+(Λ w∗(ψ) 
+
+> t
+
+− Λαψ 
+
+> t
+
+)|hθ(t, X αψ 
+
+> t
+
+)|2dt]︃ ⏞ ⏟⏟ ⏞ 
+
+> =: ˜︁ L2(θ;ψ)
+
+, ∀θ ∈ Rn. (93) Then, we have 
+
+Proposition 6.3 (Inner Loop 2 and Error of Learning Φ ψ). Let Assumptions 1, 2 and 3 hold. Fix ψ ∈ Rp. Let (θ(k))k≥0 be generated by the iteration (59) with ∇θL2(θ; ψ) implemented by ˆ︂ 
+
+∇θL2
+
+> N,N T
+
+(θ; ψ). Assume that the learning rates and Monte Carlo error satisfy 
+
+lim  
+
+> k→∞
+
+κ(k) 
+
+> θ
+
+= 0 ,∑︂ 
+
+> k≥0
+
+κ(k) 
+
+> θ
+
+= ∞,∑︂ 
+
+> k≥0
+
+κ(k)
+
+> θ
+
+(︃ ϵ2 
+
+> k
+
++⃓⃓⃓ eN,N T 
+
+> MC
+
+(θ(k); ψ)⃓⃓⃓ 2)︃ < ∞. (94) 
+
+Then, V (θ(k); ψ) converges and ∇θV (θ(k); ψ) → 0 as k → ∞ . Furthermore, for any k ≥ 0, the weighted error satisfies that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> t
+
+⃓⃓⃓ Φψ(t, X αψ 
+
+> t
+
+) − hθ(k)
+
+(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ ≤ 2 inf  
+
+> θ∈Rn
+
+L2(θ; ψ) + 2∆( ψ) + 72∑︂ j≥k
+
+κ(j)
+
+> θ
+
+⃓⃓⃓ ∇θV (θ(j); ψ)⃓⃓⃓ 2
+
++ 4 ∑︂ 
+
+> j≥k
+
+κ(j) 
+
+> θ
+
+|˜e(j)|2 + C{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λw∗(ψ) 
+
+> t
+
+− Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︄}︄ 
+
+> p0−4
+> p0
+
+. (95) 
+
+Here, C = C(T, M ) > 0 is a constant which depends on (T, M ) only, ˜e(j) := eN,N T 
+
+> MC
+
+(θ(j); ψ) −
+
+evar (θ(j); ψ) (recall (74) and (75) ) and ∆( ψ) := lim j→∞ V (θ(j); ψ) − inf θ∈Rn V (θ; ψ) ≥ 0.
+
+25 Proof. It follows from Assumption 3 that L2(·; ψ) is twice continuously differentiable and it holds that 
+
+∇2
+
+> θ
+
+L2(θ; ψ) = E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ 
+
+> t
+
+∇θhθ(t, X αψ 
+
+> t
+
+)(︁ ∇θhθ(t, X αψ 
+
+> t
+
+))︁ ⊤dt]︃ 
+
++ E[︄∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> tl
+
+∑︂ 
+
+> i=1
+
+(︁ 
+
+hθi (t, X αψ 
+
+> t
+
+) − Φψi (t, X αψ 
+
+> t
+
+))︁ ∇2
+
+> θ
+
+hθi (t, X αψ 
+
+> t
+
+)d t]︄ . (96) Let C = C(T, M ) > 0 be a generic constant which depends on ( T, M ) only, which may be different from line to line. Then, Assumption 3 together with H¨ older’s inequality yields that ⃓⃓ 
+
+∇2
+
+> θ
+
+L2(θ; ψ)⃓⃓ ≤ C{︃∫︂ 
+
+> T
+> 0
+
+(1 + M1(t)) 2E[︂ Λαψ 
+
+> t
+
+(1 + |Xαψ 
+
+> t
+
+|4)]︂ dt}︃ 
+
+≤ C
+
+⎧⎨⎩∫︂ 
+
+> T
+> 0
+
+(1 + M1(t)) 2{︃ E[︃⃓⃓⃓ Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︃}︃ 
+
+> p0−4
+> p0
+
+{︂ E[︂⃓⃓⃓ Xαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+
+]︂}︂ 4 
+
+> p0
+
+dt
+
+⎫⎬⎭ , (97) which is finite by using Lemma 2.3 and the moment bound (91). In light of (69), we have 
+
+∇θ˜︁ L2(θ; ψ) = eΛ(θ; ψ), and hence 
+
+∇θV (θ; ψ) = ∇θL2(θ; ψ) + eΛ(θ; ψ). (98) Repeating the computation of (96)-(97) for ˜︁ L2(θ; ψ) gives that ⃓⃓⃓ 
+
+∇2
+
+> θ
+
+˜︁ L2(θ; ψ)⃓⃓⃓ ≤ C(︃∫︂ 
+
+> T
+> 0
+
+(1 + M1(t)) 2dt)︃{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λw∗(ψ) 
+
+> t
+
+− Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︄}︄ 
+
+> p0−4
+> p0
+
+×{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Xαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+
+]︄}︄ 4/p 0
+
+≤ C, 
+
+where the moment of order q0 := p0 
+
+> p0−4
+
+≥ 1 of the difference Λ wt − Λαψ 
+
+> t
+
+is finite by using (89). Hence, |∇ 2
+
+> θ
+
+V (·; ψ)| ≤ LV for some constant LV > 0 depending on ( T, M ) only, and the same argument can be applied to ∇θV (·; ψ). In light of (98), the recursion (59) reads θ(k+1) =
+
+θ(k) − κ(k) 
+
+> θ
+
+(∇θV (θ(k); ψ) + ˜ e(k)). We first have from (70) and (27) that |evar (θ(k); ψ)| ≤ Cϵ k.Thus, it holds from (94) that ∑︂ 
+
+> k≥0
+
+κ(k) 
+
+> θ
+
+|˜e(k)|2 ≤ C∑︂ 
+
+> k≥0
+
+κ(k) 
+
+> θ
+
+ϵ2 
+
+> k
+
++∑︂ 
+
+> k≥0
+
+κ(k)
+
+> θ
+
+⃓⃓⃓ eN,N T 
+
+> MC
+
+(θ(k); ψ)⃓⃓⃓ 2
+
+< ∞. (99) Since θ → ∇ θV (·; ψ) is Lipschitz with Lipschitz coefficient LV , the Taylor expansion and the Cauchy-Schwarz inequalities yield that, for k large enough, 
+
+V (θ(k+1) ; ψ) − V (θ(k); ψ) ≤ ⟨∇ θV (θ(k); ψ), θ (k+1) − θ(k)⟩ + LV
+
+2 |θ(k+1) − θ(k)|2
+
+= −κ(k) 
+
+> θ
+
+⟨∇ θV (θ(k); ψ), ∇θV (θ(k); ψ) + ˜ e(k)⟩ + LV
+
+2 (κ(k) 
+
+> θ
+
+)2|∇ θV (θ(k); ψ) + ˜ e(k)|2
+
+≤ − κ(k)
+
+> θ
+
+4 |∇ θV (θ(k); ψ)|2 + 3κ(k)
+
+> θ
+
+4 |˜e(k)|2, (100) where the last inequality uses κ(k) 
+
+> θ
+
+≤ (4 LV )−1, which holds for k large enough since κ(k) 
+
+> θ
+
+→ 0 in (94) as k → ∞ . This implies that 
+
+V (θ; ψ) = 12 E
+
+⎡⎣∫︂ T
+
+> 0
+
+Λw∗(ψ)
+
+> t
+
+⃓⃓⃓⃓⃓ hθ(t, X αψ 
+
+> t
+
+) − Λαψ
+
+> t
+
+Λw∗(ψ)
+
+> t
+
+Φψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓⃓⃓ 
+
+> 2
+
+dt
+
+⎤⎦
+
+26 + 12 E[︃∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> t
+
+⃓⃓⃓ Φψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ − 12 E[︄∫︂ 
+
+> T
+> 0
+
+(Λ αψ 
+
+> t
+
+)2
+
+Λw∗(ψ)
+
+> t
+
+⃓⃓⃓ 
+
+Φψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︄ .
+
+Note that (Λ αψ 
+
+> t
+
+/Λw∗(ψ) 
+
+> t
+
+)t∈[0 ,T ] is a stochastic exponential with bounded coefficients. Then, 
+
+θ → V (θ; ψ) is bounded below. By summing (100) over k ≥ 0, and using (99), we conclude that ∑︂ 
+
+> k≥0
+
+κ(k)
+
+> θ
+
+⃓⃓⃓ ∇θV (θ(k); ψ)⃓⃓⃓ 2
+
+< ∞. (101) On the other hand, it follows from (99) and (100) that k → V (θ(k); ψ) + 34∑︁ j≥k κ(j) 
+
+> θ
+
+|˜e(j)|2 is non-increasing and bounded below. Consequently, V (θ(k); ψ) converges as k → ∞ . By the Lipschitz continuity of θ → ∇ θV (θ; ψ), we deduce that ⃓⃓⃓ 
+
+∇θV (θ(k+1) ; ψ) − ∇ θV (θ(k); ψ)⃓⃓⃓ ≤ LV⃓⃓⃓ θ(k+1) − θ(k)⃓⃓⃓ ≤ LV κ(k)
+
+> θ
+
+(︂⃓⃓⃓ ∇θV (θ(k); ψ)⃓⃓⃓ +⃓⃓⃓ ˜e(k)⃓⃓⃓)︂ .
+
+Since ∑︁ k≥0 κ(k) 
+
+> θ
+
+|˜e(k)|2 < ∞ by using (99) and κ(k) 
+
+> θ
+
+→ 0 as k → ∞ , the elementary argument of Lemma A.1 in Bo et al. [3] applies with this κ-weighted bound and gives ∇θV (θ(k); ψ) → 0 as 
+
+k → ∞ .It remains to prove (95). Expanding θ → V (θ; ψ) at θ(k+1) instead of θ(k), and using again the uniform boundedness of θ → ∇ 2
+
+> θ
+
+V (·; ψ), we obtain 
+
+V (θ(k+1) ; ψ) − V (θ(k); ψ) ≥ ⟨∇ θV (θ(k+1) ; ψ), θ (k+1) − θ(k)⟩ − LV
+
+2 |θ(k+1) − θ(k)|2
+
+= −κ(k) 
+
+> θ
+
+⟨∇ θV (θk+1 ; ψ), ∇θV (θk; ψ) + ˜ e(k)⟩ − LV
+
+2 (κ(k) 
+
+> θ
+
+)2⃓⃓⃓ ∇θV (θk; ψ) + ˜ e(k)⃓⃓⃓ 2
+
+.
+
+Combining with (100), we further have ⃓⃓⃓ 
+
+V (θ(k); ψ) − V (θ(k+1) ; ψ)⃓⃓⃓ ≤ 74 κ(k)
+
+> θ
+
+⃓⃓⃓ ∇θV (θ(k); ψ)⃓⃓⃓ 2
+
++ 2 κ(k)
+
+> θ
+
+⃓⃓⃓ ˜e(k)⃓⃓⃓ 2
+
+.
+
+Summing over k, . . . , K , and letting K → ∞ gives that 
+
+V (θ(k); ψ) ≤ lim  
+
+> j→∞
+
+V (θ(j); ψ) + 74∑︂ j≥k
+
+κ(j)
+
+> θ
+
+⃓⃓⃓ ∇θV (θ(j); ψ)⃓⃓⃓ 2
+
++ 2 ∑︂ 
+
+> j≥k
+
+κ(j)
+
+> θ
+
+⃓⃓⃓ ˜e(j)⃓⃓⃓ 2
+
+.
+
+On the other hand, by (93) and H¨ older’s inequality, one has sup 
+
+> θ∈Rn
+
+⃓⃓⃓˜︁ L2(θ; ψ)⃓⃓⃓ ≤ C{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λw∗(ψ) 
+
+> t
+
+− Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︄}︄ 
+
+> p0−4
+> p0
+
+.
+
+Note that L2(θ(k); ψ) = V (θ(k); ψ)−˜︁ L2(θ(k); ψ) and lim j→∞ V (θ(j); ψ) = inf θ∈Rn V (θ; ψ)+∆( ψ). Then, we have 2L2(θ(k); ψ) ≤ 2 inf  
+
+> θ∈Rn
+
+L2(θ; ψ) + 2∆( ψ) + 72∑︂ j≥k
+
+κ(j)
+
+> θ
+
+⃓⃓⃓ ∇θV (θ(j); ψ)⃓⃓⃓ 2
+
++ 4 ∑︂ 
+
+> j≥k
+
+κ(j)
+
+> θ
+
+⃓⃓⃓ ˜e(j)⃓⃓⃓ 2
+
++ C{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ Λw∗(ψ) 
+
+> t
+
+− Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︄}︄ 
+
+> p0−4
+> p0
+
+.
+
+This proves (95), and hence the proof is complete. 27 Remark 6.4 (The (Λ , Φ)-Learning Error) . Let the inner loop 2 of Algorithm 1 terminate with 
+
+θ∗(ψ), and we write eθ∗(ψ) := hθ∗(ψ) − Φψ. Note that Λw∗(ψ) 
+
+> t
+
+hθ∗(ψ)(t, X αψ 
+
+> t
+
+) − Λαψ 
+
+> t
+
+Φψ(t, X αψ 
+
+> t
+
+) = Λαψ 
+
+> t
+
+eθ∗(ψ)(t, X αψ 
+
+> t
+
+) + (Λ w∗(ψ) 
+
+> t
+
+− Λαψ 
+
+> t
+
+)hθ∗(ψ)(t, X αψ 
+
+> t
+
+), a.s.. Then, by Cauchy–Schwarz inequality, 
+
+(143) and H¨ older’s inequality, there exists a constant C = C(T, M ) > 0 such that 
+
+|EΛ,Φ(ψ)|2 ≤ CE[︃∫︂ 
+
+> T
+> 0
+
+Λαψ
+
+> t
+
+⃓⃓⃓ hθ∗(ψ)(t, X αψ 
+
+> t
+
+) − Φψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ 
+
++ CE[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ Λw∗(ψ) 
+
+> t
+
+− Λαψ
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+⃓⃓⃓ hθ∗(ψ)(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ . (102) 
+
+The 1st summand in (102) is controlled by (95) ; while the 2nd one is controlled by (89) in Corollary 6.2 with q0 = p0 
+
+> p0−4
+
+together with the moment bound given in Lemma 2.3. 
+
+Now, we can state our main result in this section: the convergence and error analysis for Algorithm 1. 
+
+Theorem 6.5 (Error Analysis of Outer Loop) . Let Assumptions 1, 2 and 3 hold. Given an arbitrary initial policy parameter ψ(0) ∈ Rp, let (ψ(n))n≥0 be generated by the iteration (61) with 
+
+∇ψJ (ψ) approximated by ˆ︁ ∇ψJ N,N T
+
+(ψ). Assume that the learning rates κ(n) 
+
+> ψ
+
+> 0, the Monte Carlo errors EN,N T 
+
+> MC
+
+(ψ(n)), the finite-difference steps δn > 0, the optimization gaps and penalty parameters in the first inner loop and the objective values of the 2nd inner loop satisfy that 
+
+⎧⎪⎪⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎪⎪⎩
+
+lim  
+
+> n→∞
+
+κ(n) 
+
+> ψ
+
+= 0 ,∑︂ 
+
+> n≥0
+
+κ(n) 
+
+> ψ
+
+= ∞,∑︂ 
+
+> n≥0
+
+κ(n)
+
+> ψ
+
+[︂(︂ Lλn 
+
+> 1
+
+(w∗(ψ(n)); ψ(n)) − inf  
+
+> w∈Rq
+
+Lλn 
+
+> 1
+
+(w; ψ(n)))︂  
+
+> p0−42p0
+
++ L2(θ∗(ψ(n)); ψ(n))+λ 
+
+> p0−42p0
+> n
+
++ δ2 
+
+> n
+
++ |EN,N T 
+
+> MC
+
+(ψ(n))|2]︂ < ∞.
+
+(103) 
+
+Suppose, in addition, that the representation gap vanishes drep  
+
+> λn
+
+(ψ(n)) = 0 for n ≥ 0 (which can be ensured by a suitable parameterization of the deflator family (hw1 , h w2 )w∈Rq ). Then, J (ψ(n))
+
+converges to some limit J ∗ as n → ∞ and lim n→∞ ∇ψJ (ψ(n)) = 0 . Furthermore, the following error estimate holds, for some constant C = C(T, M ) > 0 depending on (T, M ) only ⃓⃓⃓ 
+
+J (ψ(n)) − J ∗⃓⃓⃓ ≤ 74∑︂ j≥n
+
+κ(j)
+
+> ψ
+
+⃓⃓⃓ ∇ψJ (ψ(j))⃓⃓⃓ 2
+
++∑︂ 
+
+> j≥n
+
+κ(j)
+
+> ψ
+
+(︃ Lλj 
+
+> 1
+
+(w∗(ψ(j)); ψ(j)) − inf  
+
+> w∈Rq
+
+Lλj 
+
+> 1
+
+(w; ψ(j)))︃ 
+
+> p0−42p0
+
++ C∑︂ 
+
+> j≥n
+
+κ(j)
+
+> ψ
+
+[︃ L2(θ∗(ψ(j)); ψ(j)) + λ 
+
+> p0−42p0
+> j
+
++ δ2 
+
+> j
+
++⃓⃓⃓ EN,N T 
+
+> MC
+
+(ψ(j))⃓⃓⃓ 2]︃ . (104) 
+
+Proof. Let C = C(T, M ) > 0 be a generic constant which depends on ( T, M ) only, which may be different from line to line. To simplify the notation, set En := EΛ,Φ(ψ(n)) + Eδn 
+
+> dif
+
+(ψ(n)) + 
+
+EN,N T 
+
+> MC
+
+(ψ(n)) for n ≥ 0. Then, ˆ︁ ∇ψJ N,N T
+
+(ψ(n)) = ∇ψJ (ψ(n)) + En, and the policy update (61) (gradient ascent) can be written as ψ(n+1) − ψ(n) = κ(n) 
+
+> ψ
+
+(∇ψJ (ψ(n)) + En). By Remark 6.4 and (102), we have ⃓⃓⃓ 
+
+EΛ,Φ(ψ(n))⃓⃓⃓ 2
+
+≤ CE[︄∫︂ 
+
+> T
+> 0
+
+Λαψ(n)
+
+> t
+
+⃓⃓⃓⃓ hθ∗(ψ(n))(t, X αψ(n) 
+
+> t
+
+) − Φψ(n)
+
+(t, X αψ(n) 
+
+> t
+
+)⃓⃓⃓⃓ 
+
+> 2
+
+dt]︄ 
+
++ CE[︄∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓⃓ Λw∗(ψ(n)) 
+
+> t
+
+− Λαψ(n)
+
+> t
+
+⃓⃓⃓⃓ 
+
+> 2
+
+⃓⃓⃓⃓ 
+
+hθ∗(ψ(n))(t, X αψ(n) 
+
+> t
+
+)⃓⃓⃓⃓ 
+
+> 2
+
+dt]︄ 
+
+28 = 2 C L2(θ∗(ψ(n)); ψ(n)) + CE[︄∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓⃓ Λw∗(ψ(n)) 
+
+> t
+
+− Λαψ(n)
+
+> t
+
+⃓⃓⃓⃓ 
+
+> 2
+
+⃓⃓⃓⃓ 
+
+hθ∗(ψ(n))(t, X αψ(n) 
+
+> t
+
+)⃓⃓⃓⃓ 
+
+> 2
+
+dt]︄ 
+
+≤ C[︄ L2(θ∗(ψ(n)); ψ(n)) + (︃ Lλn 
+
+> 1
+
+(w∗(ψ(n)); ψ(n)) − inf  
+
+> w∈Rq
+
+Lλn 
+
+> 1
+
+(w; ψ(n)) + λn)︃ 
+
+> p0−42p0
+
+]︄ , (105) where the equality uses the definition (56) of L2, and the last inequality uses Corollary 6.2 with 
+
+q0 := p0 
+
+> p0−4
+
+and the moment bound in Lemma 2.3 to estimate the second summand. Indeed, by using Corollary 6.2 with q0 := p0 
+
+> p0−4
+
+and (80) in Proposition 6.1, we obtain {︄ 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓⃓ Λw∗(ψ(n)) 
+
+> t
+
+− Λαψ(n)
+
+> t
+
+⃓⃓⃓⃓ 
+
+> p0
+> p0−4
+
+]︄}︄ 
+
+> p0−4
+> p0
+
+≤ C(︃ Lλn 
+
+> 1
+
+(w∗(ψ(n)); ψ(n)) − inf  
+
+> w∈Rq
+
+Lλn 
+
+> 1
+
+(w; ψ(n)) + λn)︃ 
+
+> p0−42p0
+
+.
+
+On the other hand, in light of (74), the Cauchy-Schwarz inequality and Lemma 3.4 of [3], one has ⃓⃓⃓ 
+
+Eδn 
+
+> dif
+
+(ψ(n))⃓⃓⃓ ≤{︄ E[︄∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓⃓ Λw∗(ψ(n))
+
+> t
+
+(︂ ∇xuψn
+
+(t, X αψ(n) 
+
+> t
+
+))︂ hθ∗(ψ(n))(t, X αψ(n) 
+
+> t
+
+)⃓⃓⃓⃓ 
+
+> 2
+
+dt]︄}︄ 
+
+> 1/2
+
+×{︄ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓⃓ ∆ψ(n),δ n 
+
+> t
+
+− ∇ ψXαψ(n)
+
+> t
+
+⃓⃓⃓⃓ 
+
+> 2
+
+]︄}︄ 1/2
+
+≤ Cδ n.
+
+Combining the preceding estimates, we arrive at 
+
+|En|2 ≤ C[︄ L2(θ∗(ψ(n)); ψ(n)) + (︃ Lλn 
+
+> 1
+
+(w∗(ψ(n)); ψ(n)) − inf  
+
+> w∈Rq
+
+Lλn 
+
+> 1
+
+(w; ψ(n)) + λn)︃ 
+
+> p0−42p0
+
++ δ2 
+
+> n
+
++⃓⃓⃓ EN,N T 
+
+> MC
+
+(ψ(n))⃓⃓⃓ 2]︄ . (106) It then follows from (103) that ∑︁ n≥0 κ(n) 
+
+> ψ
+
+|En|2 < ∞. Then, the remainder of the proof fol-lows from the same Taylor expansion argument as in Propositions 6.1 and 6.3, together with Lemma A.2 and (103). When the aggregator f is independent of z, the 2nd estimate (90) of Corollary 6.2 supplies a linear bound for the error of the deflator. Replacing (89) with (90) in the proof of Theorem 6.5, while keeping all other arguments unchanged, weakens the requirement on the learning rate in (103) and improves the exponent in the error estimate. This is summarized in the following result whose proof is omitted. 
+
+Corollary 6.6 (The z-independent SDU) . Consider the aggregator f independent of z. Then, 
+
+hw2 
+
+> 2
+
+≡ 0 and the 2nd estimate (90) in Corollary 6.2 holds. Assume that the conditions of Theorem 6.5 are satisfied except that the condition (103) is replaced by the following condition (in which the exponent p0−42p0 of optimization gap and that of penalty parameter is replaced by  
+
+> p0−4
+> p0
+
+): 
+
+⎧⎪⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎪⎩
+
+lim  
+
+> n→∞
+
+κ(n) 
+
+> ψ
+
+= 0 ,∑︂ 
+
+> n≥0
+
+κ(n) 
+
+> ψ
+
+= ∞,∑︂ 
+
+> n≥0
+
+κ(n)
+
+> ψ
+
+[︂(︁ Lλn 
+
+> 1
+
+(w∗(ψ(n)); ψ(n)) − inf  
+
+> w∈Rq
+
+Lλn 
+
+> 1
+
+(w; ψ(n)))︁ p0−4 
+
+> p0
+
++ L2(θ∗(ψn); ψ(n))+λ 
+
+> p0−4
+> p0
+> n
+
++ δ2 
+
+> n
+
++⃓⃓⃓ EN,N T 
+
+> MC
+
+(ψ(n))⃓⃓⃓ 2]︂ < ∞.
+
+(107) 29 Then, J (ψ(n)) converges to some limit J ∗ as n → ∞ and lim n→∞ |∇ ψJ (ψ(n))| = 0 . Further-more, the error estimate (104) holds with the exponent p0−42p0 replaced by p0−4 
+
+> p0
+
+.
+
+Remark 6.7 (The Error Decomposition) . The estimate (104) identifies several distinct sources of error. The 1st term 74∑︁ j≥n κ(j) 
+
+> ψ
+
+|∇ ψJ (ψ(j))|2 is the optimization error of outer loop, mea-suring the residual gradient along policy updates. The 2nd term ∑︁ j≥n κ(j) 
+
+> ψ
+
+(Lλj 
+
+> 1
+
+(w∗(ψ(j)); ψ(j)) −
+
+inf w∈Rq Lλj 
+
+> 1
+
+(w; ψ(j))) p0−42p0 , together with the term C∑︁ j≥n κ(j) 
+
+> ψ
+
+λ 
+
+> p0−42p0
+> j
+
+, accounts for the errors aris-ing from the 1st inner loop, i.e., the optimization gap of penalized dual problem and the bias introduced by quadratic regularization, respectively. Both errors propagate through the deflator-weight approximation error Λw∗(ψ(j)) −Λαψ(j)
+
+and give rise to the exponent p0−42p0 via Corollary 6.2 and (80) in Proposition 6.1. In the z-independent setting in Corollary 6.6, the 2nd estimate 
+
+(90) in Corollary 6.2 yields the improved exponent p0−4 
+
+> p0
+
+. Throughout, the representation gap 
+
+drep  
+
+> λj
+
+(ψj ) is assumed to vanish, as stated in Theorem 6.5. The term C∑︁ j≥n κ(j) 
+
+> ψ
+
+L2(θ∗(ψ(j)); ψ(j))
+
+is the residual loss of the 2nd inner loop evaluated at the parameter passed to the outer loop, and hence quantifies the learning error of the normalized Hamiltonian gradient Φψ. It plays a role analogous to that of residual Hamiltonian-gradient loss in Theorem 4.3 of [3]. Finally, the term C∑︁ j≥n κ(j) 
+
+> ψ
+
+δ2 
+
+> j
+
+accounts for the squared finite-difference approximation error in the state sensitivity ∇ψXαψ
+
+(see Lemma 3.4 of [3]), whereas C∑︁ j≥n κ(j) 
+
+> ψ
+
+|EN,N T 
+
+> MC
+
+(ψ(j))|2 captures the combined Monte Carlo and time-discretization errors. In particular, when the initial data 
+
+ξ in (1) is deterministic. Then, ξ ∈ Lp0 (F0) for any p0 > 4, and hence Lemma 2.3, together with moment estimates for the deflator Λαψ
+
+, remains valid for arbitrary moment orders p0 > 4.Consequently, the exponents p0−42p0 and p0−4 
+
+> p0
+
+appearing in (103) , (104) and (107) can be replaced by any α < 12 and α < 1, respectively. Specifically, the summability condition on penalty param-eters in (103) can be relaxed to ∑︁ n≥0 κ(n) 
+
+> ψ
+
+λαn < ∞ for any α < 12 ; while in the z-independent setting, the corresponding condition in (107) can be relaxed to ∑︁ n≥0 κ(n) 
+
+> ψ
+
+λαn < ∞ for any α < 1.The same improved exponents can be used in the corresponding penalty-parameter terms of error estimates. 
+
+# 7 Numerical Experiments 
+
+In this section, we conduct numerical experiments to illustrate the effectiveness of the proposed SMP-based RL algorithm for stochastic control problems under SDU. 
+
+7.1 Recursive Utility with z-Independent Aggregator 
+
+We consider the case with d = l = 1 and r = 2. The dynamics of the state process is given by, for any α = ( αt)t∈[0 ,T ] ∈ U [0 , T ], dXαt = ( −κX αt + αt)d t + σ1dW 1 
+
+> t
+
++ σ2αtdW 2 
+
+> t
+
+, Xα 
+
+> 0
+
+= x0, (108) where κ, σ 1, σ 2 > 0 are constants unknown to the agent and W = ( W 1, W 2) is a two-dimensional standard Brownian motion. We here consider a nonlinear recursive utility with the following z-independent aggregator given by, for ( x, a, y ) ∈ R × R × R,
+
+f (x, a, y ) = − A
+
+2 x2 − B
+
+2 a2 − Cy − D(︂√︁ 1 + y2 − 1)︂ . (109) The terminal payoff function is specified as g(x) = − E 
+
+> 2
+
+x2 for x ∈ R with E > 0. Here, the constants A, B > 0, C > D > 0 are known to the agent. Since the aggregator (109) is 30 independent of z and ∂yf (x, a, y ) = −C − Dy √1+ y2 for y ∈ R, the marginal utility process admits the following representation given by, for any α ∈ U [0 , T ], Λαt = exp (︄ −Ct − D∫︂ 
+
+> t
+> 0
+
+Y αs√︁ 
+
+1 + |Y αs |2 ds)︄ , ∀t ∈ [0 , T ].
+
+Using the symmetry of the control problem, we adopt the following parameterizations, for (t, x ) ∈ [0 , T ] × R,
+
+⎧⎪⎪⎪⎨⎪⎪⎪⎩
+
+uψ(t, x ) = −x(︁ tanh( ψ1) + t tanh( ψ2) + t2 tanh( ψ3) + tanh( ψ4) tanh( x2))︁ ,hw 
+
+> 1
+
+(t, x ) = −C + D tanh (︁ w1 + w2t + w3 log(1 + x2) + w4t log(1 + x2))︁ ,hθ(t, x ) = x(︁ tanh( θ1) + t tanh( θ2) + t2 tanh( θ3) + tanh( θ4) tanh( x2))︁ 
+
+(110) with unknown parameters ψ, w, θ ∈ R4. Here, uψ(t, x ) parameterizes the Markovian policy, 
+
+hw 
+
+> 1
+
+(t, x ) approximates the drift coefficient of the marginal utility process; while hθ(t, x ) approx-imates the normalized Hamiltonian gradient Φ ψ. In particular, the parameterization hw 
+
+> 1
+
+(t, x )ensures that hw 
+
+> 1
+
+(t, x ) ∈ (−C − D, −C + D) for all ( t, x, w ) ∈ [0 , T ] × R × R4. It can be eas-ily verified that the model coefficients and the parameterized functions given by (110) satisfy Assumptions 1-3. We set T = x0 = 1, ( κ, σ 1, σ 2) = (0 .5, 0.3, 0.2) and ( A, B, C, D, E ) = (1 , 1, 1, 0.5, 1). We use 
+
+NT = 100 uniform time steps and N = 2048 trajectories per outer iteration. The experiment uses Niter = 300 outer iterations and Ninner −1 = Ninner −2 = 20 updates in each inner loop per outer iteration. All three parameter vectors ( ψ, w, θ ) are initialized at zero. For the cumula-tive inner iteration index k ≥ 1 in each loop and the outer index n ≥ 1, the learning rates, perturbation sizes and penalty parameter are given by 
+
+κ(k) 
+
+> w
+
+= 0.5(k + 20) 0.65 , κ(k) 
+
+> θ
+
+= 1.0(k + 20) 0.65 , κ(n) 
+
+> ψ
+
+= 2.0(n + 20) 0.65 ,ϵk = 0.02 (k + 20) 0.40 , δn = 0.05 (n + 20) 0.30 , λn = 0.21 
+
+n + 20 .
+
+Figure 1 compares the learned feedback policy with the optimal feedback policy obtained from the HJB equation by finite differences (FD) method at the same three time instances. The close agreement between the two policies demonstrates the effectiveness of the proposed SMP-based RL algorithm in learning the optimal feedback control. 
+
+Figure 1: Comparison of the learned feedback policy with the FD benchmark at t = 0 , 0.5, 0.9. Figure 2 compares the numerical solution of the HJB equation with the Monte Carlo esti-mates of the value function associated with the learned policy at t = 0 , 0.5, 0.9. For each initial 31 condition ( t, x ), the value estimate is obtained by executing the learned policy and evaluat-ing the associated recursive utility using a BSDE solver with 4096 sampled trajectories. The estimates exhibit close agreement with the HJB benchmark across different times and states. Figure 3 illustrates the evolution of the initial recursive utility over the outer iterations. The ini-tial utility improves rapidly during the early iterations and subsequently stabilizes near the HJB benchmark, demonstrating the effectiveness of the proposed policy gradient learning scheme. 
+
+Figure 2: Comparison of the value function under learned policy and FD benchmark at t =0, 0.5, 0.9. 
+
+Figure 3: Evolution of the initial recursive utility over the outer iterations, compared with the FD benchmark. 
+
+7.2 Recursive Utility with z-Dependent Aggregator 
+
+We now consider a recursive utility control problem in which the aggregator depends explicitly on the utility volatility z. We retain the controlled state dynamics (108) and consider the following aggregator given by, for ( t, x, a, y, z ) ∈ [0 , T ] × R × R × R × R2,                           
+
+> f(x, a, y, z ) = −A
+> 2x2−B
+> 2a2−Cy −D(︂√︁ 1 + y2−1)︂ −G1(︃√︂ 1 + z21−1)︃ −G2(︃√︂ 1 + z22−1)︃
+
+with z = ( z1, z 2)⊤ ∈ R2. Here, the constants A, B, G 1, G 2 > 0 and C > D > 0, which are constant to the agent. The terminal payoff function remains g(x) = −Ex 2/2 for x ∈ R with 
+
+E > 0. For any admissible control α ∈ U [0 , T ], the marginal utility process Λ α = (Λ αt )t∈[0 ,T ] is 32 given by Λαt = exp {︃∫︂ 
+
+> t
+> 0
+
+(︃ Kαs − 12 |Lαs |2)︃ ds +∫︂ 
+
+> t
+> 0
+
+(Lαs )⊤dWs}︃ , ∀t ∈ [0 , T ].
+
+where the pair of processes ( Kα, L α) = ( Kαt , L αt )t∈[0 ,T ] are provided below: 
+
+Kαt = −C − DY αt√︁ 
+
+1 + |Y αt |2 , Lαt = −
+
+⎛⎝ G1Zαt, 1√︂ 
+
+1 + |Zαt, 1|2
+
+, G2Zαt, 2√︂ 
+
+1 + |Zαt, 2|2
+
+⎞⎠
+
+> ⊤
+
+.
+
+Then, the concave conjugate of the aggregator admits the following explicit representation, for (x, a ) ∈ R2, μ ∈ (−C − D, −C + D) and ν = ( ν1, ν 2) ∈ (−G1, G 1) × (−G2, G 2), 
+
+f †(x, a, μ, ν ) = − A
+
+2 x2 − B
+
+2 a2 + D −√︁ D2 − (μ + C)2 +
+
+> 2
+
+∑︂ 
+
+> i=1
+
+(︃ 
+
+Gi −√︂ G2 
+
+> i
+
+− ν2
+
+> i
+
+)︃ .
+
+We retain the parameterizations of the feedback policy uψ(t, x ), the dual drift coefficient 
+
+hw1 
+
+> 1
+
+(t, x ) and the normalized Hamiltonian gradient hθ(t, x ) given by (110) in Section 7.1. Using the symmetry of problem again, we parameterize the dual diffusion coefficient as follows, for (t, x ) ∈ [0 , T ] × R,
+
+hw2 
+
+> 2
+
+(t, x ) = −(︃ G1 tanh( Sw2 
+
+> 1
+
+(t, x )) 
+
+G2 tanh( Sw2 
+
+> 2
+
+(t, x )) )︃ , (111) where, for w2 ∈ R8, the parameterized functions Sw2 
+
+> 1
+
+(t, x ) and Sw2 
+
+> 2
+
+(t, x ) are given by 
+
+Sw2 
+
+> 1
+
+(t, x ) := arsinh( x)(︁ w2,1 + tw 2,2 + t2w2,3 + w2,4 tanh( x2))︁ ,Sw2 
+
+> 2
+
+(t, x ) := log(1 + x2)(︁ w2,5 + tw 2,6 + t2w2,7 + w2,8 tanh( x2))︁ .
+
+We then test both Algorithms 1 and 2 and compare their performance. We set T = x0 = 1, (κ, σ 1, σ 2) = (0 .5, 0.3, 0.2), ( A, B, C, D, E ) = (1 , 1, 1, 0.5, 1) and ( G1, G 2) = (0 .3, 0.5). For both algorithms, we use NT = 40 uniform time steps and N = 512 sample trajectories per outer iteration. The experiment uses Niter = 150 outer iterations, with Ninner −1 = 8 and Ninner −2 = 5 updates in the respective inner loops. All three parameter vectors ( ψ, w, θ ) are initialized at zero. For the cumulative inner iteration index k ≥ 1 in each loop and the outer iteration index 
+
+n ≥ 1, the learning rates and perturbation sizes are chosen as follows: 
+
+κ(k) 
+
+> w
+
+= 0.5(k + 20) 0.65 , κ(k) 
+
+> θ
+
+= 1.0(k + 20) 0.65 , κ(n) 
+
+> ψ
+
+= 2.0(n + 20) 0.65 ,ϵk = 0.02 (k + 20) 0.40 , δn = 0.05 (n + 20) 0.30 .
+
+For Algorithm 1, the penalty parameter is chosen as λn = 0 .21 /(n + 20), whereas Algorithm 2 relies on the unpenalized dual formulation. Figures 4 and 5 compare the feedback policies and value functions obtained from Algo-rithms 1 and 2 with the corresponding numerical solutions of the HJB equation by FD method at t = 0 , 0.5, 0.9. The value functions are estimated using 4096 evaluation trajectories for each initial condition ( t, x ). Both algorithms produce value functions and feedback policies that closely match the numerical benchmarks. Figure 6 illustrates the evolution of the initial recursive utility over the outer iterations. Both algorithms achieve a rapid improvement during the early iterations and gradually approach the FD benchmark. To further distinguish their convergence behavior, Figure 7-(a) displays the difference between the initial utilities of the two learned policies at each outer iteration, 33 Figure 4: Comparison of the learned feedback policies under Algorithms 1 and 2 with the FD benchmark at t = 0 , 0.5, 0.9. 
+
+Figure 5: Comparison of the value functions under learned policies and FD benchmark at 
+
+t = 0 , 0.5, 0.9. estimated using the same independent Monte Carlo trajectories. While some differences are observed during the early stages of training, the utility difference gradually diminishes and becomes negligible towards the end of training. Lastly, Figure 7-(b) compares the cumulative training times of two algorithms. Algorithm 2 incurs a higher computational cost due to the additional dual optimization required for each perturbed control. Nevertheless, it eliminates the need for direct observations of the initial utility during training. These numerical results illustrate the trade-off between computational costs and information requirements in the two proposed algorithms. 
+
+# A Appendix 
+
+This section collects the proofs of auxiliary results in the main body of the paper. Throughout the section, we let C > 0 be a generic constant only depending on T and M introduced in Assumption 1, which may vary from line to line. 
+
+Proof of Lemma 2.4. Fix ψ ∈ Rp and write X = Xαψ
+
+, Y = Y αψ
+
+and Z = Zαψ
+
+for simplicity. By Lemma 2.3, there exists a constant C > 0 such that E[sup t∈[0 ,T ] |Xt|4] ≤ C. Using Assumption 1-(A2), we have, for any ( t, x, a, y, z ) ∈ [0 , T ] × Rd × Rl × R × Rr,
+
+|f (t, x, a, y, z )| ≤ C(1 + |x|2 + |a|2 + |y| + |z|), |g(x)| ≤ C(1 + |x|2).
+
+Hence, it holds from Assumption 1 again that, a.s. 
+
+|f (t, X t, a t, Y t, Z t)| ≤ C(M1(t) + |Xt|2) + M (|Yt| + |Zt|), ∀t ∈ [0 , T ].
+
+34 Figure 6: Evolution of the initial recursive utilities over the outer iterations, compared with the HJB benchmark.  
+
+> (a) (b)
+
+Figure 7: (a): Difference in the initial utility estimates between Algorithms 1 and 2 over the outer iterations. (b) Comparison of the cumulative training times of Algorithms 1 and 2. By the standard L2 estimate for Lipschitz BSDEs (see, e.g., Pardoux and Peng [29]), there is a constant C > 0 such that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|Yt|2 +∫︂ 
+
+> T
+> 0
+
+|Zt|2dt]︄ ≤ CE[︃ |g(XT )|2 +∫︂ 
+
+> T
+> 0
+
+(︁ M1(t)4 + |Xt|4)︁ dt]︃ < ∞.
+
+Since the above constants are all independent of ψ, the desired result (6) holds. The well-posedness of the optimization problem (4) then follows from H¨ older’s inequality. 
+
+Proof of Lemma 2.5. For ( t, x ) ∈ [0 , T ] × Rd and ψ ∈ Rp, consider the FBSDE starting from (t, x ): 
+
+⎧⎪⎪⎪⎨⎪⎪⎪⎩
+
+Xt,x,ψ s = x +∫︂ 
+
+> st
+
+b(r, X t,x,ψ r , u ψ (r, X t,x,ψ r )) d r +∫︂ 
+
+> st
+
+σ(r, X t,x,ψ r , u ψ (r, X t,x,ψ r )) d Wr ,Y t,x,ψ s = g(Xt,x,ψ T ) + ∫︂ 
+
+> Ts
+
+f (r, X t,x,ψ r , u ψ (r, X t,x,ψ r ), Y t,x,ψ r , Z t,x,ψ r ) d r −∫︂ 
+
+> Ts
+
+(Zt,x,ψ r )⊤ dWr .
+
+(112) 
+
+By Assumption 1 and Theorem 6.3.3 of Pham [31], there exists a jointly continuous (determin-istic) mapping vψ : [0 , T ] × Rd → R such that Y t,x,ψ t = vψ(t, x ) for all ( t, x ) ∈ [0 , T ] × Rd.We next verify that vψ(t, x ) is continuously differentiable with respect to x ∈ Rd and satisfies the estimate (8). Fix ( t, x ) ∈ [0 , T ] × Rd and e ∈ Rd. Set xϵ := x + ϵe . Write ηt,x,ψ s := (s, X t,x,ψ s , u ψ(s, X t,x,ψ s )) for s ∈ [t, T ]. Let Jt,x,ψ (e) = ( Jt,x,ψ s (e)) s∈[t,T ] be the unique solution of the linear SDE: 
+
+Jt,x,ψ s (e) = e +∫︂ 
+
+> st
+
+[︁ ∇xb(ηt,x,ψ r ) + ∇xuψ(r, X t,x,ψ r ) ∇ab(ηt,x,ψ r )]︁ ⊤Jt,x,ψ r (e) d r (113) 35 +∫︂ 
+
+> st
+
+(︄ 
+
+> d
+
+∑︂ 
+
+> k=1
+
+∂xk σ(ηt,x,ψ r )Jt,x,ψ r,k (e) + 
+
+> l
+
+∑︂ 
+
+> i=1
+
+∂ai σ(ηt,x,ψ r )[︁ (∇xuψ(r, X t,x,ψ r )) ⊤Jt,x,ψ r (e)]︁ i)︄ dWr.
+
+By the standard moment estimates for linear SDEs, the BDG’s inequality and Gronwall’s in-equality, it holds uniformly in ( t, x, ψ ) ∈ [0 , T ] × Rd × Rp that lim  
+
+> ϵ→0
+
+E
+
+⎡⎣ sup  
+
+> s∈[t,T ]
+
+⃓⃓⃓⃓⃓ 
+
+Xt,x ϵ,ψ s − Xt,x,ψ s
+
+ϵ − Jt,x,ψ s (e)⃓⃓⃓⃓⃓ 
+
+> 2
+
+⎤⎦ = 0 , E[︄ sup  
+
+> s∈[t,T ]
+
+|Jt,x,ψ s (e)|2]︄ < C |e|2. (114) Next, consider the linearized BSDE given by ¯Y t,x,ψ s (e) = ∇xg(Xt,x,ψ T )⊤Jt,x,ψ T (e) + ∫︂ 
+
+> Ts
+
+[︁ ∂yf (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r ) ¯Y t,x,ψ r (e)+ ∇z f (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r )⊤ ¯Zt,x,ψ r (e) + ( ∇xf (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r ) (115) + ∇xuψ(r, X t,x,ψ r )∇af (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r )) ⊤Jt,x,ψ r (e)]︁ dr −∫︂ 
+
+> Ts
+
+¯Zt,x,ψ r (e)⊤ dWr.
+
+Assumption 1 and the classical L2-theory of Lipschitz BSDEs (cf. [29]) yield that the BSDE admits the unique solution ( ¯Y t,x,ψ (e), Z t,x,ψ (e)) = ( ¯Y t,x,ψ s (e), Z t,x,ψ s (e)) s∈[t,T ]. Moreover, the L2
+
+stability of Lipschitz BSDEs gives that, uniformly in ( t, x, ψ, e ) ∈ [0 , T ] × Rd × Rp × Rd with 
+
+|e| = 1, 
+
+lim  
+
+> ϵ→0
+
+E[︄ sup  
+
+> s∈[t,T ]
+
+⃓⃓⃓⃓ 
+
+Y t,x ϵ,ψ s − Y t,x,ψ s
+
+ϵ − ¯Y t,x,ψ s (e)⃓⃓⃓⃓ 
+
+> 2
+
++∫︂ 
+
+> Tt
+
+⃓⃓⃓⃓ 
+
+Zt,x ϵ,ψ s − Zt,x,ψ s
+
+ϵ − ¯Zt,x,ψ s (e)⃓⃓⃓⃓ 
+
+> 2
+
+ds]︄ = 0 . (116) 
+
+We first note that the convergence in (116) evaluated at s = t, implies that, as ϵ → 0, 
+
+V ψ(t, x + ϵe ) − V ψ(t, x )
+
+ϵ = Y t,x ϵ,ψ t − Y t,x,ψ t
+
+ϵ −→ ¯Y t,x,ψ t (e), in L2(Ω) , (117) where, we used Y t,x,ψ t = V ψ(t, x ) and Y t,x ϵ,ψ t = V ψ(t, x +ϵe ). The LHS of (117) is deterministic, so its L2-limit ¯Y t,x,ψ t (e) is deterministic and the convergence also holds with probability 1. Hence, the directional derivative ∂eV ψ(t, x ) exists and equals to ¯Y t,x,ψ t (e). We next prove that this directional derivative is a bounded linear functional of e ∈ Rd with 
+
+|e| = 1. Since the SDE (113) is linear and its initial value is e, the solution Jt,x,ψ (e) is a linear functional of the initial data e. On the other hand, because the BSDE (115) is linear in ( J, ¯Y , ¯Z)and its terminal condition is linear in JT , the map e → ( ¯Y t,x,ψ (e), ¯Zt,x,ψ (e)) is linear as well. In particular, e → ¯Y t,x,ψ t (e) is linear. We then verify that boundedness of this linear mapping. The estimate (114) implies E[sup s∈[t,T ] |Jt,x,ψ s (e)|2] ≤ C|e|2. By the Cauchy-Schwarz inequality and the estimate |∇ xg(x)| ≤ C(1 + |x|), we have 
+
+E[︂⃓⃓⃓ ∇xg(Xt,x,ψ T )⊤Jt,x,ψ T (e)⃓⃓⃓]︂ ≤ CE[︂(︂ 1 + |Xt,x,ψ T |)︂⃓⃓⃓ Jt,x,ψ T (e)⃓⃓⃓]︂ 
+
+≤ C{︃ 1 + E[︃⃓⃓⃓ Xt,x,ψ T⃓⃓⃓ 
+
+> 2
+
+]︃}︃ 1/2{︃ 
+
+E[︃⃓⃓⃓ Jt,x,ψ T (e)⃓⃓⃓ 2]︃}︃ 1/2
+
+≤ C(1 + |x|)|e|,
+
+where we used the standard 2nd-moment estimate E[sup s∈[t,T ] |Xt,x,ψ s |2] ≤ C(1 + |x|2) in view of (112). Similarly, it follows from Assumption 1 that, a.s. ⃓⃓⃓ 
+
+∇xf (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r ) + ∇xuψ(r, X t,x,ψ r )∇af (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r )⃓⃓⃓ 
+
+≤ C(1 + M1(r)) 2(1 + |x|).
+
+36 By using the H¨ older’s inequality, we deduce that 
+
+E[︃∫︂ 
+
+> Tt
+
+⃓⃓⃓ (∇xf (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r ) + ∇xuψ(r, X t,x,ψ r )∇af (ηt,x,ψ r , Y t,x,ψ r , Z t,x,ψ r )) ⊤Jt,x,ψ r (e)⃓⃓⃓ dr]︃ 
+
+≤ C{︄ E[︄ sup  
+
+> s∈[t,T ]
+
+⃓⃓⃓ Jt,x,ψ s (e)⃓⃓⃓ 2]︄}︄ 12{︃∫︂ T
+
+> 0
+
+|1 + M1(t)|4dt}︃ 
+
+> 12
+
+{︄ E[︄ sup  
+
+> s∈[t,T ]
+
+(︃ 1 + ⃓⃓⃓ Xt,x,ψ s⃓⃓⃓ 
+
+> 2
+
+)︃]︄}︄ 12
+
+≤ C(1 + |x|)|e|.
+
+Inserting these two estimates into (115), using Gronwall’s inequality and evaluating at s = t
+
+gives E[sup t∈[0 ,T ] | ¯Y t,x,ψ t (e)|] ≤ C(1 + |x|)|e| for all e ∈ Rd. Since Y t,x,ψ t is deterministic for every ( t, x ) ∈ [0 , T ] × Rd, e → ¯Y t,x,ψ t (e) is a bounded linear functional on Rd. By the Riesz’s representation theorem, there exists a unique vector ∇xV ψ(t, x ) ∈ Rd such that ∇xV ψ(t, x )⊤e =¯Y t,x,ψ t (e) for any e ∈ Rd. This is precisely the Fr´ echet derivative of V ψ(t, ·) at x, and for any (t, x ) ∈ [0 , T ] × Rd,⃓⃓⃓ 
+
+∇xV ψ(t, x )⃓⃓⃓ = sup 
+
+> |e|=1 ,e ∈Rd
+
+⃓⃓⃓ ¯Y t,x,ψ t (e)⃓⃓⃓ ≤ C(1 + |x|). (118) Moreover, the mapping ( t, x ) → ∇ xV ψ(t, x ) is continuous. Indeed, by the stability of the linearized FBSDE w.r.t. ( t, x ), the map ( t, x ) → ¯Y t,x,ψ t (e) is continuous uniformly in e ∈ Rd.Since taking the supremum over |e| = 1 in (118) preserves the continuity, we have that V ψ is continuously differentiable in x and satisfies the estimate (8). By the pathwise uniqueness of the forward SDE and the BSDE, we can conclude that Y αψ 
+
+> t
+
+=
+
+vψ(t, X αψ 
+
+> t
+
+) for t ∈ [0 , T ], m×P-a.s.. It remains to identify Zαψ
+
+= ( Zαψ 
+
+> t
+
+)t∈[0 ,T ]. By Assumption 1, the processes ( Xαψ
+
+, Y αψ
+
+, Z αψ
+
+) = ( Xαψ 
+
+> t
+
+, Y αψ 
+
+> t
+
+, Z αψ 
+
+> t
+
+)t∈[0 ,T ] are Malliavin differentiable. Using the Clark-Ocone’s formula (c.f. Proposition 2.1 in Ocone and Karatzas [28]), we derive, m × P-a.s., 
+
+Zαψ 
+
+> t
+
+= DtY αψ 
+
+> t
+
+= DtXαψ ⊤ 
+
+> t
+
+∇xV ψ(t, X αψ 
+
+> t
+
+) = σ(t, X αψ 
+
+> t
+
+, u ψ(t, X αψ 
+
+> t
+
+)) ⊤∇xV ψ(t, X αψ 
+
+> t
+
+).
+
+where, Dt stands for the Malliavin’s derivative operator at time t ∈ [0 , T ]. So far, we finished the proof. 
+
+Proof of Lemma 3.1. The well-posedness of (9) follows from Assumption 1 and classical SDE and BSDE theory. We then write ∆ Xs := Xαϵ 
+
+> s
+
+− Xαs for s ∈ [0 , T ] to ease the notation. It follows from (1) that ∆Xt
+
+ϵ =∫︂ 
+
+> t
+> 0
+
+b(s, X αϵ 
+
+> s
+
+, α ϵs) − b(s, X αs , α s)
+
+ϵ ds +∫︂ 
+
+> t
+> 0
+
+σ(s, X αϵ 
+
+> s
+
+, α ϵs) − σ(s, X αs , α s)
+
+ϵ dWs. (119) We have from the mean value theorem that, for h ∈ { b, σ },
+
+h(s, X αϵ 
+
+> s
+
+, α ϵs) − h(s, X αs , α s)
+
+ϵ =∫︂ 
+
+> 10
+
+(∇xhr,ϵ s )⊤ ∆Xs
+
+ϵ dr +∫︂ 
+
+> 10
+
+(∇ahr,ϵ s )⊤βsdr
+
+with the notation ∇xhr,ϵ s := ∇xh(s, X αs +r∆Xs, α ϵs) and ∇ahr,ϵ s := ∇ah(s, X αs , α s +rϵβ s). Then, we have from (119) that, for any t ∈ [0 , T ], 
+
+∆Xt
+
+ϵ − Ξt =∫︂ 
+
+> t
+> 0
+
+[︃∫︂ 
+
+> 10
+
+(︃ (∇xbr,ϵ s )⊤ ∆Xs
+
+ϵ − (∇xb(ηαs )) ⊤Ξs)︃ dr +∫︂ 
+
+> 10
+
+(∇abr,ϵ s − ∇ ab(ηαs )) ⊤ βsdr]︃ ds
+
++∫︂ 
+
+> t
+> 0
+
+[︃∫︂ 
+
+> 10
+
+(︃ (∇xσr,ϵ s )⊤ ∆Xs
+
+ϵ − (∇xσ(ηαs )) ⊤Ξs)︃ dr +∫︂ 
+
+> 10
+
+(∇aσr,ϵ s − ∇ aσ(ηαs )) ⊤ βsdr]︃ dWs.
+
+It follows from triangle inequality and Assumption 1 that |(∇xhr,ϵ s )⊤ ∆Xs 
+
+> ϵ
+
+− (∇xh(ηαs )) ⊤Ξs| ≤ |∇ xhr,ϵ s || ∆Xs 
+
+> ϵ
+
+− Ξs| + |∇ xhr,ϵ s − ∇ xh(ηαs )|| Ξs| ≤ M | ∆Xs 
+
+> ϵ
+
+− Ξs| + |∇ xhr,ϵ s − ∇ xhs|| Ξs| for h ∈ { b, σ }.37 By applying BDG inequality, there exists a positive constant C only depending on M and T
+
+such that, for any t ∈ [0 , T ], 
+
+E[︄ sup 
+
+> s∈[0 ,t ]
+
+⃓⃓⃓⃓ 
+
+∆Xs
+
+ϵ − Ξs⃓⃓⃓⃓ 
+
+> 2
+
+]︄ 
+
+≤ CE[︄∫︂ 
+
+> t
+> 0
+
+⃓⃓⃓⃓ 
+
+∆Xs
+
+ϵ − Ξs⃓⃓⃓⃓ 
+
+> 2
+
+ds]︄ + E[︃∫︂ 
+
+> t
+> 0
+
+∫︂ 
+
+> 10
+
+|∇ xbr,ϵ s − ∇ xb(ηαs )|2(|Ξs|2 + |βs|2)d rds]︃ ⏞ ⏟⏟ ⏞
+
+> =: ϕϵb(t)
+
++ E[︃∫︂ 
+
+> t
+> 0
+
+∫︂ 
+
+> 10
+
+|∇ xσr,ϵ s − ∇ xσ(ηαs )|2(|Ξs|2 + |βs|2)d rds]︃ ⏞ ⏟⏟ ⏞ 
+
+> =: ϕϵσ(t)
+
+.
+
+This yields from the Gronwall’s lemma that, for t ∈ [0 , T ], 
+
+E[︄ sup 
+
+> s∈[0 ,t ]
+
+⃓⃓⃓⃓ 
+
+∆Xs
+
+ϵ − Ξs⃓⃓⃓⃓ 
+
+> 2
+
+]︄ 
+
+≤ ϕϵb(t) + ϕϵσ(t) + C∫︂ 
+
+> t
+> 0
+
+(ϕϵb(s) + ϕϵσ(s)) eC(t−s)ds. 
+
+Note that t → ϕϵb(t) and t → ϕϵσ(t) are continuous and non-decreasing on [0 , T ] and ϕϵb(T ) ∨
+
+ϕϵσ(T ) → 0 as ϵ → 0. This yields that ⃦⃦ ∆Xt 
+
+> ϵ
+
+− Ξt⃦⃦ ∞ → 0 as ϵ → 0 in L2(Ω). The same result for γ, ζ can be established in a similar way. Lastly, the equality J(αϵ) = 
+
+E [Y ϵ 
+
+> 0
+
+] yields the last claim lim  
+
+> ϵ→0
+> J(αϵ)−J(α)
+> ϵ
+
+= E[γ0]. 
+
+Proof of Lemma 3.4. Since the proof is standard, we only give a sketch of the proof. To ease the notation, we write ηit := ( t, X it , α it), f it := f (ηit, Y it , Z it ), ∇xf it := ∇xf (ηit, Y it , Z it ), ∇af it := 
+
+∇af (ηit, Y it , Z it ), ∂yf it := ∂yf (ηit, Y it , Z it ) and ∇z f it := ∇z f (ηit, Y it , Z it ) for i = 1 , 2. It follows from Assumption 1-(A2) that, for any t ∈ [0 , T ], a.s. ⃓⃓ 
+
+f 1 
+
+> t
+
+− f 2
+
+> t
+
+⃓⃓ ≤ M (1 + |X1 
+
+> t
+
+| + |X2 
+
+> t
+
+| + |α1 
+
+> t
+
+| + |α2 
+
+> t
+
+|)( |∆Xt| + |δt|) + M (|∆Yt| + |∆Zt|). (120) By constructions of Xi = ( Xit )t∈[0 ,T ] for i = 1 , 2, we deduce ∆ Xt =∫︁ t 
+
+> 0
+
+[b(η1 
+
+> s
+
+) − b(η2 
+
+> s
+
+)]d s +∫︁  
+
+> t
+> 0
+
+[σ(η1 
+
+> s
+
+) − σ(η2 
+
+> s
+
+)]d Ws. Using Assumption 1-(A1), we have |b(η1 
+
+> s
+
+) − b(η2 
+
+> s
+
+)| ≤ M (|∆Xs| + |δs|) and 
+
+|σ(η1 
+
+> s
+
+) − σ(η2 
+
+> s
+
+)| ≤ M (|∆Xs| + |δs|). The BDG’s inequality and Gronwall’s lemma give that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Xt|4]︄ ≤ CE[︃∫︂ 
+
+> T
+> 0
+
+|δt|4dt]︃ = C∥δ∥4 
+
+> L4
+
+. (121) By construction of Y i = ( Y it )t∈[0 ,T ] for i = 1 , 2, one has that (∆ Y, ∆Z) = (∆ Yt, ∆Zt)t∈[0 ,T ]
+
+solves the following BSDE given by d∆ Yt = −(f 1 
+
+> t
+
+− f 2 
+
+> t
+
+)d t + ∆ Z⊤ 
+
+> t
+
+dWt, ∆YT = g(X1 
+
+> T
+
+) − g(X2 
+
+> T
+
+). (122) The standard L2-stability estimate for Lipschitz BSDEs (cf. [29]), together with Gronwall’s inequality absorbing the ∆ Y, ∆Z terms on the right-hand side of (120), yields that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Yt|2 +∫︂ 
+
+> T
+> 0
+
+|∆Zt|2dt]︄ ≤ CE[︃ |∆YT |2 +∫︂ 
+
+> T
+> 0
+
+(︁ 1 + |X1 
+
+> t
+
+| + |X2 
+
+> t
+
+| + |α1 
+
+> t
+
+| + |α2 
+
+> t
+
+|)︁ 2
+
+× (|∆Xt| + |δt|)2 dt]︂ . (123) Since g : Rd → R is Lipschitz in the sense of Assumption 1-(A2), it holds that |∆YT | ≤ 
+
+M (1+ |X1 
+
+> T
+
+|+|X2 
+
+> T
+
+|)|∆XT |, a.s.. From Cauchy-Schwarz’s inequality, Lemma 2.3 and the estimate (121), we arrive at 
+
+E[︁ |∆YT |2]︁ ≤ M 2{︂ E[︂(︁ 1 + |X1 
+
+> T
+
+| + |X2 
+
+> T
+
+|)︁ 4]︂}︂ 1/2
+
+∥∆XT ∥2 
+
+> L4
+
+≤ C∥δ∥2 
+
+> L4
+
+. (124) 38 Similarly, using Cauchy-Schwarz’s inequality, Lemma 2.3 and (121), it holds that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(︁ 1 + |X1 
+
+> t
+
+| + |X2 
+
+> t
+
+| + |α1 
+
+> t
+
+| + |α2 
+
+> t
+
+|)︁ 2 (|∆Xt| + |δt|)2 dt]︃ 
+
+≤ C{︃ E[︃∫︂ 
+
+> T
+> 0
+
+(︁ 1 + |X1 
+
+> t
+
+| + |X2 
+
+> t
+
+| + |α1 
+
+> t
+
+| + |α2 
+
+> t
+
+|)︁ 4dt]︃ E[︃∫︂ 
+
+> T
+> 0
+
+(︁ |∆Xt| + |δt|)︁ 4dt]︃}︃ 
+
+> 1/2
+
+≤ C∥δ∥2 
+
+> L4
+
+.
+
+(125) Combining (123)-(125) proves the 2nd term in (16). Now, we turn to the deflator processes. Note that d∆Λ t = [ K1 
+
+> t
+
+∆Λ t + Λ 2 
+
+> t
+
+∆Kt]d t + [∆Λ t(L1 
+
+> t
+
+)⊤ + Λ 2 
+
+> t
+
+(∆ Lt)⊤]d Wt. Here, we used notations 
+
+Kit := ∂yf it , Lit := ∇z f it , ∆ Kt := K1 
+
+> t
+
+−K2 
+
+> t
+
+and ∆ Lt := L1 
+
+> t
+
+−L2 
+
+> t
+
+. Since ∂yf and ∇z f are Lipschitz in ( x, a, y, z ) ∈ Rd × Rl × R × Rr with Lipschitz-coefficient M , one has, a.s. 
+
+|∆Kt| + |∆Lt| ≤ M (|∆Xt| + |δt| + |∆Yt| + |∆Zt|), ∀t ∈ [0 , T ]. (126) The L2-estimate for linear SDEs with bounded coefficients, BDG’s inequality and Gronwall’s inequality jointly yield that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Λ t|2]︄ ≤ CE[︃∫︂ 
+
+> T
+> 0
+
+|Λ2 
+
+> t
+
+|2(|∆Kt|2 + |∆Lt|2)d t]︃ ≤ C∥δ∥2 
+
+> L4
+
+. (127) Lastly, for the adjoint processes, we have d∆ Pt = −[∇xb(η1 
+
+> t
+
+)∆ Pt +( ∇xσ(η1 
+
+> t
+
+)) ⊤∆Qt +Ft]d t+∆QtdWt with terminal data ∆ PT = ∆Λ T ∇xg(X1 
+
+> T
+
+) + Λ 2 
+
+> T
+
+(∇xg(X1 
+
+> T
+
+) − ∇ xg(X2 
+
+> T
+
+)). The inhomo-geneous term is given by 
+
+Ft := ( ∇xb(η1 
+
+> t
+
+) − ∇ xb(η2 
+
+> t
+
+)) P 2 
+
+> t
+
++ ( ∇xσ(η1 
+
+> t
+
+) − ∇ xσ(η2 
+
+> t
+
+)) ⊤Q2 
+
+> t
+
++ Λ 1 
+
+> t
+
+∇xf 1 
+
+> t
+
+− Λ2 
+
+> t
+
+∇xf 2 
+
+> t
+
+.
+
+By Assumption 1, the first two terms are bounded by M (|∆Xt| + |δt|)( |P 2 
+
+> t
+
+| + |Q2 
+
+> t
+
+|). On the other hand, note that Λ 1 
+
+> t
+
+∇xf 1 
+
+> t
+
+− Λ2 
+
+> t
+
+∇xf 2 
+
+> t
+
+= ∆Λ t ∇xf 1 
+
+> t
+
++ Λ 2 
+
+> t
+
+(∇xf 1 
+
+> t
+
+− ∇ xf 2 
+
+> t
+
+) with |∇ xf 1 
+
+> t
+
+| ≤ C(1 + 
+
+M1(t))(1 + |Xα1 
+
+> t
+
+|). Using the Lipschitz property of ∇xf in ( x, a, y, z ), we have |∇ xf 1 
+
+> t
+
+− ∇ xf 2 
+
+> t
+
+| ≤ 
+
+M (|∆Xt| + |δt| + |∆Yt| + |∆Zt|), a.s.. Similarly, it holds that |∆PT | ≤ C(1 + |X1 
+
+> T
+
+|)|∆Λ T | +
+
+C|Λ2 
+
+> T
+
+|| ∆XT |, a.s.. Then, the L2-stability estimate for linear BSDEs with bounded coefficients gives that 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+|∆Pt|2 +∫︂ 
+
+> T
+> 0
+
+|∆Qt|2dt]︄ ≤ CE[︃ |∆PT |2 +∫︂ 
+
+> T
+> 0
+
+|Ft|2dt]︃ . (128) Each term on RHS of (128) is bounded by C∥δ∥2 
+
+> L4
+
+by using Cauchy-Schwarz’s inequality, (121), (123) and (127). Combining (128) with these bounds proves the last term in (16). The four estimates (121), (123)–(125), (127) and (128) jointly conclude the desired stability result (16). 
+
+Proof of Lemma 3.7. Simple calculations yield that ( ˆP αψ
+
+, ˆQαψ
+
+) = ( ˆP αψ 
+
+> t
+
+, ˆQαψ 
+
+> t
+
+)t∈[0 ,T ] solve the normalized adjoint BSDE (28). The rest of the claims then follow exactly as in the proof of Lemma 2.5 and the decoupling-field lemma for the adjoint BSDE in Lemma 3.2 of [3]. 
+
+Proof of Lemma 4.1. Fix ( μ, ν ) ∈ int dom( f †). Since int dom( f †) is open, there is ϵ > 0 with 
+
+Bϵ(μ, ν ) ⊂ dom( f †). Let e ∈ R1+ r with |e| = 1. The finiteness of f †(t, x, a, (μ, ν ) + ϵe ) at the point ( μ, ν ) + ϵe yields that, for any ( t, x, a, y, z ) ∈ [0 , T ] × Rd × Rl × R × Rr,
+
+f (t, x, a, y, z ) − μy − ν⊤z ≤ f †(︁ t, x, a, (μ, ν ) + ϵe )︁ + ϵ e ⊤(y, z ). (129) We first prove the coercivity, i.e., f (t, x, a, y, z ) − μy − ν⊤z → −∞ as ( y, z ) → ∞ . We argue by contradiction. Assume that ( yn, z n) is a sequence with |(yn, z n)| → ∞ as n → ∞ along which 39 f −μy −ν⊤z stays bounded below. Let −e be a limiting point of {(yn, z n)/|(yn, z n)|} n≥1, i.e., for an arbitrary subsequence {(ykn , z kn )/|(ykn , z kn )|} n≥1, it holds that ( ykn , z kn )/|(ykn , z kn )| → − e
+
+as n → ∞ . Hence, |e| = 1 and ϵ e ⊤(ykn , z kn ) → −∞ ; the preceding display (129) then gives 
+
+f − μy − ν⊤z → −∞ as ( y, z ) → ∞ , which results in a contradiction. As a result, f − μy − ν⊤z
+
+is coercive in ( y, z ) and attains its maximum. The first-order condition at an interior maximizer is ∇(y,z )f (t, x, a, y ∗, z ∗) = ( μ, ν ), and the equality (37) then follows by substituting. The upper hemicontinuity of the argmax correspon-dence in ( x, a, μ, ν ) follows from Berge’s maximum theorem in [1], and the proof is therefore complete. 
+
+Proof of Lemma 4.4. We define a process F = ( Ft)t∈[0 ,T ] by Ft = f (t, X αt , α t, Y αt , Z αt )−KtY αt −
+
+L⊤ 
+
+> t
+
+Zαt for t ∈ [0 , T ]. Let ( ¯Y , ¯Z) = ( ¯Yt, ¯Zt)t∈[0 ,T ] be the unique R × Rr-valued solution to the following linear BSDE given by d ¯Yt = −(Kt ¯Yt + L⊤ 
+
+> t
+
+¯Zt + Ft)d t + ¯Z⊤ 
+
+> t
+
+dWt, ¯YT = g(XαT ).
+
+One can easily verify that ( Y α, Z α) solves the above BSDE, and hence ( ¯Y , ¯Z) = ( Y α, Z α) by the uniqueness of the linear BSDE. By applying Itˆ o’s formula to Λ K,L t ¯Yt, we derive 
+
+E[︂ ΛK,L T g(XαT ) − ¯Y0]︂ = −E[︃∫︂ 
+
+> T
+> 0
+
+ΛK,L t Ftdt]︃ 
+
+= −E[︃∫︂ 
+
+> T
+> 0
+
+ΛK,L t(︂ f (t, X αt , α t, Y αt , Z αt ) − KtY αt − L⊤ 
+
+> t
+
+Zαt)︂ dt]︃ .
+
+This concludes the desired result by noting ¯Y0 = Y α 
+
+> 0
+
+.
+
+Lemma A.1. Let Assumptions 1 and 2 hold. Fix ψ ∈ Rp and λ > 0. Then, the mapping 
+
+w ↦ → ∇ wLλ 
+
+> 1
+
+(w; ψ) is Lipschitz on Rq. That is, there exists a constant Cλ > 0 depending on 
+
+(T, M ) and λ only such that ⃓⃓⃓ 
+
+∇wLλ 
+
+> 1
+
+(w; ψ) − ∇ wLλ 
+
+> 1
+
+(w′; ψ)⃓⃓⃓ ≤ Cλ|w − w′|, ∀w, w ′ ∈ Rq. (130) 
+
+Proof. Throughout the proof, let C > 0 be a generic constant depending on ( T, M ) only, which may be different from line to line. To ease the notation, write Kwt := hw1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+), 
+
+Lwt := hw2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+), ηαψ 
+
+> t
+
+= ( t, X αψ 
+
+> t
+
+, α ψt ), Y wt := y∗
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) and Zwt := z∗
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) for 
+
+t ∈ [0 , T ]. We have from Assumption 2 that, for any t ∈ [0 , T ] and w, w ′ ∈ Rq,⃓⃓⃓ 
+
+Kwt − Kw′
+
+> t
+
+⃓⃓⃓ +⃓⃓⃓ Lwt − Lw′
+
+> t
+
+⃓⃓⃓ ≤ C(︂ 1 + |Xαψ 
+
+> t
+
+|2)︂⃓⃓ w − w′⃓⃓ . (131) Applying BDG’s inequality and Gronwall’s lemma to the difference of the linear SDE (52) at 
+
+w, w ′ and using |Kwt | + |Lwt | ≤ M for all t ∈ [0 , T ], (131) and sup (t,w )∈[0 ,T ]×Rq E[|Λwt |q] < ∞ for any q ≥ 1, we obtain 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ ∇wΛwt − ∇ wΛw′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+]︄ ≤ C|w − w′|2. (132) The same L2-estimate applied to the linear SDE (52), whose coefficients and inhomogeneous terms are uniformly bounded in w by Assumption 2, also yields the uniform bound sup 
+
+> w∈Rq
+
+E[︃∫︂ 
+
+> T
+> 0
+
+|∇ wΛwt |2 dt]︃ ≤ C. (133) On the other hand, in light of (47), (48), we have ⃓⃓⃓ 
+
+(Y wt , Z wt ) − (Y w′ 
+
+> t
+
+, Z w′ 
+
+> t
+
+)⃓⃓⃓ ≤ λ−1[︂⃓⃓⃓ Kwt − Kw′
+
+> t
+
+⃓⃓⃓ +⃓⃓⃓ Lwt − Lw′
+
+> t
+
+⃓⃓⃓]︂ . (134) 40 Combining (134) with (131) and Lemma 2.3 yields that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(︃⃓⃓⃓ Y wt − Y w′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
++⃓⃓⃓ Zwt − Zw′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+)︃ dt]︃ ≤ Cλ2 |w − w′|2. (135) It also follows from Assumption 2 and Lemma 2.3 that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇w(hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+)( t, X αψ 
+
+> t
+
+) − ∇ w(hw′ 
+
+> 1
+> 1
+
+, h w′ 
+
+> 2
+> 2
+
+)( t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ ≤ C|w − w′|2. (136) Note that, the penalized conjugate and its dual gradient satisfy sup (t,x,a,μ,ν )∈C M |f †
+
+> λ
+
+(t, x, a, μ, ν )| ≤ 
+
+C(1 + λ−1) and sup (t,x,a,μ,ν )∈C M |∇ (μ,ν )f †
+
+> λ
+
+(t, x, a, μ, ν )| ≤ 2M λ −1 using (41) and (44). The mean value theorem along the segment joining ( Kwt , L wt ) and ( Kw′ 
+
+> t
+
+, L w′ 
+
+> t
+
+), combined with (131), (134), the estimate |(Y w′ 
+
+> t
+
+, Z w′ 
+
+> t
+
+)| ≤ 2M λ −1 for all t ∈ [0 , T ] and Lemma 2.3 jointly yield that 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) − f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K w′ 
+
+> t
+
+, L w′ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ ≤ Cλ2 |w − w′|2,
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ Y wt ∇w1 hw1 
+
+> 1
+
+(t, X αψ 
+
+> t
+
+) − Y w′ 
+
+> t
+
+∇w1 hw′ 
+
+> 1
+> 1
+
+(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃ ≤ Cλ2 |w − w′|2,
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ (∇w2 hw2 
+
+> 2
+
+(t, X αψ 
+
+> t
+
+)) ⊤Zwt − (∇w2 hw′ 
+
+> 2
+> 2
+
+(t, X αψ 
+
+> t
+
+)) ⊤Zw′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+dt]︃ ≤ Cλ2 |w − w′|2. (137) Let w, w ′ ∈ Rq. For the 1st summand of (51), the Cauchy-Schwarz’s inequality and (132) imply that ⃓⃓⃓ 
+
+E[︂ ∇wΛwT g(Xαψ 
+
+> T
+
+) − ∇ wΛw′ 
+
+> T
+
+g(Xαψ 
+
+> T
+
+)]︂⃓⃓⃓ ≤ E[︂⃓⃓⃓ ∇wΛwT − ∇ wΛw′
+
+> T
+
+⃓⃓⃓⃓⃓⃓ g(Xαψ 
+
+> T
+
+)⃓⃓⃓]︂ 
+
+≤{︃ E[︃⃓⃓⃓ ∇wΛwT − ∇ wΛw′
+
+> T
+
+⃓⃓⃓ 
+
+> 2
+
+]︃}︃ 12{︃ E[︃⃓⃓⃓ g(Xαψ 
+
+> T
+
+)⃓⃓⃓ 2]︃}︃ 12
+
+≤ C|w − w′|{︃ E[︃⃓⃓⃓ g(Xαψ 
+
+> T
+
+)⃓⃓⃓ 2]︃}︃ 12
+
+. (138) Using the Cauchy-Schwarz inequality to the 2nd summand, it follows that ⃓⃓⃓⃓ 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(︂ ∇wΛwt f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) − ∇ wΛw′ 
+
+> t
+
+f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K w′ 
+
+> t
+
+, L w′ 
+
+> t
+
+))︂ dt]︃⃓⃓⃓⃓ 
+
+≤{︃ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇wΛwt − ∇ wΛw′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+dt]︃}︃ 
+
+> 12
+
+{︃ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt )⃓⃓⃓ 2
+
+dt]︃}︃ 
+
+> 12
+
++{︃ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇wΛw′
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+dt]︃}︃ 
+
+> 12
+
+{︃ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) − f †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K w′ 
+
+> t
+
+, L w′ 
+
+> t
+
+)⃓⃓⃓ 2
+
+dt]︃}︃ 
+
+> 12
+
+≤ C(1 + λ−1)|w − w′|, (139) where the last inequality uses the estimate sup (t,x,a,μ,ν )∈C M |f †
+
+> λ
+
+(t, x, a, μ, ν )| ≤ C(1 + λ−1), (132) and (137). The 3rd summand is dealt in the same way: ⃓⃓⃓⃓ 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+(︂ Λwt ∇wf †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K wt , L wt ) − Λw′ 
+
+> t
+
+∇wf †
+
+> λ
+
+(ηαψ 
+
+> t
+
+, K w′ 
+
+> t
+
+, L w′ 
+
+> t
+
+))︂ dt]︃⃓⃓⃓⃓ ≤ Cλ −1|w − w′|. (140) Here, we used Cauchy-Schwarz’s inequality, (137) and the growth condition |∇ w(hw1 
+
+> 1
+
+, h w2 
+
+> 2
+
+)( t, x )| ≤ 
+
+C(1 + |x|2) in Assumption 2. Combining (138)-(140), we finally conclude that ⃓⃓⃓ 
+
+∇wLλ 
+
+> 1
+
+(w; ψ) − ∇ wLλ 
+
+> 1
+
+(w′; ψ)⃓⃓⃓ ≤ Cλ|w − w′|, Cλ = C(1 + λ−1), (141) which proves (130). 41 Lemma A.2. Let Assumptions 1 hold. Then, there exists a constant C = C(T, M ) > 0
+
+depending only on (T, M ) only such that ⃓⃓ 
+
+∇ψJ (ψ1) − ∇ ψJ (ψ2)⃓⃓ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ , ∀ ψ1, ψ 2 ∈ Rp, (142) 
+
+where the gradient ∇ψJ (ψ) is defined in (33) . Furthermore, it also holds that 
+
+sup 
+
+> ψ∈Rp
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ Gψ(t)⃓⃓⃓ 4
+
+dt]︃ ≤ C. (143) 
+
+Proof. To ease the notation, write Xit := Xαψi 
+
+> t
+
+, αit := uψi
+
+(t, X it ), ∇ψαit := ∇ψuψi
+
+(t, X it ) + 
+
+∇ψXαψi 
+
+> t
+
+∇xuψi
+
+(t, X it ) and ∇aH(t, α it) for the Hamiltonian gradient evaluated along αit for i =1, 2. Let C = C(T, M ) > 0 be a generic constant depending only on ( T, M ), which may be different from line to line. By Lemma A.3 of [3] and the moment estimate (76) derived in its proof (with Lemma 2.1 of [3]), the state sensitivity process ∇ψXαψ
+
+= ( ∇ψXαψ 
+
+> t
+
+)t∈[0 ,T ] satisfies that sup 
+
+> ψ∈Rp
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ ∇ψXαψ
+
+> t
+
+⃓⃓⃓ 
+
+> 2
+
+]︄ + sup 
+
+> ψ∈Rp
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ ∇ψXαψ
+
+> t
+
+⃓⃓⃓ 
+
+> 4
+
+]︄ ≤ C. (144) By Assumption 1-(A3), |∇ ψuψ(t, x )| ≤ M (1 + |x|) and |∇ xuψ(t, x )| ≤ M1(t). From Gψ(t) = 
+
+∇ψuψ(t, X αψ 
+
+> t
+
+) + ∇xuψ(t, X αψ 
+
+> t
+
+) ∇ψXαψ 
+
+> t
+
+, |a + b|4 ≤ 8( |a|4 + |b|4), (144) and ∫︁ T 
+
+> 0
+
+M1(t)4dt < ∞,we obtain 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ Gψ(t)⃓⃓⃓ 4
+
+dt]︃ ≤ 8E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇ψuψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 4
+
+dt]︃ + 8 E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇xuψ(t, X αψ 
+
+> t
+
+)⃓⃓⃓ 4⃓⃓⃓ ∇ψXαψ
+
+> t
+
+⃓⃓⃓ 
+
+> 4
+
+dt]︃ 
+
+≤ 8M 4E[︃∫︂ 
+
+> T
+> 0
+
+(1 + |Xαψ 
+
+> t
+
+|)4dt]︃ + 8 (︃∫︂ 
+
+> T
+> 0
+
+M1(t)4dt)︃ E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓⃓ ∇ψXαψ
+
+> t
+
+⃓⃓⃓ 
+
+> 4
+
+]︄ ≤ C, 
+
+where the last inequality follows from Lemma 2.3. On the other hand, we have 
+
+E[︄ sup  
+
+> t∈[0 ,T ]
+
+⃓⃓ ∇ψX1 
+
+> t
+
+− ∇ ψX2
+
+> t
+
+⃓⃓ 2]︄ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ 2 . (145) Combining (145) with Assumption 1, we deduce 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓ ∇ψα1 
+
+> t
+
+− ∇ ψα2
+
+> t
+
+⃓⃓ 2 dt]︃ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ 2 , E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓ α1 
+
+> t
+
+− α2
+
+> t
+
+⃓⃓ 4 dt]︃ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ 4 .
+
+Using Lemma 3.4 and the Lipschitz continuity of ∇a(b, σ, f ) in ( x, a, y, z ), we have 
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓ ∇aH(t, α 1 
+
+> t
+
+) − ∇ aH(t, α 2 
+
+> t
+
+)⃓⃓ 2 dt]︃ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ 2 . (146) Then, the estimates (6), (31), (91) and (144) jointly give that sup 
+
+> ψ∈Rp
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇aH(t, α ψt )⃓⃓⃓ 2
+
+dt]︃ + sup 
+
+> ψ∈Rp
+
+E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓⃓ ∇ψαψt⃓⃓⃓ 
+
+> 2
+
+dt]︃ ≤ C. 
+
+Hence, from Cauchy-Schwarz inequality and (145)-(146), it follows that ⃓⃓ 
+
+∇ψJ (ψ1) − ∇ ψJ (ψ2)⃓⃓ ≤ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓ ∇aH(t, α 1 
+
+> t
+
+)⃓⃓⃓⃓ ∇ψα1 
+
+> t
+
+− ∇ ψα2
+
+> t
+
+⃓⃓ dt]︃ 
+
++ E[︃∫︂ 
+
+> T
+> 0
+
+⃓⃓ ∇aH(t, α 1 
+
+> t
+
+) − ∇ aH(t, α 2 
+
+> t
+
+)⃓⃓⃓⃓ ∇ψα2
+
+> t
+
+⃓⃓ dt]︃ ≤ C⃓⃓ ψ1 − ψ2⃓⃓ ,
+
+which proves (142). The proof is therefore complete. 42 References 
+
+[1] C. Berge (1963): Topological Spaces: Including a Treatment of Multi-Valued Functions, Vector Spaces and Convexity . Oliver & Boyd, Edinburgh. [2] L. Bo, Y. Huang and J. Wang (2026): Model-free reinforcement learning for continuous time optimal stopping. Preprint, available at https://arxiv.org/abs/2611.36085 
+
+[3] L. Bo, Y. Huang and J. Wang (2026): Model-free reinforcement learning for continuous time and state: a stochastic maximum principle approach. Preprint, available at https://arxiv.org/abs/ 2609.38745 
+
+[4] V.S. Borkar (2008): Stochastic Approximation: A Dynamical Systems Viewpoint . Cambridge Uni-versity Press, Cambridge. [5] M. Chang (2026): Portfolio optimization under recursive utility via reinforcement learning. Preprint, available at https://arxiv.org/abs/2603.22880 
+
+[6] Z. Cheng, X. Guo and Y. Zhang (2026): Deterministic policy gradient for reinforcement learning with continuous time and space. Preprint, available at http://arxiv.org/abs/2509.23711 
+
+[7] Z.J. Chen and L.G. Epstein (2002): Ambiguity, risk, and asset returns in continuous time. Econo-metrica 70(4), 1403-1443. [8] M. Dixon, I. Gvozdanovic and D. O’Kane (2025): Time-consistent reinforcement learning for optimal consumption under Epstein–Zin preferences. SIAM J. Finan. Math. 16(3), 1139–1175. [9] D. Duffie and L.G. Epstein (1992): Stochastic differential utility. Econometrica 60(2), 353-394. [10] D. Duffie and L.G. Epstein (1992): Asset pricing with stochastic differential utility. Rev. Financ. Stud. 5(3), 411-436. [11] D. Duffie and P.L. Lions (1992): PDE solutions of stochastic differential utility. J. Math. Econ. 
+
+21(6), 577-606. [12] D. Duffie and C. Skiadas (1994): Continuous-time security pricing: a utility gradient approach. J. Math. Econ. 23(2), 107-131. [13] W.N. E, J. Han and A. Jentzen (2017): Deep learning-based numerical methods for high-dimensional parabolic partial differential equations and backward stochastic differential equations. Commun. Math. Stats. 5(4), 349-380. [14] N. El Karoui, D. H. Nguyen, and M. Jeanblanc-Picqu´ e (1987): Compactification methods in the control of degenerate diffusions: Existence of an optimal control. Stochastics 20(3), 169-219. [15] N. El Karoui and M.C. Quenez (1995): Dynamic programming and pricing of contingent claims in an incomplete market. SIAM J. Contr. Optim. 33(1), 29-66. [16] N. El Karoui, S. Peng and M.C. Quenez (1997): Backward stochastic differential equations in finance. Math. Financ. 7(1), 1-71. [17] L.G. Epstein and S.E. Zin (1989). Substitution, risk aversion, and the temporal behavior of con-sumption and asset returns: A theoretical framework. Econometrica 57(4), 937-969. [18] L.G. Epstein and S. E. Zin (1991): Substitution, risk aversion, and the temporal behavior of con-sumption and asset returns: An empirical analysis. J. Polit. Econ. 99(2), 263-286. [19] J. Han, A. Jentzen and W.N. E (2018): Solving high-dimensional partial differential equations using deep learning. Proc. Natl. Acad. Sci. USA 115(34), 8505-8510. [20] Y. Huang, M. Li, X. Yu, and Z. Zhou (2025): Continuous-time reinforcement learning for optimal switching over multiple regimes. arXiv:2512.04697, version 3, revised July 30, 2026. https://arxiv. org/abs/2512.04697 
+
+43 [21] C. Hur´ e, H. Pham and X. Warin (2020): Deep backward schemes for high-dimensional nonlinear PDEs. Math. Comput. 89(324), 1547-1579. [22] Y. Jia and X.Y. Zhou (2022a): Policy evaluation and temporal-difference learning in continuous time and space: A martingale approach. J. Mach. Learn. Res. 23(154), 1-55. [23] Y. Jia and X.Y. Zhou (2022b): Policy gradient and actor-critic learning in continuous time and space: Theory and algorithms. J. Mach. Learn. Res. 23(275), 1-50. [24] Y. Jia and X.Y. Zhou (2023): q-learning in continuous time. J. Mach. Learn. Res. 24, 1-61. [25] Y. Jia (2026): Continuous-time risk-sensitive reinforcement learning via quadratic variation penalty. 
+
+Appl. Math. Optim. 93(2), Article 58. [26] D.M. Kreps and E.L. Porteus (1978): Temporal resolution of uncertainty and dynamic choice theory. 
+
+Econometrica 46(1), 185-200. [27] J. Ma, P. Protter and J. Yong (1994): Solving forward-backward stochastic differential equations explicitly–a four step scheme. Prob. Theor. Relat. Field. 98(3), 339-359. [28] D. Ocone and I. Karatzas (1991): A generalized Clark representation formula, with application to optimal portfolios. Stoch. Stoch. Rep. 34(3-4), 187-220. [29] E. Pardoux and S.G. Peng (1990): Adapted solution of a backward stochastic differential equation. 
+
+Syst. Contr. Lett. 14(1), 55-61. [30] S.G. Peng (1990): A general stochastic maximum principle for optimal control problems. SIAM J. Contr. Optim. 28(4), 966-979. [31] H. Pham (2009): Continuous-Time Stochastic Control and Optimization with Financial Applica-tions . Springer-Verlag, New York. [32] M. Schroder and C. Skiadas (1999): Optimal consumption and portfolio selection with stochastic differential utility. J. Econ. Theor. 89(1), 68-126. [33] C. Skiadas (2003): Robust control and recursive utility. Financ. Stoch. 7(4), 475-489. [34] H. Wang, T. Zariphopoulou and X.Y. Zhou (2020): Reinforcement learning in continuous time and space: A stochastic control approach. J. Mach. Learn. Res. 21(198), 1-34. [35] J. Yong and X.Y. Zhou (1999): Stochastic Controls: Hamiltonian Systems and HJB Equations .Springer-Verlag, New York. 
+
+44

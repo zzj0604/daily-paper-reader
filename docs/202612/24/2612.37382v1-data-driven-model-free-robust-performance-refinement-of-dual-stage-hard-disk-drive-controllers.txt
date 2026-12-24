@@ -1,0 +1,428 @@
+Title: Data-Driven Model-Free Robust Performance Refinement of Dual-Stage Hard Disk Drive Controllers
+
+URL Source: https://arxiv.org/pdf/2612.37382v1
+
+Published Time: Wed, 23 Dec 2026 04:20:00 GMT
+
+Number of Pages: 7
+
+Markdown Content:
+# Erik A. Lehner 1
+
+Department of Aerospace Engineering and Mechanics, University of Minnesota, Minneapolis, MN 55455, USA email: lehne050@umn.edu 
+
+# Ryan J. Caverly 
+
+Associate Professor Department of Aerospace Engineering and Mechanics, University of Minnesota, Minneapolis, MN 55455, USA email: rcaverly@umn.edu 
+
+# Bin Huang 
+
+Seagate Technologies Shakopee, MN 55379, USA 
+
+# Raye Sosseh 
+
+Seagate Technologies Shakopee, MN 55379, USA 
+
+# Data-Driven Model-Free Robust Performance Refinement of Dual-Stage Hard Disk Drive Controllers 
+
+This letter presents an algorithm for dual-stage hard disk drive (HDD) controller refine-ment using a data-driven, model-free zeroth-order framework. Specifically, the closed-loop sensitivity is iterated upon to approach and meet prescribed performance require-ments through modification of the controller modes. Robust stability to actuator uncer-tainty is primarily enforced by a novel phase constraint on the factorized controller-plant system, while staying within feasible HDD actuator limits. This refinement framework is tested using a benchmark dual-stage HDD data set in four distinct control refinement scenarios, where each test is performed 100 times in parallel to address the framework’s stochasticity. Over all scenarios, an average of 13.75% of these parallel trials achieved target convergence prior to reaching the prescribed terminal computation limits, which is indicative of the algorithm’s ability to locate feasible refined controller design candidates. The results demonstrate that all successfully refined controllers meet their prescribed mod-ified sensitivities, respectfully, and that the algorithm can adequately reallocate control effort with tuning as needed. Keywords: Hard disk drives, data-driven control, controller optimization, controller syn-thesis, disturbance rejection 
+
+1 Introduction 
+
+Hard disk drives (HDDs) are the dominant mass data storage solution, which has only accelerated with the storage needed to train large-language models and artificial intelligence (AI) soft-ware. This increased demand for storage and the constant form factor of HDDs necessitate an increase in HDD data densities. A limiting factor in determining the total data density of a HDD is the ability of the read/write mechanisms to maintain position and reject any disturbances during nominal use. These magnetic- and heat-driven read/write ’heads’ are mounted at the tip of controllable actuator arms. In modern dual-stage HDDs, the voice-coil motor (VCM) governs the coarse motion of the arms and the piezoelectric microactuator (PZT) provides fine motion compensation. The exogenous disturbances acting on the HDD source from not only a HDD’s surroundings during nominal operation, such as cooling fans or adjacent HDDs, but also internal turbulence, varying operating temperatures, and resultant uncertainties from actuator manufacturing tolerances. Many of these disturbances can be modeled as Gaussian white noise [1] and used to define stochastic performance metrics [2, 3]. Furthermore, disturbance observers complement HDD read/write head positioning and pro-vide accurate disturbance estimates [4]. However, these estimators are computationally demanding and are not implementable with standard HDD onboard processor capabilities. HDD actuator track-following controllers have historically relied on model-based synthesis approaches with standard optimal and robustness metrics. For example, H∞, H2, and mixed H2 − H∞
+
+methodologies have been employed with convex and LMI-based formulations (applied to single-, dual-, and triple-stage HDDs) to provide guarantees of a global optimality with respect to the de-fined performance weighting [2, 5, 6]. Robust control formulations, like 𝜇 -synthesis via D-K iteration [7, 8] and robust modifications to H2-synthesis [9] have be used to bound the effect of known 
+
+> 1Corresponding Author. Version 1.18, December 23, 2026
+
+uncertainty and guarantee robust disturbance rejection. The chal-lenge with these model-based approaches is that they lack fidelity with respect to the actual drive response and robust formulations must account for large amounts of unmodeled dynamics, resulting in controllers that are either conservative or do not provide rigor-ous guarantees of robust stability and/or performance. To solve the limitations of model-based control, alongside the growth of avail-able computational resources, data-driven methods have leveraged full-fidelity frequency response data in single- [10], dual-, and triple-stage [6] HDD track-follow control. Directly using mea-sured actuator data mitigates unmodeled dynamics, but many of these formulations have conservative constraints (e.g. H2, H∞). Iterative data-driven methods have also been introduced to han-dle more practical design requirements [11]. An advantage of the iterative framework is its ability to address nonlinear constraints, through successive linearization updates into the optimization algo-rithm without requiring a closed-form solution [6, 12]. Data-driven methods go hand-in-hand with coprime factorizations, which are applicable to both analytical transfer functions and sampled fre-quency data. These factorizations have been used to 1) directly enforce robust stability in the presence of HDD dynamic uncer-tainty and disturbances [13], and 2) seamlessly integrate H2 and 
+
+H∞ metrics [6, 12]. Other advanced parameterization techniques have been adapted for iterative, data-driven approaches. For ex-ample, a neural-network-based controller factorization framework has been applied to multi-stage HDD control syntheses and found success in lowering the total position error signal [14]. Similarly, an application of a Youla-Kucera controller parameterization pro-vides a mechanism to target desired frequency bands and assists with illustrating tradeoffs associated with the waterbed effect [15]. A practical advancement in this field has been the Robust Con-troller Bode (RCBode) plot methodology, which visualizes robust performance and stability boundaries of all individual controller outputs by projecting them as “forbidden” regions onto its respec-tive Bode plot [16, 17]. Though it provides intuitive feedback, this controller modification process requires a human-in-the-loop 1arXiv:2612.37382v1 [eess.SY] 22 Dec 2026 approach, which does not guarantee maximum performance. While modern HDD track-follow controller syntheses are promising, they still face significant limitations. Traditional H2
+
+and H∞ performance metrics impose rigid norm boundaries that do not accommodate the nuanced sensitivity requirements desired by the HDD control engineer. Additionally, a limitation across vir-tually all methods in the literature is their reliance on human-in-the-loop tuning. Specifically, addressing instabilities via an RCBode plot requires manual filtering, Youla-Kucera parameterizations de-pend on trial-and-error weight selection, and neural network appli-cations demand extensive hyperparameter tuning. Because of their reliance on intuition, they lack a systematic means to achieve the desired stability and performance characteristics. To address these challenges, this letter introduces zeroth-order optimization [18–20] into a data-driven controller refinement methodology adapted for HDD track-follow control loops. The pro-posed approach directly optimizes targeted, frequency-specific sen-sitivity objectives from non-parametric frequency response data, inherently bypassing reliance on analytical gradient estimation, convex approximations, or weighting filters. To ensure robust sta-bility during stochastic exploration, the plant-controller system is coprime-factorized and constrained by a novel frequency-domain phase and disk gain bounds across all heads based on Cauchy’s Ar-gument Principle. To address stochasticity, algorithmic logic and controller bounds are embedded to continuously assess step valid-ity and ensure optimized solutions stay within practical, feasible HDD actuator bounds. The approach is validated in a benchmark dual-stage HDD environment, initializing with a conservative, ro-bustly stabilizing model-based controller. The novel contributions of this work are summarized as 1) a model-free zeroth-order HDD track-following controller refinement methodology that integrates frequency-specific performance requirements while guaranteeing robust closed-loop stability through coprime-factorized frequency-based constraints with reduced conservatism; and 2) a validation of the proposed method on a benchmark dual-stage HDD across four test cases with distinct sensitivity refinement goals. 
+
+2 Preliminaries 
+
+2.1 Notation. Boldface capital letters denote matrices, bold-face lowercase letters denote vectors, and simple letters denote scalars. The identity matrix and matrix of zeros are denoted as 1
+
+and 0, respectively. The set RH𝑖 × 𝑗  
+
+> ∞
+
+contains all 𝑖 -output, 𝑗 -input real, rational, and stable transfer functions with finite H∞-norm. The operator | · | dB denotes magnitude in decibels. The operator 
+
+∠u (·) denotes unwrapped phase. 
+
+2.2 Zeroth-Order Optimization. Zeroth-order optimization is applicable to problems without analytical gradients available for computation, often referred to as ‘black-box problems’. The objec-tive function need not be convex within zeroth-order optimization. Through continuous iteration and update steps, the vector of opti-mization parameters evolves towards a solution as follows. Define 𝜽 ∈ R𝑛 𝜃 as the vector of optimization parameters, where 
+
+𝑛 𝜃 is the number of parameters, and let 𝑓 (𝜽 ) : R𝑛 𝜃 → R be the objective (cost) function. To estimate the gradient of this function 
+
+𝑓 , the central point difference directional gradient is used as 
+
+ˆ∇ 𝑓 (𝜽 ) = 𝑓 (𝜽 + 𝜖 𝝃 ) − 𝑓 (𝜽 − 𝜖 𝝃 )
+
+2𝜖 , (1) where 𝜖 > 0 is a tunable scalar exploration step variable and is dependent on the relative scale of the parameters in 𝜽 , and 𝝃 ∈ R𝑛 𝜃 
+
+is a random vector of normal distribution, 𝝃 ∼ N(0, 1).The point update step at iteration 𝑘 is formulated as 
+
+𝜽 𝑘 +1 = 𝜽 𝑘 − 𝛼 ˆ∇ 𝑓 (𝜽 𝑘 )𝝃 , (2) where 𝛼 > 0 is the scalar iteration ‘learning rate,’ or step size, which is designed similarly to the exploration step size 𝜖 .This iteration evolves the optimization parameters 𝜽 such that the solution converges to a local minimum of the cost function 𝑓 . The stopping condition is commonly chosen as either at a maximum number of iterations or when the change in parameter 𝜽 is below a design tolerance. Due to the use of zeroth-order optimization with non-convex cost functions, there is no guarantee of reaching a globally optimal solution. Furthermore, the stochasticity of the exploration step allows for a greater solution space to be explored, but at the cost of high variability in its convergence rate. Further details on zeroth-order optimization are provided in [18–20]. 
+
+2.3 Coprime Factorization. Right and left coprime factor-izations of state-space systems have long been used in robust control theory [21, 22]. A continuous-time right coprime fac-torization of the controllable transfer matrix G(𝑠 ) ∈ R𝑛 ×1 (𝑠 ) is formulated as G(𝑠 ) = N(𝑠 )𝑀 −1 (𝑠 ), where N(𝑠 ) ∈ RH𝑛 ×1 
+
+> ∞
+
+and 
+
+𝑀 (𝑠 ) ∈ RH1×1 
+
+> ∞
+
+. A continuous-time left coprime factorization of the observable transfer matrix G(𝑠 ) ∈ R1×𝑛 (𝑠 ) is formulated as 
+
+G(𝑠 ) = 𝑀 −1 (𝑠 )N(𝑠 ), where N(𝑠 ) ∈ RH1×𝑛  
+
+> ∞
+
+and 𝑀 (𝑠 ) ∈ RH1×1 
+
+> ∞
+
+.If a transfer function, or square transfer matrix, has a right co-prime factorization, then it has a left coprime factorization by dual-ity. Coprime factorizations extend to discrete-time and frequency-response representations equally. 
+
+2.4 Problem Statement. This letter focuses on the track-follow control of dual-stage HDDs. The plant is defined by dis-cretely sampled frequency response data across multiple HDD heads. The VCM and PZT actuator frequency response data are given by 𝐺 vcm ,ℓ (𝜔 ) ∈ C1×1 and 𝐺 pzt ,ℓ (𝜔 ) ∈ C1×1 for ℓ ∈ 𝑛 h , re-spectively, where 𝑛 h is the number of HDD heads evaluated. The overall, non-parametric HDD actuator plant data is then defined by Gℓ (𝜔 ) = [𝐺 vcm ,ℓ (𝜔 ) 𝐺 pzt ,ℓ (𝜔 )], and thus the discrete state-space controller is defined by K(𝑧 ) = [𝐾 vcm (𝑧 ) 𝐾 pzt (𝑧 )]T ∈ C2×1.The controller is parameterized by the design vector 𝜽 , which con-tains its vectorized real and imaginary components of the nor-malized poles and zeros, and DC gains of K(𝑧 ). Although other controller parameterizations are possible, this choice minimizes scaling issues in the entries of 𝜽 . The closed-loop sensitivity is 
+
+𝑆 ℓ (𝜔 ) = 11+Gℓ ( 𝜔 )K(𝑒 𝑗 𝜔𝑇 s ) , where 𝑇 s is the discrete sampling time. The main objective of this framework is to start from an initial robustly stabilizing controller K(𝑧 ) and then refine the controller’s performance while maintaining robust stability. This involves solv-ing for 𝜽 that minimizes the sensitivity response 𝑆 ℓ (𝜔 ) above a desired sensitivity 𝑆 des (𝜔 ) for all ℓ, while enforcing a maximum sensitivity soft constraint 𝑆 max (𝜔 ), and maximum controller gains, 
+
+|K(𝑒 𝑗 𝜔𝑇 s )| dB ≤ Kmax (𝜔 ) = [𝐾 max,vcm (𝜔 ) 𝐾 max,pzt (𝜔 )]T, and en-suring the closed-loop system remains robustly stable. The desired sensitivity, the maximum sensitivity constraint, and the maximum controller gain constraint are all defined in the frequency domain and need not be representable by transfer functions. The method-ology used to achieve this is described in detail in Section 3. 
+
+3 Methodology and Algorithm Design 
+
+3.1 Controller Initialization. This letter focuses on itera-tively refining upon the performance of an initial controller. The initial controller must be robustly stabilizing, as robust stability is maintained across iterations; therefore, it can be designed us-ing any model-based or data-driven methodology without initially needing to satisfy stringent performance metrics. As zeroth-order optimization is a gradient-free algorithm with (generally) a non-convex objective (Section 2.2), its convergence rate scales with initial controller parameter dimension. Moreover, it directly gov-erns the local optimum and total iteration count required for con-vergence. In this work, a conservative, model-based, and robustly stabilizing 𝜇 -synthesis controller is used for one-time initialization, whereas all subsequent refinement is model-free. 
+
+3.2 Cost Function Design and Optimization Integration. 
+
+A cost function metric for closed-loop performance is defined by 2choosing a baseline/desired sensitivity 𝑆 des (𝜔 ). The averaged deci-bel gain response of the initial controller’s closed-loop sensitivity over all heads suffices for the baseline requirement, as this is a known achievable sensitivity. The sensitivity cost function, 𝑓 d, is constructed as the decibel difference at each discrete frequency 
+
+𝜔 𝑖 ∈ Ω = {𝜔 1, 𝜔 2, . . . , 𝜔 𝑁 Ω } ⊂ R>0, and represented by 
+
+𝑓 d (𝜃 𝑘 ) = 12𝑇 s𝑛 h
+
+Õ 
+
+> ℓ∈𝑛 h
+
+Õ 
+
+> 𝜔 𝑖 ∈Ω
+
+(
+
+𝑊 (𝜔 𝑖 )𝑆 err ,ℓ (𝜔 𝑖 , 𝜃 𝑘 )
+
+)
+
+, (3) where 𝑆 err ,ℓ (𝜔 𝑖 , 𝜃 𝑘 ) = max (0, |𝑆 ℓ (𝝎 𝑖 , 𝜃 𝑘 )| dB − 𝑆 des (𝜔 𝑖 )) , 𝜽 𝑘 is the vector of controller parameters at iteration 𝑘 , 𝑆 des (𝜔 𝑖 ) ∈ R is the desired sensitivity gain evaluated at 𝜔 𝑖 , and 𝑆 ℓ (𝜔 𝑖 , 𝜽 𝑘 ) ∈ C is the sensitivity response of head ℓ evaluated at 𝜔 𝑖 and controller parameter 𝜽 𝑘 . The function 𝑊 (𝜔 𝑖 ) ∈ R is a scalar weight on the cost 𝑓 d defined at each 𝜔 𝑖 . The scale of 𝑊 (𝜔 𝑖 ) directly affects the choice of zeroth-order optimization parameters 𝛼 and 𝜖 , which is discussed later in this section. A maximum sensitivity, 𝑆 max (𝜔 ), is to be enforced to prevent large gains in the sensitivity response. To mitigate infeasibil-ity issues, the maximum sensitivity is imposed as a soft con-straint, in which a cost is associated with its violation at any frequency. The violation function of this soft constraint is cho-sen as Δv,ℓ (𝜔 𝑖 , 𝜽 𝑘 ) = max (0, |𝑆 ℓ (𝜔 𝑖 , 𝜽 𝑘 )| dB − 𝑆 max (𝜔 𝑖 )) , where 
+
+𝑆 max (𝜔 𝑖 ) ∈ R is the maximum sensitivity decibel gain response evaluated at frequency 𝜔 𝑖 . The scalar cost associated with this violation is calculated as 
+
+𝑓 v (𝜃 𝑘 ) = 12𝑇 s𝑛 h
+
+Õ 
+
+> ℓ∈𝑛 h
+
+Õ 
+
+> 𝜔 𝑖 ∈Ω
+
+(𝑎 v [𝑒 𝑏 vΔv,ℓ ( 𝜔 𝑖 , 𝜃 𝑘 ) − 1]) , (4) in which the scalar coefficients 𝑎 v, 𝑏 v are chosen based on how heavily violations are to be penalized. The total cost associated with 𝜽 𝑘 at iteration 𝑘 is the sum of both constituent parts in Eqs. (3) and (4), defined as 
+
+𝑓 total (𝜽 𝑘 ) = 𝑓 d (𝜽 𝑘 ) + 𝑓 v (𝜽 𝑘 ). (5) 
+
+3.3 Enforcing Robust Stability. Robust stability of the closed-loop system is enforced using coprime factorizations and a constraint derived from Cauchy’s Argument Principle. A stable state-space right coprime factorization for the 𝑛 -output discrete-time controller is K𝑛 ×1 (𝑧 ) = X𝑛 ×1 (𝑧 )𝑌 −11×1 (𝑧 ).The stable frequency-response left coprime factorization for the discrete-sampled 𝑛 -stage plant for head ℓ is G𝑛 ×1,ℓ (𝜔 ) =
+
+𝑀 −11×1 (𝜔 )N1×𝑛,ℓ (𝜔 ). The HDD’s VCM typically includes a double-integrator, which is accounted for in the formation of stable left coprime factors through the factorization 
+
+Nℓ (𝜔 ) =
+
+( 𝑒 𝑗 𝜔𝑇 s − 1
+
+𝑒 𝑗 𝜔𝑇 s
+
+)2
+
+Gℓ (𝜔 ), 𝑀 (𝜔 ) =
+
+( 𝑒 𝑗 𝜔𝑇 s − 1
+
+𝑒 𝑗 𝜔𝑇 s
+
+)2
+
+. (6) The closed-loop transfer matrices (from all possible inputs to outputs) contain numerators that are linear combinations of the factors X(𝑧 ), 𝑌 (𝑧 ), Nℓ (𝜔 ), and 𝑀 (𝜔 ), while sharing the same denominator. This common denominator term is defined as 
+
+𝐷 ℓ (𝜔 ) = 𝑀 (𝜔 )𝑌 (𝑒 𝑗 𝜔𝑇 s ) + Nℓ (𝜔 )X(𝑒 𝑗 𝜔𝑇 s ). (7) Based on the plant and controller coprime factorizations, the factors X(𝑧 ), 𝑌 (𝑧 ), Nℓ (𝜔 ), and 𝑀 (𝜔 ) (and therefore also 𝐷 ℓ (𝜔 ))all have poles strictly inside the unit disk. Closed-loop stability holds through Cauchy’s Argument Principle if and only if 𝐷 ℓ (𝜔 )
+
+maintains net zero clockwise encirclements for 𝜔 ∈ [ 𝜔 1, 𝜔 𝑁 Ω ].With an initially robustly stabilizing 𝐷 0,ℓ (𝜔 ), net zero encir-clements is enforced for each 𝜔 𝑖 and head ℓ by constraining the unwrapped phase deviation at iteration 𝑘 by 
+
+∠u 𝐷 𝑘,ℓ (𝜔 𝑖 ) − ∠u 𝐷 0,ℓ (𝜔 𝑖 ) ≤ 𝜙 𝑖 < 180 ◦ , (8) where 𝝓 = [𝜙 1 𝜙 2 . . . 𝜙 𝑁 Ω
+
+] ⊤ ∈ (0◦, 180 ◦ )𝑁 Ω defines the maximum allowable phase shift, as shown in Fig. 1. With 𝜙 𝑖 be-low 180 ◦ , the line connecting 𝐷 0,ℓ (𝜔 𝑖 ) and 𝐷 𝑘,ℓ (𝜔 𝑖 ) never passes  
+
+> D0,ℓ(ω2)
+> φ1
+> φ
+> )
+
+Fig. 1 Illustration of the robust stability constraint. 
+
+through the origin. Restrictive bounds at the endpoints of Ω pre-vent large phase shifts where 𝐷 𝑘,ℓ (𝜔 ) approaches the real axis. Inter-sample deviations may pass through the origin if |𝐷 𝑘,ℓ (𝜔 )| 
+
+is small. To preserve robust stability, a minimum disk gain con-straint is enforced at frequency 𝜔 𝑖 , at iteration 𝑘 , for head ℓ as 
+
+𝐷 𝑘,ℓ (𝜔 𝑖 ) ≥ 𝛾 D · 𝑘 min (9) where 𝑘 min = min ℓ,𝑖 𝐷 0,ℓ (𝜔 𝑖 ) is the minimum gain over all heads and 0 < 𝛾 D ≤ 1. Choosing 𝛾 D sufficiently large relative to the frequency spacing in Ω prevents inter-sample violations of 𝐷 𝑘,ℓ (𝜔 )
+
+from bridging 𝛾 D · 𝑘 min , guaranteeing net zero encirclements. 
+
+3.4 Feasibility Constraints, Optimization Logic, and Im-plementation. A maximum gain constraint on each transfer func-tion of K(𝑧 ) is required to maintain implementable HDD con-trollers. These constraints are often formulated as step-down piece-wise functions or low-pass filters [23]. This constraint on K(𝑧 ) at frequency 𝜔 𝑖 is formulated as 
+
+|K(𝑒 𝑗 𝜔 𝑖 𝑇 s )| dB ≤ [𝐾 max,vcm (𝜔 𝑖 ) 𝐾 max,pzt (𝜔 𝑖 )]T . (10) To keep the HDD controller design feasible throughout the zeroth-order algorithm, we ensure that 𝜽 𝑘 +1 does not violate any of the robust stability or controller constraints. Given that 𝜽 𝑘 satisfies the constraints in Eqs. (8), (9), and (10), then a candidate ˜𝜽 𝑘 +1 is generated by the zeroth-order iterative step in Section 2.2. If ˜𝜽 𝑘 +1
+
+violates any of these constraints, it is rejected, and a new candidate is generated. This process repeats until a valid candidate is found, which is then accepted as the next state 𝜽 𝑘 +1 = ˜𝜽 𝑘 +1 .Explicit termination criteria is necessary to define for this zeroth-order algorithm, as there are no formal guarantees regarding convergence or execution time [18–20]. To address this and iden-tify diminishing returns in 𝑓 total , a tolerance-based sliding-window stopping condition is implemented to terminate the process once improvements fall below a defined margin. The termination condi-tion is facilitated by monitoring the history of valid steps. Given a window size 𝑁 w, define 𝜇 curr as the average return of the latest 𝑁 w
+
+valid steps, and 𝜇 prev as the average return of the 𝑁 w valid steps prior to that. The algorithm terminates as converged when 
+
+𝜇 curr − 𝜇 prev < 𝑎 tol + 𝑟 tol 𝜇 prev , (11) where 𝑎 tol and 𝑟 tol denote absolute and relative tolerances, respec-tively. A maximum consecutive invalid step condition is required to prevent algorithmic stalling when the search space is highly con-strained. For iteration 𝑘 , denote the number of consecutive invalid 
+
+˜𝜽 𝑘 +1 as 𝑛 IV . The algorithm terminates without convergence when 
+
+𝑛 IV ≥ 𝑁 IV , where 𝑁 IV denotes the maximum allowable consecutive invalid candidate steps. The complete zeroth-order refinement algorithm is executed via the iterative procedure detailed in Algorithm 1. Many distinct, independently seeded trials of this algorithm can be executed in parallel to evaluate the stochastic zeroth-order exploration, local minima, and convergence rates. 
+
+4 Controller Refinement Tests and Analysis 
+
+4.1 Controller Initialization and System Factorization. 
+
+The results presented in this section use the benchmark dual-stage 3Algorithm 1 Zeroth-Order Optimization Controller Refinement  
+
+> 1:
+
+Initialization: Define the initial 𝜇 -synthesis controller param-eters with modifiable set 𝜽 0. 
+
+> 2:
+
+Zeroth-Order Evaluation Step: Generate a candidate ˜𝜽 𝑘 +1
+
+following Eqs. 1, 2, and 5.  
+
+> 3:
+
+Constraint Validity Check: Evaluate the candidate update against the hard constraints by checking the 
+
+a. maximum phase change constraint (Eq. (8)), 
+
+b. maximum disk constraint (Eq. (9)), 
+
+c. maximum controller gain constraints (Eq. (10)). If any constraint in (a), (b), or (c) is violated, reject ˜𝜽 𝑘 +1 and return to Step 2 to generate a new ˜𝜽 𝑘 +1 and increment the attempted ˜𝜽 𝑘 +1, in 𝑛 V. Otherwise, accept the update by setting 
+
+𝜽 𝑘 +1 = ˜𝜽 𝑘 +1 and increment the counter 𝑘 . 
+
+> 4:
+
+Stopping Condition: If the step was rejected and 𝑛 V ≥ 𝑁 V,the algorithm has not converged and terminate. Otherwise, if the step update was accepted, update the sliding window metrics 𝜇 curr and 𝜇 prev (Eq. (11)). If this combined tolerance condition is met, the algorithm has converged and terminate. HDD data from [24]. Experimentally measured HDD data can directly be used, with consideration for drive-specific controller-plant definitions in the system factorization. The discrete sampling time 𝑇 s = 19 .84 𝜇 s is used with no multirate factor. Head-to-head variation in this data is due to operational temperature and PZT gain modification. The initializing controller, K0 (𝑧 ) = [𝐾 vcm,0 (𝑧 ) 𝐾 pzt,0 (𝑧 )]T, is designed using 𝜇 -synthesis. To bound the measured VCM and PZT plant data across all frequencies 𝜔 𝑖 ∈ Ω, additive uncertainty weights are formulated as 6th- and 5th-order transfer functions, respectively. The resultant 98th-order 𝜇 -synthesis controller is re-duced to 22nd-order using balanced reduction and ensured to have 
+
+𝜇 < 1. The composition of 𝜽 0 is chosen to be the the discrete poles and zeros of K0 (𝑧 ). These modes are normalized by their re-spective DC gain, from which the real and imaginary components are vectorized. The number of complex conjugate and strictly real modes are preserved and coupled as initially defined. The benchmark system includes a single discrete integrator, 
+
+𝐾 int (𝑧 ) = 1 
+
+> 𝑧 −1
+
+, cascaded with 𝐾 vcm . At each iteration 𝑘 , K𝑘 (𝑧 )
+
+is reconstructed from 𝜽 𝑘 and subsequently augmented with 𝐾 int (𝑧 )
+
+for the robust stability analysis as ¯K𝑘 (𝑧 ) = diag {𝐾 int (𝑧 ), 𝐼 }K𝑘 (𝑧 ).The right coprime factorization is then performed on ¯K𝑘 (𝑧 ) via the 
+
+rncf function in the MATLAB Robust Control Toolbox [25], yield-ing ¯K𝑘 (𝑧 ) = ¯X𝑘 (𝑧 ) ¯𝑌 −1 
+
+> 𝑘
+
+(𝑧 ). The left coprime plant factors, Nℓ (𝜔 )
+
+and 𝑀 (𝜔 ), are obtained using the double integrator in Eq. (6). The augmented closed-loop sensitivity at iteration 𝑘 and head ℓ is given by ¯𝑆 𝑘,ℓ (𝜔 ) = 11+Gℓ ( 𝜔 ) ¯K𝑘 (𝑒 𝑗 𝜔𝑇 s ) , and augmented denominator term is defined as ¯𝐷 𝑘,ℓ (𝜔 ) = 𝑀 (𝜔 ) ¯𝑌 𝑘 (𝑒 𝑗 𝜔𝑇 s ) + Nℓ (𝜔 ) ¯X𝑘 (𝑒 𝑗 𝜔𝑇 s ).
+
+4.2 Sensitivity Weighting, Robustness Constraints, and Ze-roth-Order Algorithm Parameters. The baseline desired sensi-tivity 𝑆 des (𝜔 𝑖 ) is derived from the average magnitude of ¯𝑆 0,ℓ (𝜔 𝑖 )
+
+over all heads at each 𝜔 𝑖 . The baseline maximum sensitiv-ity 𝑆 max (𝜔 ) is formed by uniformly shifting 𝑆 des (𝜔 ) by +6 dB. Both 𝑆 des (𝜔 ) and 𝑆 max (𝜔 ) are shown in Figure 2. The baseline frequency-based weight 𝑊 (𝜔 ) in Eq. (3) is defined for the to span three distinct frequency bands with boundaries defined at 1 kHz and 4.5 kHz, with equal distribution to ensure equal cost penal-ization. Maximum controller gain hard constraints, 𝐾 max,vcm (𝜔 )
+
+and 𝐾 max,pzt (𝜔 ), are defined using linearly-connected piecewise envelopes (Fig. 2). The robust stability phase constraint (Eq. (8)) vector 𝝓 is a linear interpolation between selected frequency and phase change limits over each 𝜔 𝑖 ∈ Ω. Table 1 outlines these key points. The minimum disk gain constraint scaling factor (Eq. (9)) is set to 𝛾 D = 0.5. For the zeroth-order optimization, the iteration parameters are configured to be 𝛼 = 10 −8 and 𝜖 = 10 −8 . The maximum sensitivity   
+
+> 10 210 310 4
+> Frequency (Hz)
+> -60 -40 -20 020
+> Magnitude (dB)
+> Smax
+> Sdes
+> Kmax ,vcm
+> Kmax ,pzt
+
+Fig. 2 Plot of Smax , Sdes , Kmax,vcm , and Kmax,pzt .Table 1 Frequency points and phase constraint angles. 
+
+Frequency Point (Hz) 10 500 24,000 12𝑇 s
+
+Phase Constraint (deg) 45 160 160 20 penalty coefficients, 𝑎 v and 𝑏 v in Eq. 4, are set to 300 and 0.75, respectively. These magnitudes are explicitly set to ensure the numerical conditioning of 𝜽 and balance the gradient estimates in Eq. 5. The stopping condition evaluates convergence over a sliding window of 𝑁 w = 100 valid steps. Both the tolerances, 𝑎 tol and 𝑟 tol ,are both set to be 5 × 10 −11 . The maximum number of consecutive invalid attempts are set to 𝑛 IV = 10 3 .
+
+4.3 Test Scenarios and Implementation. The proposed zeroth-order optimization algorithm is evaluated across 4 test sce-narios representing practical controller refinement strategies: (1) Test 1: Baseline Objective: There are no modifications to this test from the baseline conditions. (2) Test 2: 𝑆 des Notch and Weighting: A gain notch is applied to 𝑆 des at 2 kHz with numerator and denominator damping ratios of 0.2 and 0.4, respectively. The weight 𝑊 (𝜔 ) rel-atively scales the middle frequencies (1 kHz to 4.5 kHz) equal to that of the number of frequency samples not in this region. (3) Test 3: 𝑆 max Notch: A gain notch is applied to 𝑆 max at 2 kHz with numerator and denominator damping ratios of 0.2 and 0.4, respectively. (4) Test 4: 𝑆 max Gain Ceiling: A gain ceiling is applied to 
+
+𝑆 max at 6 dB. All four tests are conducted using the Minnesota Supercomput-ing Institute, each with 100 parallel trials. Each trial is allocated a single CPU node with 8 GB of memory, bounded by a 12 hour time limit, and an absolute algorithm limit of 500,000 iterations. To ad-dress reproducibility, the Mersenne Twister generator is explicitly seeded by the trial index number. 
+
+4.4 Algorithm Test Results. Figure 3 presents the closed loop sensitivity profiles across all four tests, where each test dis-plays four distinct curves: the original sensitivity ( 𝜇 -synthesis), the minimum-cost controller sensitivity, the desired sensitivity ( 𝑆 des ), and the maximum sensitivity ( 𝑆 max ). The minimum-cost controller is calculated to be that of lowest cost, 𝑓 total , among all converged controllers in that test. The shaded region represents the 5th through 95th percentile in which all final sensitivities exist. Of the 100 parallel trials for each of the four tests, the number of converged trials within the computational conditions are 9, 31, 13, and 2, respectively, indicating the stochastic variance across each cost formulations. The first test (Fig. 3( a)) does not prioritize any additional responses onto the baseline weighting and coefficients. The resulting minimum-cost sensitivity response lowered between 1 kHz and 6 kHz, without strong accentuated modes. There is a consistent range around the original sensitivity among the fre-quency grid, which shows the capability of the algorithm to find the controller design space. The second (Fig. 3( b)) and third (Fig. 3( c)) tests both have increased weighting in the mid-frequency re-gion. By increasing the cost weight between 1 kHz and 4.5 kHz 410 2 10 3 10 4
+
+> -60 -40 -20 020
+> Magnitude (dB)
+> 90% Envelope
+> Smax
+> Orig. Controller
+> Sdes
+> Min. Cost Controller
+
+(a) Test 1      
+
+> 10 210 310 4
+> -60 -40 -20 020
+> Magnitude (dB)
+> 1000 2000 3000 4000 -20 -10
+
+(b) Test 2      
+
+> 10 210 310 4
+> -60 -40 -20 020
+> Magnitude (dB)
+> 1500 2000 2500 3000 -15 -10
+
+(c) Test 3   
+
+> 10 210 310 4
+
+Frequency (Hz)     
+
+> -60 -40 -20 020
+> Magnitude (dB)
+> 0.5 11.5 22.5 2468
+> ×10 4
+
+(d) Test 4 
+
+Fig. 3 Sensitivity plots of the four tests with original and minimum-cost sensitivities, desired and maximum bounds, and the 5th through 95th percentile region. 
+
+by a factor of 9 and applying a gain notch in the second test, the minimum-cost sensitivity (and all responses) is lowered by at most 9.9 dB at 1.8 kHz, well below the 𝑆 des . The minimum-cost sen-sitivity in the third test successfully lowered the entire range of responses, notably below the 2 kHz notch applied to 𝑆 max . The fourth test (Fig. 3( d)) found success in lowering the sensitivity violations of the 𝑆 max 6 dB ceiling. The zeroth-order optimization algorithm ensures robust stabil-ity in all valid controllers, where in all four tests every valid con-troller strictly satisfies the maximum phase constraint 𝜙 (Eq. (8)) and maintains zero encirclements of the complex origin. Figure 4 shows the complex plot of 𝐷 0 (𝜔 ) (from K0) and 𝐷 med (𝜔 ) (from the minimum-cost controller of Test 2). Furthermore, all tests sat-isfy the complex disk constraint (Eq. (9)). The terminal controller from the tests are shown in Fig. 5 for the VCM actuator and Fig. 6 for the PZT actuator. Each plot displays three distinct curves: the original controller gains, the minimum-cost controller (calculated from the respective sensitivities), and the respective piecewise maximum gain bounds. The shaded region represents the 5th through 95th percentiles in which all VCM and PZT controller gain responses exist. The resultant controllers of all four tests satisfy the maximum gain constraint in both VCM          
+
+> Re
+> 00.5 11.5 2
+> Im
+> -1 -0.5 00.5 1
+> γD·kmin
+> D0(ω)
+> Dmin (ω)-0.01 00.01 -0.01 -0.005 00.005 0.01
+
+Fig. 4 Complex plot of D0 (ω), the minimum-cost from Test 2 Dmin (ω), and γD · kmin .
+
+and PZT. In tests 1, 2, and 3, there are gain increases across the majority of the frequency range to compensate for their respective lowered sensitivities. In test 4, the minimum-cost VCM and PZT controller gains have been slightly lowered above 10 kHz, with the least convincing difference of all the tests. 
+
+5 Conclusion and Future Work 
+
+Through testing in four distinct controller refinement scenar-ios, the proposed zeroth-order optimization algorithm lowered the closed-loop sensitivity response of all parallelized runs to sat-isfy the maximum sensitivity soft constraint. Each converged controller-plant system maintained zero encirclements of the com-plex origin through the robust stability phase constraint, while stay-ing within feasible controller gain bounds, demonstrating applica-bility for practical HDD tuning. The natural extension of this work is to modify the robust stability gain and phase constraint to ex-tend the valid controller design space, and to apply this refinement algorithm to dynamically-complex triple-stage HDDs. 
+
+6 Acknowledgments 
+
+Support for this work was provided by Seagate Technology through the University of Minnesota’s Center for Micro-magnetics and Information Technologies (MINT). 
+
+Conflict of Interest 
+
+The authors declare that there is no conflict of interest. 
+
+Data Availability Statement 
+
+The data that support the findings of this study are available from the corresponding author upon reasonable request. 
+
+References     
+
+> [1] Chakraborty, M. and Caverly, R. J., 2022, “Disturbance Modeling and Prediction of Closed-Loop Micro-Actuator Stroke Usage in Dual-Stage Hard Disk Drives,” ASME Letters Dyn. Syst. Contr., 2(4), p. 041003. [2] Caverly, R. J., Chakraborty, M., Huang, B., and Sosseh, R., 2023, “Robust Mixed
+
+𝐻 2-𝐻 ∞ Control Synthesis for Dual-Stage Hard Disk Drives Using Con-vex Optimization,” IFAC-PapersOnLine, 56 (2), pp. 10620–10625. [3] Chen, Z., Shah, P., and Horowitz, R., 2021, “Head-Positioning Control in Triple-Stage-Actuator Enterprise Hard Disk Drives Using Mixed 𝐻 2/𝐻 ∞ Synthesis Methodologies,” ASME Letters Dyn. Syst. Contr., 2(1), p. 011007. [4] Jia, Q. W., 2009, “Disturbance Rejection Through Disturbance Observer With Adaptive Frequency Estimation,” IEEE T. Magn., 45 (6), pp. 2675–2678. [5] Shim, D. H., Lee, H. S., and Guo, L., 2004, “Mixed-Objective Opti-mization of a Track-Following Controller Using Linear Matrix Inequalities,” IEEE-ASME T. Mech., 9(4), pp. 636–643. [6] Bagherieh, O. and Horowitz, R., 2018, “Mixed H2/H-infinity Data-Driven Con-trol Design for Hard Disk Drives,” Proc. Asia-Pac. Magn. Rec. Conf. , pp. 1–3, doi: 10.1109/APMRC.2018.8601117. [7] Young, P. M., Morris, J. C., and Ho, H.-T., 2003, “Servo Control of a Dual-Stage Actuator for a High Performance Disk Drive. Part 2: Con-troller Design and Implementation,” Proc. Amer. Contr. Conf. , pp. 2529–2534, doi: 10.1109/ACC.2003.1243457. 
+
+510 2 10 3 10 4
+
+> -10 010 20 30
+> Magnitude (dB)
+> 90% Envelope
+> WVCM ,max
+> Orig. Controller Min. Cost Controller
+
+(a) VCM Test 1   
+
+> 10 210 310 4
+> -10 010 20 30
+> Magnitude (dB)
+
+(b) VCM Test 2   
+
+> 10 210 310 4
+> -10 010 20 30
+> Magnitude (dB)
+
+(c) VCM Test 3   
+
+> 10 210 310 4
+
+Frequency (Hz) 
+
+> -10 010 20 30
+> Magnitude (dB)
+
+(d) VCM Test 4 
+
+Fig. 5 VCM controllers from the four tests with the origi-nal and minimum-cost controller responses, maximum gain bound, and the 5th through 95th percentile region. 
+
+[8] Huang, X., Nagamune, R., and Horowitz, R., 2006, “A Comparison of Multi-rate Robust Track-Following Control Synthesis Techniques for Dual-Stage and Multisensing Servo Systems in Hard Disk Drives,” IEEE T. Magn., 42 (7), pp. 1896–1904. [9] Conway, R., Felix, S., and Horowitz, R., 2007, “Model Reduction and Parametric Uncertainty Identification for Robust 𝐻 2 Control Synthesis for Dual-Stage Hard Disk Drives,” IEEE T. Magn., 43 (9), pp. 3763–3768. [10] Wu, S.-C. and Tomizuka, M., 2010, “An Iterative Learning Control Design for Self-Servowriting in Hard Disk Drives,” Mechatronics, 20 (1), pp. 53–58. [11] Karimi, A. and Kammer, C., 2017, “A Data-Driven Approach to Robust Control of Multivariable Systems by Convex Optimization,” Automatica, 85 , pp. 227– 233. [12] Oddon, R., Gupta, V., Schuchert, P., and Karimi, A., 2025, “Data-Driven Ap-proach for Disturbance Rejection for Dual-Stage Actuator Hard Disk Drives,” IFAC-PapersOnLine, 59 (16), pp. 289–294. [13] Zheng, J., Fu, M., Du, C., Wang, Y., and Xie, L., 2010, “A Factorization Approach to Sensitivity Loop Shaping for Disturbance Rejection in Hard Disk Drives,” IEEE T. Magn., 46 (5), pp. 1220–1227. [14] Muto, R. and Uchimura, Y., 2023, “Controller Design for HDD Benchmark Problem Using RNN-Based Reinforcement Learning,” IFAC-PapersOnLine, 
+
+56 (2), pp. 4424–4429. [15] Hu, X., Laks, J., Guo, G., and Chen, X., 2025, “Iterative Youla-Kucera Loop Shaping for Precision Motion Control,” IFAC-PapersOnLine, 59 (30), pp. 575– 580. [16] Ito, J. and Atsumi, T., 2018, “Magnetic-head positioning control of HDDs   
+
+> 10 210 310 4
+> -10 010 20 30
+> Magnitude (dB)
+> 90% Envelope
+> WPZT ,max
+> Orig. Controller Min. Cost Controller
+
+(a) PZT Test 1   
+
+> 10 210 310 4
+> -10 010 20 30
+> Magnitude (dB)
+
+(b) PZT Test 2   
+
+> 10 210 310 4
+> -10 010 20 30
+> Magnitude (dB)
+
+(c) PZT Test 3   
+
+> 10 210 310 4
+
+Frequency (Hz) 
+
+> -10 010 20 30
+> Magnitude (dB)
+
+(d) PZT Test 4 
+
+Fig. 6 PZT controllers from the four tests with the origi-nal and minimum-cost controller responses, maximum gain bound, and the 5th through 95th percentile region. 
+
+with improved H ∞ controller by Robust Controller Bode (RCBode) plot,” J. Adv. Mech. Des. Syst., 12 (7), p. JAMDSM0124. [17] Atsumi, T. and Yabui, S., 2026, “Robust Loop-Shaping Method for Decou-pled Control Systems of HDD Triple-Stage Actuators Using RCBode Plot,” IEEE T. Magn., 62 (2), pp. 1–10. [18] Nesterov, Y. and Spokoiny, V., 2017, “Random Gradient-Free Minimization of Convex Functions,” Found. Comput. Math., 17 (2), pp. 527–566. [19] Liu, S., Chen, P.-Y., Kailkhura, B., Zhang, G., Hero III, A. O., and Varsh-ney, P. K., 2020, “A Primer on Zeroth-Order Optimization in Signal Process-ing and Machine Learning: Principals, Recent Advances, and Applications,” IEEE Signal Proc. Mag., 37 (5), pp. 43–54. [20] Ghadimi, S. and Lan, G., 2013, “Stochastic First- and Zeroth-Order Methods for Nonconvex Stochastic Programming,” SIAM J. Optimiz., 23 (4), pp. 2341–2368. [21] McFarlane, D. C. and Glover, K., 1990, 
+
+Robust Controller Design Using Normalized Coprime Factor Plant Descriptions ,Vol. 138 of Lecture Notes in Control and Information Sciences, Springer Berlin Heidelberg, Berlin, Heidelberg. [22] Vidyasagar, M., 2002, Nonlinear Systems Analysis , 2nd ed., Vol. 42 of Clas-sics in Applied Mathematics, Society for Industrial and Applied Mathematics, Philadelphia, PA. [23] Skogestad, S. and Postlethwaite, I., 2005, Multivariable Feedback Control: Analysis and Design , 2nd ed., John Wiley & Sons, Chichester, UK, Chap. 9. [24] Atsumi, T. and Yabui, S., 2020, “Quadruple-Stage Actuator Sys-tem for Magnetic-Head Positioning System in Hard Disk Drives,” IEEE T. Ind. Electron., 67 (11), pp. 9184–9194. 
+
+6[25] The MathWorks, Inc., Natick, MA, 2024, Robust Control Toolbox , Version 24.2 (R2024b). 
+
+7

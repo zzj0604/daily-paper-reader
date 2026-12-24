@@ -1,0 +1,731 @@
+Title: Communication and Control Co-Design for Nonlinear Control-Non-Affine Wireless Systems with Limited Resources
+
+URL Source: https://arxiv.org/pdf/2612.34456v1
+
+Published Time: Tue, 22 Dec 2026 06:19:11 GMT
+
+Number of Pages: 17
+
+Markdown Content:
+> 1
+
+# Communication and Control Co-Design for Nonlinear Control-Non-Affine Wireless Systems with Limited Resources 
+
+Rasika Vijithasena ∗† , Member, IEEE, Rafaela Scaciota ‡, Member, IEEE, Mehdi Bennis ∗, Fellow, IEEE, and Sumudu Samarakoon ∗† Member, IEEE 
+
+∗Centre for Wireless Communication, University of Oulu, Finland 
+
+† Infotech Oulu, University of Oulu, Finland 
+
+‡CEA-Leti, Université Grenoble Alpes, France Email: {rasika.vijithasena, mehdi.bennis, sumudu.samarakoon}@oulu.fi, rafaela.scaciotasimoesdasilva@cea.fr Abstract—Maintaining control performance in wireless net-worked control systems (WNCS) with nonlinear and control-non-affine dynamics, where system behavior is nonlinear with respect to both states and control actions, poses a signifi-cant challenge, particularly under limited communication re-sources. Such systems are increasingly deployed in connected, autonomous, and remotely operated vehicles, where reliable control must be maintained despite constrained wireless com-munication. This paper proposes a joint communication and control solution consisting of: i) a deep Koopman model capable of learning and mapping complex nonlinear dynamics into linear representations in an embedding space, predicting missing states, and planning control actions over a future time horizon; and ii) a scheduling algorithm that schedules sensor-controller communication based on Lyapunov optimization, which dynamically allocates communication resources based on control performance and resource availability. Control actions are computed within this embedding space using a linear quadratic regulator (LQR) to minimize the control objective. The proposed model is evaluated under varying conditions and its performance is compared against five baseline models; a model that assumes systems are control-affine, a model that assumes identical control actions in the embedding and original spaces, an age-of-information (AoI)-based scheduler integrated with Koopman model, a neural network (NN)-based model that utilizes model predictive control (MPC) actions, and an event-triggered scheduling approach combined with critic NN-based nonlinear control. The evaluation results indicate that the proposed model outperforms all baselines by achieving lower communication and control costs. Index Terms—Koopman operator, WNCS, Nonlinear, Ma-chine learning, Deep Neural Network, Lyapunov Optimization 
+
+I. Introduction The advancement of communication technologies is poised to significantly enhance the performance of wireless networked control systems (WNCS) in vehicular and mobile applications, including connected and autonomous vehicles, unmanned aerial vehicles, intelligent transporta-tion systems (ITS), and remotely operated vehicles [1], [2]. By exploiting ultra-reliable and low-latency communica-tion (URLLC), WNCSs replace wired links with wireless communication among sensors, controllers, and actuators, enabling reliable low-latency control in dynamic, safety-critical environments [3]. This makes them well suited for environments where wired infrastructure is impractical or costly, vehicular systems, industrial automation, and remote monitoring [2]. However, wireless channels are inherently affected by multipath propagation, interference, fading, and shadowing, while high mobility in vehicular environments further increases channel variability, re-sulting in unpredictable latency and packet loss. These challenges are compounded by limited bandwidth, trans-mission power, and battery constraints, which can degrade communication reliability and, consequently, control per-formance [2], [4]. To address these challenges, commu-nication and control co-design (CoCoCo) has emerged as a promising approach by jointly optimizing commu-nication and control policies to balance wireless resource constraints with control objectives [1], [5], [6]. In CoCoCo approach, sensor scheduling is essential for maintaining control performance under limited communi-cation and resource constraints. Time-triggered schedul-ing [7] is simple but inefficient and lacks adaptability to system and network variations. While event-triggered scheduling [8]–[10] reduces unnecessary transmissions, it also better preserves system stability. Recent studies have also explored event-triggered and self-triggered approaches that determine state update decisions based on control-performance requirements to reduce unnecessary trans-missions in nonlinear systems [9]–[11]. However, these approaches do not explicitly optimize sensor transmissions under multiple communication-resource constraints, and existing studies often separate control and communication design. The age-of-information (AoI) based schedulers [12] address the need for timely state updates but relying solely on AoI thresholds is insufficient, as performance also depends on system dynamics, state deviations, and reliability. Prior studies have linked AoI to estimation error and derived an AoI-threshold-based transmission policy [12], applied reinforcement learning for AoI op-timization [13], and used Lyapunov-based methods [14] for joint scheduling and power allocation. Nevertheless, these methods often increase complexity and are typically limited to simplified or single-agent settings. Therefore, there is a need for scheduling algorithms that are directly aligned with control objectives. arXiv:2612.34456v1 [eess.SY] 21 Dec 2026 2
+
+Furthermore, most of the existing research on CoCoCo has focused on linear control systems, leveraging their mathematical tractability to design predictive control strategies [15]. But in the real world, most control systems, such as autonomous vehicles, unmanned aerial vehicles, and robotic applications, are often nonlinear, meaning their dynamics do not follow a linear relationship with the state of the system [16]. In addition, they are frequently control-non-affine, which means that the relationship of control decisions with the dynamics of the system is not linear or directly separable. This nonlinearity makes it significantly more difficult to accurately predict future system states and compute optimal control actions [17]. However, when extending these CoCoCo designs to nonlinear systems, it is possible to linearize the nonlinear dynamics around a local equilibrium point and approxi-mate the behavior of the nonlinear system with a linear system in the neighborhood of that equilibrium point [18], [19]. This approximation enables the use of classical linear control techniques, such as the model predictive control (MPC) and linear quadratic regulator (LQR), to deter-mine control actions [17]. However, this approach becomes inaccurate when the system states deviate farther from the equilibrium, where the linear approximation is not applicable. Furthermore, this approach cannot be applied when system dynamics are unknown. Moreover, these techniques are inapplicable when the system dynamics are unknown or difficult to model, highlighting the need for more robust approaches to control nonlinear WNCS. Recent advances in machine learning (ML), especially for time-series prediction, have improved the modeling of complex real-world systems. Approaches such as deep neural networks (DNN) [20], recurrent neural network (RNN) (e.g., long short-term memory (LSTM) [21]), and gaussian process regression (GPR) [22] have been widely explored, but present limitations. DNNs require large training datasets, LSTMs lose accuracy over longer pre-diction horizons, and GPR [14], [23] struggles with com-putational issues in high-dimensional nonlinear systems, and sensitivity to kernel selection. For nonlinear control tasks, methods such as nonlinear model predictive control (NMPC), iterative linear quadratic regulator (iLQR), critic neural network (NN), and reinforcement learning (RL) are commonly used [9]–[11], [24], [25]. However, NMPC and iLQR are often computationally intensive, lim-iting real-time applicability in high-dimensional systems. RL methods may require extensive training data and face challenges in generalization and scalability, particularly in WNCS [26]. Similarly, critic-network based approaches rely on accurate value-function approximation and may face challenges related to convergence and policy learning, particularly in complex nonlinear systems [27]. Modern ML draws inspiration from human learning, emphasizing internal representations, planning, and pre-diction with minimal trial-and-error. Inspired by this, the concept of ”world models” has emerged in ML re-search [28]. These models learn internal representations of system dynamics for long-term prediction and decision-making without constant real-time feedback. A promising framework in this context is the Koopman Operator theory [29], [30], which enables transforming nonlinear dynamics into a representation (embedding) space, where system’s evolution can be approximated by linear dynam-ics. This global linearization enables the use of linear control methods for calculating control actions in the embedding space and long-horizon predictions, even in high-dimensional nonlinear systems [31]. Recent studies have explored data-driven approaches, particularly DNN-based methods, to jointly learn the embedding functions and the Koopman operator for real-time nonlinear control. In [32] authors proposed a deep learning model for learning Koopman operators of nonlinear systems, but it focused only on multi-step prediction and did not address control. Extending this line of work, the authors of [33] proposed an end-to-end deep learning framework to jointly learn the Koopman embedding and Koopman operator, enabling state prediction for nonlinear systems and com-puting control decisions using LQR, with an auxiliary control network to model state-dependent nonlinearities in the control input. Although effective for control-affine sys-tems, it lacks a conversion mechanism for applying control actions from the latent space to the real space in nonlinear control-non-affine settings, limiting its applicability. Fur-thermore, [34] presented a Koopman-based approach for determining optimal control in nonlinear control systems, but it also does not address the challenge of mapping control actions from the embedding space back to the original space, a problem that has been highlighted in prior literature. In the context of WNCS, the work by [15] introduces a two-way Koopman autoencoder framework, using a sensing Koopman autoencoder (AE) to predict missing states and a controlling Koopman AE to predict missing control actions caused by packet losses. However, it assumes the system is nonlinear and control-affine and the control action in the embedding space is equivalent to the action in real space. These assumptions could lead to inaccuracies in prediction outcomes. Therefore, a gap still exists in the literature regarding the prediction and control of nonlinear, control-non-affine WNCS systems without compromising generality. In this paper, we present a novel CoCoCo framework for nonlinear, control-non-affine WNCS. Toward this end, we propose a solution consisting of (i) a Deep Koopman operator-based model that utilizes the world model con-cept to predict system states and plan control actions in the embedding space, and (ii) a Lyapunov optimization-based scheduling algorithm that optimizes the utilization of limited communication resources. To the best of our knowledge, existing CoCoCo approaches have not jointly integrated Lyapunov optimization-based scheduling with Koopman operator-based predictive control for nonlin-ear control-non-affine WNCS. Specifically, we map the original system states and control actions into separate linear embedding spaces, enabling the nonlinear system dynamics to be approximated by linear evolution in the la-tent domain. Within this learned representation space, we 3
+
+perform state prediction and control action computation instead of operating directly in the original nonlinear state space. This transformation allows the nonlinear dynamics to be represented in a linear form, thereby facilitating multi-step state prediction and control. It enables us to transform the embedding space control actions to the original space (referred to as control action decoding), thus resolving a limitation of prior research [33]. Then the joint control and communication in WNCS are carried out by three tasks: 1) Sensor-to-controller communication scheduling, us-ing Lyapunov optimization to minimize the number of transmissions and thereby optimize communica-tion resource usage. 2) Prediction of state in the embedding space using the Koopman operator, with control actions computed via LQR. 3) Planning future control actions for multiple consec-utive timesteps and sending them to the actuator to cache when the communication is reliable, to handle possible losses in the controller-actuator communi-cation link. The Deep Koopman model is trained using self-supervised learning techniques, allowing the model to learn nonlinear, control-non-affine system dynamics directly from data. We validate our proposed method on two control systems: a double pendulum connected by a spring (representing a nonlinear, control-non-affine system) and the classic cart pole (representing a control-affine system). The proposed model’s performance is evaluated under various conditions, including different signal-to-noise ratio (SNR) thresholds and control design parameters, and compared against existing baseline models. The paper is structured as follows. Section II introduces the system model architecture. Section III formulates the joint communication and control problem, and Section IV presents the proposed solution. In Section V, numerical evaluations and results are provided. Section VI concludes the paper. Notation: Scalars are represented by lowercase letters, while sets are indicated using calligraphic letters. Bold lowercase letters represent column vectors, and bold uppercase letters are used for matrices. Real valued D
+
+dimensional vector is denoted by RD . Size of D × D real-valued matrix, complex valued matrix and positive semi-definite matrix are represented by RD×D , CD×D and SD
+
+respectively. Statistical expectation is denoted by E[.] and maximum value of two values is represented as max {., . }.The operators ∥.∥, (.)T represents euclidean norm and trace respectively. While the probability is represented as Pr(.) and the cumulative distribution function (CDF) function of h is denoted by Fh(.). A complex Gaussian distribution with mean m and covariance R is denoted by CN (m, R).II. System Model We consider a non-linear, control-non-affine WNCS set-ting consisting of a plant, sensor, controller, and actuator  
+
+> Fig. 1. The system model of a WNCS setting illustrating a plant, sensor, actuator and controller where the controller calculates control actions using either predicted state or received state.
+
+as presented in Fig. 1. The sensor and actuator are located in the plant, while the controller is located separately in a base station (BS). Communication between the sensor-controller (SC) and the controller-actuator (CA) is conducted over wireless links. The sensor captures the 
+
+D-dimensional plant’s state xt = [ xdt ]d∈{ 1,...,D } at each time t and sends it to the controller over a wireless connection. Then, with the received sensor state, the controller computes and sends the D′-dimensional control action ut ∈ RD′
+
+to the actuator through a wireless channel, which is then applied to the plant. The physical plant is modeled as a deterministic discrete-time non-linear control-non-affine system given as [15], [35], [36], 
+
+xt+1 = f( xt, ut) (1) where f : RD × RD′
+
+→ RD is a non-linear function describing the state transition. The sensor is powered by a battery, with the available battery power at each time t is denoted by pb,t . Battery power is consumed for sensing the states of the plant and SC communication. Consequently, the battery power dynamics evolve by depleting the available battery power by ps,t for sensing and pSC ,t for SC transmission at each time t. We assume that the battery is initially fully charged with an initial battery power Pfull , and it is recharged every T time units. Furthermore, the actuator includes a cache memory to store received control actions, allowing actuator to apply previously stored control action during CA communication failures. A. Wireless Communication Model The system is assumed to be single-input single-output (SISO) for both the SC and CA links, where a single antenna is used at both the transmitter and the receiver. The channels between the SC and CA links are subject to Rician fading with line of sight (LOS) factor κi where 
+
+i ∈ { SC , CA }. Rician fading accounts for the presence of a dominant LOS component, which is often observed in structured environments characterized by organized layouts and controlled object placement. Such conditions are typical in scenarios where WNCS are deployed, such as autonomous vehicle networks and industrial internet of 4
+
+things (IIoT) settings [37]. The channel coefficient hi,t is defined as [38], 
+
+hi,t =
+
+√ κi
+
+> 1+ κi
+
+¯hi,t +
+
+√ 11+ κi
+
+˜hi,t , (2) where ˜hi,t ∈ C is none line of sight (NLOS) component modeled as a complex Gaussian variable with independent and identically distributed (i.i.d.) random entries drawn from a symmetric complex Gaussian distribution with zero mean and variance σ2 denotes as, CN (0, σ 2). The LOS component ¯hi,t = ejφ where φ is the corresponding LOS phase shift between transmitter and receiver antennas [39], [40]. The path-loss coefficient for vehicle i is modeled as [39], 
+
+ϑi =
+
+( c
+
+4πf c
+
+)2
+
+d−ϱi , (3) where c is the speed of light, fc is the carrier frequency, di
+
+is the transmitter–receiver distance, and ϱ is the path-loss exponent. Accordingly, the SNR is given by [19], 
+
+γi,t = pi,t ϑi|hi,t |2
+
+N0ω , (4) where pi,t ∈ [0 , P max ] corresponds to the transmission power and Pmax is the maximum transmission power. Bandwidth and noise power spectral density is given by ω and N0, respectively. A packet is successfully transmitted if the instantaneous SNR at the destination link γi,t , for i ∈ { SC , CA }, exceeds the SNR threshold 
+
+γ0 = 2 Rb − 1, corresponding to a spectral efficiency of 
+
+Rb bits/s/Hz under the Shannon limit. To ensure reliable communication, we consider if the received SNR exceeds a predefined threshold, the resulting data rate allows reliable decoding of the transmitted packet. Otherwise, the packet is assumed lost. B. Sensor-Controller Link Scheduling Due to the limited power availability at the sensor, it is assumed that the sensor employs a scheduler for the SC transmission. Let at be the indicator of SC link scheduling defined as follows: 
+
+at =
+
+{
+
+1, if SC link is scheduled ,
+
+0, otherwise . (5) When at = 1 , the system state is transmitted and because of that the controller can compute the control actions. In the absence of SC communication, the controller predicts the system state, ˆxt, using past states, and calculates control actions. In that sense, we consider ˜xt as the system state that the controller uses to compute control actions at each time t,
+
+˜xt =
+
+{
+
+xt, if at = 1 ,
+
+ˆxt = ˆf (˜ xt−1, ut−1), otherwise , (6) where ˆf (.) is a mapping function from the past state and past control action to the next state, possibly used in a recursive manner. C. Controller-Actuator Link The controller computes control actions based on ˜xt
+
+and sends them to the actuator to be applied to the plant. Since the CA link is wireless, it is susceptible to communication failures caused by poor channel conditions at a given time. If the actuator does not receive control action because of that, the system may degrade control performance as it could drift into unstable regions due to the absence of control. Therefore, to mitigate the impact of such communica-tion failures, the controller needs to calculate a sequence of Nc future control actions, denoted as [uτt ]τ ∈{ t,...,t +Nc}
+
+and transmit them to actuator to cache. In the event of a CA link failure, the actuator applies the cached control action ˆut = utt′ where t′ is the most recent time step at which the control actions were successfully received, and the delay satisfies t − t′ < N c. In that sense, the control action applies to the plant ˜ut at time t can be represented as, 
+
+˜ut =
+
+{
+
+ut, if CA link succeed ,
+
+ˆut otherwise . (7) III. Joint Communication and Control Problem Maintaining control performance in nonlinear and control-non-affine systems is inherently difficult due to the complexity of their dynamics. This difficulty is further exacerbated when SC and CA links rely on wireless com-munication, which introduces uncertainties and potential communication failures that compromise control accuracy. Therefore, maintaining effective closed-loop performance in such systems demands an efficient approach to ensure reliable control and communication. We define a control cost Jt to quantify the control objective. This cost is combined with two costs: a stability cost, which measures the deviation of the system from a desired state, and a control-action cost, which reflects the magnitude of the applied control action. In traditional control systems, the control cost Jt is typically defined as [41], 
+
+Jt = ( xt − x0)T Q(xt − x0) + uTt Bu t, (8) where Q ∈ SD and B ∈ RD′×D′
+
+are control system design parameters, and x0 is the desired state. However, in our case, when calculating the control cost Jt, we consider the 
+
+˜xt instead of the state xt because the controller calculates the control action based on it. Similarly, since the control effort in Jt is based on the action applied to the plant, we consider the control input ˜ut, which is the action applied by the actuator. Therefore, the control cost Jt for our system is defined as, 
+
+Jt = (˜ xt − x0)T Q(˜ xt − x0) + ˜ uTt B˜ut. (9) Due to scheduled SC transmissions, ˜xt = xt does not always hold and thus the controller relies on past data to predict the current state and compute the corresponding control action. Since the accuracy of this prediction directly determines the accuracy of ˜ut and, in turn, the 5
+
+resulting cost Jt, we must explicitly account for the state prediction error. The state prediction error is denoted as E(˜ xt) for the system state at the controller, at each time. Specifically, when at = 1, the prediction error 
+
+E(.) = 0 because ˜xt = xt. Otherwise, the prediction error is influenced by the freshness of system state and the applied control action ˜ut corresponding to the given state 
+
+˜xt.Moreover, AoI quantifies how up-to-date the state information is by measuring the time elapsed between successive updates. The AoI increases over time linearly and can be expressed as: 
+
+βt = 1 + (1 − at)βt−1, (10) where βt corresponds to the AoI of the control system at time t. Hence, we can represent the prediction error at time t as, 
+
+E(˜ xt) = (1 − at)E′(˜ ut, β t|˜xt), (11) where E′(.) is a state prediction error function for given 
+
+˜xt.Furthermore, calculating Nc consecutive future control actions is particularly challenging for nonlinear, control-non-affine systems due to the inherent complexity of predicting their dynamics. Since each control action de-pends on the system state at its corresponding time step, accurate prediction of future states is essential. Therefore, reliable state prediction becomes a critical requirement for computing accurate control actions over the prediction horizon. Importantly, each SC transmission and sensing oper-ation consumes battery power, which is limited. In our setting, sensing is assumed to occur continuous and cannot be reduced. However, the number of SC transmissions can be minimized to conserve energy. That said, reducing the frequency of SC transmissions increases the prediction error, which may lead to degraded control performance. Therefore, an optimal SC transmission policy must bal-ance the trade-off between prediction accuracy and energy efficiency. Therefore, the objective of this research is to design communication decision variables such as the SC schedul-ing indicator, SC transmission power and the control system decision variable (control action) to minimize SC transmissions while maintaining effective closed-loop control performance. In this view, the joint control and communication problem is formulated as, 
+
+minimize 
+
+> ut,a t,p SC ,t
+> 1
+> T
+
+[∑Tt=1 Jt + λ ∑Tt=1 at
+
+]
+
+(12a) s.t. atγ0 ≤ γSC ,t , ∀t, (12b) 
+
+0 ≤ pSC ,t ≤ Pmax , ∀t, (12c) 
+
+βt = 1 + (1 − at)βt−1, ∀t, (12d) 
+
+pb,ψT = Pfull , (12e) 
+
+pb,t +1 = [ pb,t − atpSC ,t − ps,t ]+, ∀t, (12f) 
+
+˜xt = atxt + (1 − at)ˆ xt, ∀t, (12g) 
+
+˜ut = a′
+
+> t
+
+ut + (1 − a′
+
+> t
+
+)utt′ , ∀t, (t − t′) < N c,
+
+(12h) 
+
+E(˜ xt) ≤ δ, ∀t, (12i) where δ is a threshold for prediction error and ψ ∈ N.The λ is a weighting parameter which scales the impact of at, allowing it to be meaningfully added with Jt
+
+since the two terms in the objective function may have different magnitudes and unit. The status of the CA link is represented by the indicator variable a′, where 
+
+a′ = 1 indicates successful CA link at time t and a′ = 0 
+
+denotes a failure. Furthermore, the optimization problem is repeatedly solved for T time slots while at every t = ψT ,we consider the battery is fully recharged, and pb,t is restored to the initial value Pfull .The objective in (12a) represents the total cost, which is defined as the time-averaged combination of the control cost and number of SC transmissions. The constraint (12b) guarantees that the SC link must satisfy the SNR condi-tion γSC ,t ≥ γ0 to enable the successful communication when a = 1. The SC transmission power is bounded between 0 and Pmax and is shown in constraint (12c). The evolution of AoI is defined by constraint (12d), and AoI accumulates when the SC link is not scheduled. The constraint (12e) ensures that the sensor battery is recharged every T time slots, and the constraint (12f) represents the battery power update where the battery power is consumed by sensing and SC transmission and ensures non-negative battery power. The system state that controller uses to calculate control action at time 
+
+t is represented in constraint (12g), and the control action that applies on the plant at time t is represented in constraint (12h). The constraint in (12i) limits the expected state prediction error to maintain within apredefined threshold δ ≥ 0, ensuring reliable control decisions. Furthermore, the evolution of system state xt
+
+defined by the (1), is a implicit constraint and it models the nonlinear dynamics of the plant. Note that (12b)-(12f) constraints are affected directly by scheduling decision variable, and (12g)-(12i) is affected by both scheduling and control variables. While (1) is only affected by the control decision variable. IV. Proposed Solution To address the challenges resulting from the nonlinear, control-non-affine nature of the system dynamics, it is essential to obtain an accurate linear representation of 6
+
+the underlying nonlinear control system. If such a linear approximation captures the system’s dominant behavior with sufficient accuracy, then continuous communication may no longer be necessary to maintain control perfor-mance. However, linearization inherently introduces ap-proximation errors induced by the deviation between the nonlinear system dynamics and the linear approximation. These residual errors can be effectively mitigated by imposing a constraint in (12i). Once an appropriate linear model is obtained, the problem (12) can be decoupled into two subproblems: (i) the control subproblem and (ii) the communication subproblem. A. Koopman Model for State Prediction and Control Action Planning The control subproblem is addressed here, which fo-cuses on minimizing the control cost while satisfying the constraint imposed by the control system’s nonlinear dynamics. The control subproblem is formulated as, 
+
+minimize 
+
+> ut
+> 1
+> T
+
+∑Tt=1 Jt s.t. (1) , (12h) , (13) with the nonlinear system dynamics constraint. Here, we do not consider the constraint (12g) assuming it is enforced while solving this problem. Due to the inherent complexity in predicting states and computing control actions for nonlinear, control-non-affine systems, we utilize the Koopman operator to linearize non-linear system dynamics, which facilitates state prediction and allows for the application of linear control methods such as LQR. Accordingly, we first review the Koopman operator theory for systems with control inputs, which forms the mathematical foundation of the proposed solution. 1) Preliminary: Koopman Operator with Control: To obtain a linear representation in an embedding space for the nonlinear, control-non-affine dynamics with (1), we consider the Koopman operator with control actions [31], [42]–[44]. Let g : RD × RD′
+
+→ R denote the real-valued embedding functions of the system state and control input, where the embedding functions belong to an infinite-dimensional Hilbert space H [45], [46]. For the generic nonlinear control system setting, the Koopman operator 
+
+K : H → H is an infinite-dimensional linear operator acting on observables defined over the extended state-input space as, 
+
+Kg(xt, ut) = g(f( xt, ut), ut+1 ) = g(xt+1 , ut+1 ). (14) According to (14), an infinite-dimensional linear dynami-cal system is defined by the Koopman operator K, through which g(xt, ut) is advanced to the next time step t + 1 .Furthermore, this represents the generic Koopman with control formulation, in which the embedding functions are defined over both the system state and the control action. The evolution of the control component depends on how the control action is generated, and can therefore be incorporated according to the considered input or control setting [31], [42]. Thus, the generic formulation provides a representation of the evolution of the state and control embedding functions without requiring the underlying state dynamics themselves to be linear. Although K is linear, there exist computational and representation challenges due to its infinite dimensional-ity. Therefore, rather than finding the evolution of all embedding functions belonging to infinite-dimensional H
+
+space, we need to find an invariant subspace spanned by a finite set of embedding functions. In modern data-driven approaches, neural networks can be used to learn such a representation by mapping the original state and control variables into a finite-dimensional latent space [47], [48]. Towards this, a finite-dimensional approximation of the Koopman operator can be represented by a Koopman matrix K ∈ Rq×q in a given Koopman invariant subspace as, 
+
+Kg (xt, ut) = g(xt+1 , ut+1 ), (15) where g represents the finite-dimensional vector of learned embedding functions, and K denotes the corresponding finite-dimensional approximation of the Koopman opera-tor. The matrix K therefore captures the approximately linear evolution of the learned latent representation, pro-viding a basis for applying linear control techniques to the underlying nonlinear dynamics. To obtain a finite-dimensional approximation of the Koopman operator, we partition the embedding functions into state and control action embeddings, enabling the independent learning of state and control embeddings, following the formulation in [36], [49]. Accordingly, the (15) can be rewritten as, 
+
+[gx(xt+1 )
+
+gu(ut+1 )
+
+]
+
+=
+
+[ Kx Ku
+
+K21 K22 
+
+] [ gx(xt)
+
+gu(ut)
+
+]
+
+(16) where gx : RD → Rq contains Koopman embedding functions that only related to the system state, and 
+
+gu : RD′
+
+→ Rq′
+
+contains q′-dimensional Koopman embed-ding functions that only related to the control actions. In this view, the matrices related to state transition and control action dynamics are represented as Kx ∈ Rq×q
+
+and Ku ∈ Rq×q′
+
+. The Koopman matrix is represented as K ∈ R(q+q′)×(q+q′). Furthermore, K21 and K22 are matrices which represent values for respective embedding functions in the K.In the setting considered in this work, however, the control action ut is treated as an exogenous input supplied by the controller at each time step. Specifically, ut+1 
+
+represents the newly selected control action at time step 
+
+t + 1 , rather than being derived from the previous control action ut. Thus, ut is not considered an autonomous state variable and no separate dynamical model is assumed for its temporal evolution, i.e., K21 and K22 are non-deterministic [42]–[44]. Therefore, the Koopman represen-tation is used to model the evolution of the system state under the currently applied control action, rather than to predict the future control action. Accordingly, from the 7 
+
+> Fig. 2. The training process of the proposed Koopman model.
+
+generic state-input representation in (16), we consider the state-propagation component as 
+
+[gx(xt+1 )] = [Kx Ku
+
+] [gx(xt)
+
+gu(ut)
+
+]
+
+. (17) Equivalently, 
+
+gx(xt+1 ) = Kxgx(xt) + Kugu(ut). (18) This allows the derivation of a linear system in the embedding space and unlike control-affine formulations, where the control input enters linearly, the nonlinear embedding gu(·) allows Kugu(ut) to model the nonlinear effect of the control input on the system dynamics, thereby allowing control-non-affine dynamics to be represented by a linear evolution in the learned latent space. Next, we propose our Koopman-based DNN model based on this formulation. 2) Proposed Koopman Model Architecture: The pro-posed DNN based Koopman architecture enables the lin-earization of nonlinear dynamics in the embedded space, allowing for accurate system state predictions and optimal control action computations using linearized dynamics. The architecture consists of four main components: (i) state encoder layer, which implement the embedding functions gx, (ii) control action encoder layer, which implement the embedding functions gu, (iii) two linear fully connected layers, responsible for finding finite dimen-sional Koopman matrices Kx and Ku, and (iv) a decoder layer, which serves as the inverse of gu. The Koopman model operates in two distinct phases: (i) training phase, which focuses on learning the model parameters using the training data, and (ii) inference phase, where the trained model is used to predict system states and to compute optimal control actions. The training phase focuses on learning the Koopman-based DNN model that enables the linearization of nonlin-ear system dynamics in the embedding (latent) space. The proposed model architecture as shown in Fig. 2 consists of four key components: 1) State embedding layer gx(.): This layer maps the original system state xt to an embedding state representation zt. It incorporates a NN encoder 
+
+gϕ : RD → Rq−D which is parameterized by ϕ and responsible for encoding xt to an encoded state 
+
+gϕ(xt). The final embedding state zt is obtained by  
+
+> Fig. 3. The process of predicting states and calculating control actions using the proposed model.
+
+concatenating xt with its encoded representation, formulated as: 
+
+zt = gx(xt) = [xt, g ϕ(xt)]T . (19) Since xt is directly included in zt, the model cannot ignore the original state information. This structure ensures that gx(.) learns a meaningful mapping from the original state space to the embedding space while preserving system dynamics, and eliminates the need for a separate decoder for state reconstruction. 2) Control action embedding layer gu(.): This layer maps the original control action ut to the embedding space control action wt, ensuring that the control inputs align with the transformed embedding space. We use NN decoder gμ : RD′
+
+→ Rq′
+
+parameterized by μ such that gu(ut) = gμ(ut).3) Koopman operator layers Kx and Ku: The Koopman operator layers capture the linear state dynamics in the embedding space, allowing embedding state predictions. Fully connected feed-forward NN layers are employed to parameterize the Koopman operator layers. 4) Control action decoding layer g−1 
+
+> u
+
+(.): This layer maps wt back to the original control action space. It serves as the inverse function of gu, ensuring that control actions can be accurately reconstructed. Furthermore, ρ is used to parameterize g−1 
+
+> u
+
+where 
+
+gρ : Rq′
+
+→ RD′
+
+is a NN decoder such that g−1 
+
+> u
+
+(ut) = 
+
+gρ(ut). This is important, as the optimal control action is derived in the embedding space, and this mapping allows it to be projected in the original space. Since the Koopman operator captures the linearized system dynamics in the embedding space, it enables future state predictions when the current system state and the corresponding control actions are known. This allows the model to iteratively predict system states over future consecutive time steps. To train the proposed Koopman-based model, we utilize a dataset generated by applying random control actions to given system states and recording the resulting next states. 8
+
+This dataset consists of recorded samples from multiple trajectories and Nt number of steps for each trajectory. A particular sample contains the original system states 
+
+xt, applied control action ut, and the corresponding next states xt+1 . Using this data, we train the model parameters of the gϕ(.), gμ(.), Kx, Ku, and gρ(.) layers end-to-end. The training process is guided by a loss function that accounts for state evolution and control action recon-struction to ensure accurate long-term Np time steps predictions. Given the dataset with sets of system states 
+
+Xk ∈ RNt×D and control actions Uk ∈ RNt×D′
+
+where 
+
+k = 0 , 1, ..., N p, the model computes the sets of embedding space system states Zk ∈ RNt×q and predicted embedding space system states set over Np time steps as ˆZk ∈ RNt×q
+
+where k = 1 , ..., N p. For the control actions also computes the embedding space control action set Wk ∈ RNt×q′
+
+and decoded control action set ˆUk ∈ RNt×D′
+
+. The loss function 
+
+LMSE is formulated using mean squared error (MSE) with three losses as: 
+
+LMSE (ϕ, μ, ρ ) = ∑Np 
+
+> k
+
+Me(Zk, ˆZk) + Me(Uk, ˆUk)+ Me(xTk Qx k, zTk ˆQz k), (20) where Me(Zk, ˆZk) is the embedding state prediction loss [50], that captures the error between the predicted and actual embedding states over multiple time steps, and Me(Uk, ˆUk) is the control action reconstruction loss, which ensures proper inverse mapping of control inputs from the embedding space. The third loss aligns the quadratic cost in the embedding space with that of the original state space by minimizing Me(xTk Qx k, zTk ˆQz k)
+
+where ˆQ ∈ Sq is embedding space control system design parameter. By jointly optimizing these losses, the model effectively learns a structured embedding representation where system dynamics evolve linearly. The loss function, which is computed in the embedding space, still has a direct impact on the accuracy of the state embedding because xt is explicitly part of zt and ensures the good training of the state embedding layer gx(.). Any error in predicting zt+1 inherently affects the prediction of xt+1 ,ensuring that the learnable part of gx(x) is properly optimized by (20). The trained Koopman model is then utilized in the inference phase to achieve the desired control objectives. During inference, trained gϕ(.), Kx, Ku, and gρ(.) layers are used along with linear control method LQR to predict states and plan control actions as shown in Fig. 3. To compute the control action using linear control method, the control subproblem in (13) is reformulated in the embedding space as, 
+
+minimize 
+
+> wt
+> 1
+> T
+
+∑Tt=1 (( zt − z0)T ˆQ(zt − z0) + wTt ˆBw t)
+
+(21a) s.t. zt+1 = Kxzt + Kuwt, ∀t, 
+
+(21b) where ˆQ ∈ Sq and ˆB ∈ Rq′×q′
+
+are weighting matrices defined in the embedding space. During training, the loss term Me(xTk Qx k, zTk ˆQz k) encourages the learned embedding to preserve the quadratic regulation objective, such that, ztT ˆQz t ≈ xtT Qx t. Consequently, the embed-ding space objective provides an approximation to the original space quadratic regulation objective. The desired embedding state is represented as z0 = gx(x0), while the constraint (21b) represents the learned linear embedding space dynamics. Since the problem (21) is with linear quadratic cost function and linear constraint, optimal embedding space control action can be derived using LQR. Therefore, optimal embedding space control action can be derived as, 
+
+w∗ 
+
+> t
+
+= −KLQR (zt − z0), (22) where KLQR is the feedback gain matrix that is derived from the solution of the Riccati equation [51]. Thereafter the original space control action can be found using gρ(.)
+
+as, 
+
+u∗ 
+
+> t
+
+= gρ(w∗ 
+
+> t
+
+). (23) The proposed model can be applied under two dis-tinct scenarios. When the sensor is scheduled, the model processes received sensor data by mapping it into the embedding space using the gx(.), calculating the optimal embedding space control action using LQR, predicting the next state using the Koopman layers Kx and Ku and, mapping embedding space control action to original space optimal control action using g−1 
+
+> u
+
+(.). When the sensor is not scheduled, the model computes the control actions based on the past system states by iteratively predicting future embedding space states using the Koopman layers. Furthermore, the predicted system states can be used to plan a sequence of future control actions over a prediction horizon. Therefore, in our proposed solution, the controller computes optimal control inputs for a consecutive Nc
+
+number of future time steps, sends them to the actuator each time, and caches them in the actuator. This mech-anism provides resilience against CA link communication failures, as the actuator can autonomously execute the cached control actions when connectivity is compromised. B. Scheduling algorithm based on Lyapunov Optimization In this section, we address the communication sub-problem, which aims to minimize the number of SC transmissions while maintaining effective control perfor-mance. Lyapunov optimization is utilized since this is a time-averaged dynamic stochastic optimization problem. Thereafter, the communication subproblem is formulated as, 
+
+minimize 
+
+> at,p SC ,t
+> λT
+
+∑Tt=1 at s.t. (12b)-(12i) , (24) including constraints related to communication reliability and prediction error constraints. Since the optimal control action u∗ 
+
+> t
+
+is obtained by solv-ing the control problem using the learned Koopman model, the corresponding state prediction error E(.) depends on the last received system state xt−βt , the AoI βt, and the planned control action. However, deriving an analytical 9
+
+expression for the prediction error of the considered non-linear control-non-affine system is generally intractable. Therefore, we approximate the expected prediction error, as a function of xt−βt and βt under the planned control action u∗ 
+
+> t
+
+, using a data-driven surrogate. This is motivated by existing probabilistic error bounds for Koopman-based prediction [52], though our surrogate approximates the error only in expectation, not as a probabilistic guarantee. Accordingly, the prediction error in (11) is approximated as, 
+
+E(˜ xt) ≈ (1 − at)E(xt−βt , β t | u∗ 
+
+> t
+
+), (25) where E(·) denotes a learned approximation of the ex-pected state prediction error under the fixed control policy in (23), which determines the planned control action 
+
+u∗ 
+
+> t
+
+. Thereafter, we find the closed-form approximation for the prediction error function E(.) by using a least squares polynomial approximation, which is a data-driven approach. The polynomial degree is selected based on the one that yields the minimum difference between the actual prediction error E(.) and the approximated prediction error E(.). Here, assuming a second-degree polynomial approximation with coefficients α = [αi]i={1,..., 5}, the approximated prediction error can be represented as, 
+
+E(xt−βt , β t | u∗ 
+
+> t
+
+) = αT [∥xt∥, β t, ∥xt∥2, β 2 
+
+> t
+
+, ∥xt∥βt]. (26) In order to capture the evolution of a number of SC transmissions over time by using virtual queues, the prob-lem objective is reformulated as minimizing the expected number of SC transmissions at each time step. Following that, the reformulated problem is represented as, 
+
+minimize 
+
+> at,p SC ,t ,Γt
+
+E[Γ t] (27a) s.t. at ∈ [0 , 1] , ∀t, (27b) 
+
+(1 − at)E(xt−βt , β t|u∗ 
+
+> t
+
+) ≤ δ, ∀t, (27c) 
+
+at ≤ Γt, ∀t, (27d) 
+
+0 ≤ Γt ≤ 1, ∀t, (27e) (12b)-(12h) , (27f) where Γ is the auxiliary variable for defining an upper bound for at. The constraint (27b) is used to relax the scheduling decision by bounding between 0 and 1 and the constraint (27e) is introduced to define the upper and lower bounds of the auxilary variable considering bounds of at. The problem (27) is equivalent to the problem (24) and an optimal solution can be derived to the (24) by solving problem (27). A virtual queue is introduced to represent the number of transmissions at each time, and its corresponding dynamics are represented by, 
+
+Qa,t +1 = max {Qa,t − Γt, 0} + at, (28) where Qa, 0 = 0 and at is optimized at each time t. We consider Γt as the upper bound for scheduling decisions and at as the arrival rate for this virtual queue. By ensur-ing the stability of the virtual queue, the constraint (27d) can be satisfied because the lower bound of constraint (28) is the arrival rate of the virtual queue, while the upper bound of constraint (28) is the service rate of the virtual queue. Thereafter Lyapunov optimization is used to solve the problem (27). The Lyapunov function captures the system’s current state regarding battery power pb,t , AoI βt,and scheduling decisions Qa,t . Minimizing the Lyapunov drift-plus-penalty ensures that the system remains stable while optimizing transmission decisions. Therefore, the Lyapunov function is defined as, 
+
+L(Qt) = 12 (p2 
+
+> b,t
+
++ β2 
+
+> t−1
+
++ Q2
+
+> a,t
+
+), (29) and then the Lyapunov drift is formulated as, 
+
+∆L =L(Qt+1 ) − L(Qt)= 12 [1 − 2pb,t (atpSC ,t + ps,t ) + 2 βt−1(1 − at)+ 2 Qa,t (at − Γt) + ( atpSC ,t + ps,t )2 − 2atβ2
+
+> t−1
+
++ a2 
+
+> t
+
+β2 
+
+> t−1
+
++ ( at − Γt)2(p2 
+
+> b,t
+
++ β2 
+
+> t−1
+
++ Q2
+
+> a,t +1
+
+)] .
+
+(30) Afterward, drift-plus-penalty is formulated as E[∆ L] + 
+
+V E[Γ t] where V ≥ 0 is nonnegative weight that affects a performance tradeoff. E[.] provides the expected value of a given variable. We can consider square terms constants and formulate the above drift-plus-penalty equation as the following inequality. 
+
+E[∆ L] + V E[Γ t] ≤ B + E[V Γt + Qa,t (at − Γt)
+
+− pb,t (atpSC ,t + ps,t ) + βt−1(1 − at)] . (31) Henceforth, we omit the constant B in (31) since it has no impact on the system performance in the Lyapunov optimization. Therefore, an optimal solution to the prob-lem (27) is derived by minimizing the upper-bound of (31) at each time t as, 
+
+minimize 
+
+> at,p SC ,t ,Γt
+
+V Γt + Qa,t (at − Γt) (32a) 
+
+− pb,t (atpSC ,t + ps,t ) + βt−1(1 − at)
+
+s.t. (27b)-(27e) , (12b)-(12h) . (32b) Note that except objective, (12f) and (27c), the other constraints are linear. The objective and (12f) has atpSC ,t 
+
+term which make it non-convex. In order to relax the objective into convex function we use McCormick en-velopes [53]. Since at and pSC ,t has bounds, we intro-duce atpSC ,t = ζt using convex relation and consider McCormick envelopes. Thereafter optimization problem 10 
+
+is reformulated as, 
+
+minimize 
+
+> at,p SC ,t ,ζ t,Γt
+
+V Γt + Qa,t (at − Γt) − pb,t (ζt + ps,t ) (33a) 
+
++ βt−1(1 − at) (33b) s.t. ζt ≥ pSC ,t + ( Pmax at) − Pmax , ∀t, 
+
+(33c) 
+
+ζt ≥ 0, ζ t ≤ Pmax at, ζt ≤ pSC ,t ∀t, 
+
+(33d) 
+
+atγ0 ≤ pSC ,t |hi,t |2
+
+N0ω , ∀t, (33e) 
+
+pb,t +1 = [ pb,t − ζt − ps,t ]+, ∀t, (33f) (27b)-(27e) , (12c)-(12e) , (12g) , (12h) . (33g) In this study, the statistical distribution of the wireless channel coefficient hi,t is assumed to be characterized in advance using channel measurements collected over a sufficiently long observation period under representative operating conditions. The estimated channel statistics are assumed to remain approximately stationary over the scheduling horizon and are used to evaluate the expected values required by the Lyapunov optimization framework. Furthermore, by substituting (10) into (27c), the expres-sion can be written in the form (c1a3 
+
+> t
+
++c2a2 
+
+> t
+
++c3at +c4) ≤ 0,where c1, c2 and c3 are the coefficients of a3 
+
+> t
+
+, a2 
+
+> t
+
+and at,respectively, and c4 is a constant term. The values of c1,
+
+c2 and c3 are obtained by simplifying the corresponding coefficient terms in (26). The convexity of this polynomial constraint depends on the signs of its coefficients over the feasible domain at ∈ [0 , 1] . When c1 ≥ 0 and c2 ≥ 0,the constraint is convex over this domain. Otherwise, a relaxation is considered to obtain a more tractable constraint. Specifically, when c1 < 0 and c2 < 0, the constraint is relaxed to (c1 + c2 + c3)at + c4 ≤ 0. When 
+
+c1 ≥ 0 and c2 < 0, the relaxed constraint is expressed as 
+
+c1a3 
+
+> t
+
++( c1 +c3)at +c4 ≤ 0. Similarly, when c1 < 0 and c2 ≥
+
+0, the constraint is relaxed to c2a2 
+
+> t
+
++ ( c1 + c3)at + c4 ≤ 0.These formulations exploit the bounded domain of at to simplify the original polynomial constraint. Since now all the constraints are convex, we solve the problem as convex optimization problem and get the optimal solutions for relaxed problem arel  
+
+> t
+
+, prel SC ,t .After solving the relaxed optimization problem, a feasi-bility check is performed to project the relaxed solutions onto the original feasible domain. Since the optimization problem involves a binary scheduling decision at ∈ { 0, 1},the relaxed solution arel  
+
+> t
+
+∈ [0 , 1] must be mapped to a feasible binary decision. To this end, both binary values, 
+
+at = 0 and at = 1 , are evaluated against the original, non-relaxed constraints. The feasible set is defined as 
+
+At = {at ∈ { 0, 1} : (12b) , (12d) , (12f) , (12i) }. The feasible binary decision closest to the relaxed solution is selected as 
+
+a∗ 
+
+> t
+
+= arg min at∈A t
+
+(at − arel 
+
+> t
+
+)2. If neither binary candidate satisfies the specified constraints, no feasible decision can be recovered and therefore consider a∗ 
+
+> t
+
+= 0 . Thereafter the transmission power prel SC ,t is projected onto its feasible domain based on the selected binary decision. If a∗ 
+
+> t
+
+= 0 ,the transmission power is set to p∗ 
+
+> SC ,t
+
+= 0 . Otherwise, the power is adjusted to satisfy the minimum transmission power requirement as p∗ 
+
+> SC ,t
+
+= max {prel SC ,t , (γ0N0ω/ |hi,t |2)}.The resulting power is then checked against the original power-related constraints in (12b), (12c), and (12f). If the resulting transmission decision and power satisfy all origi-nal constraints simultaneously, the solution is accepted. Otherwise, consider a∗ 
+
+> t
+
+= 0 and p∗ 
+
+> SC ,t
+
+= 0, provided that this alternative satisfies the original constraints. This procedure ensures that the final solution is accepted only after its feasibility has been verified against the original, non-relaxed constraints. V. Results To validate our theoretical approach, in this section we provide numerical results using two experimental setups: the control-affine cartpole system [54] and the nonlinear control-non-affine double pendulum setting, which is con-nected by a spring [55]. For the cartpole system, the state is defined as xt =[y1, ˙y1, y 2, ˙y2], where y1, y 2, ˙y1 and ˙y2 represents the cart position, cart velocity, pole angle and pole angular ve-locity, respectively. The control input is given by ut = u,where u denotes the force applied to the cart. Furthermore, the cartpole dynamics are given by, 
+
+¨y2 =
+
+g′ sin y2 + cos y2
+
+( −u−mpl ˙y22 sin y2
+
+> mc+mp
+
+)
+
+l
+
+( 43 − mp cos 2 y2
+
+> mc+mp
+
+) , (34) 
+
+¨y1 = u + mpl( ˙ y22 sin y2 − ¨y2 cos y2)
+
+mc + mp
+
+(35) where g′ denotes the gravity, l represents the length of the pole. The masses of the pole and the cart is represented by mp and mc, respectively. In the double pendulum system, the state is described by xt = [ θ1, ˙θ1, θ 2, ˙θ2] where θi and ˙θi are angle from vertical axis and angular velocity of pendulum i ∈ { 1, 2}.The torque applied to each of the pendulums ut = [ u1, u 2]
+
+is the control action. Hence, the system dynamics are represented as, 
+
+dθ i
+
+dt = ˙θi, i ∈ { 1, 2}, (36) 
+
+d ˙θ1
+
+dt =
+
+( m1g′sj1
+
+− k′s2
+
+4j1
+
+)
+
+sin( θ1) + k′s
+
+2j1
+
+(l′ − b) (37) 
+
++ h′(u1)
+
+j1
+
++ k′s2
+
+4j1
+
+sin( θ2),d ˙θ2
+
+dt =
+
+( m2g′sj2
+
++ k′s2
+
+4j2
+
+)
+
+sin( θ2) − k′s
+
+2j2
+
+(l′ − b) (38) 
+
++ h′(u2)
+
+j2
+
++ k′s2
+
+4j2
+
+sin( θ1),
+
+where m1 and m2 are masses of each pendulum, j1 and 
+
+j2 are the moments of inertia, l′ is the spring length, b is distance between two pendulums, k′ is spring constant, g′
+
+is gravity and s is the pendulum height. For this inverted pendulum scenario, we consider two nonlinear control input models: h′(ui) = tanh( ui) and h′(ui) = ui − 13 u3 
+
+> i
+
+,11                                                                                    
+
+> TABLE I Simulation parameter values Parameter Value Parameter Value
+> x0[0 ,0,0,0] λ1
+> Qdiag(20 ,0.01 ,5,0.01) κ10
+> B0.001 Iδ0.05
+> Nc10 ω20 MHz
+> Np15 γ010 dB
+> V1000 Pmax 0.5W
+> N0−174 dBmHz −1pb, 050 W
+> fc6GHz ϱ2
+> c3×10 8ms −1T1000
+> mc1kg mp0.1kg
+> l0.5ms0.5m
+> m11kg k′2Nm −1
+> m21kg b0.4m
+> j11kg l′0.5m
+> j21kg g′10 ms −2
+> TABLE II NN-related parameters: The sizes of input, hidden, and output layers followed by the activation function. Layer Parameter values State embedding layer (4, 128, 128, 128, 20, ReLU) Control action embedding layer (2, 128, 128, 128, 2, ReLU) Koopman operator layer Kx(24,24) Koopman operator layer Ku(2,24) Control action decoding layer (2, 128, 128, 128, 2, ReLU)
+
+where ui denotes the control action applied to pendulum 
+
+i, with i ∈ { 1, 2}. Furthermore, the Table I shows the default parameter values used in simulations. A. Model training The control system simulations were developed using Python to facilitate the generation of training data for the Koopman operator-based model. In data generation, random control actions were applied to various system states, and the corresponding next states were computed. To construct the dataset, this process was repeated across over 50 000 trajectories, each with 15 timesteps. The simulation time step was set to 0.01 s .Deep Koopman model is implemented in Python using the PyTorch framework [56]. The model parameters, including gϕ(.), gμ(.), Kx, Ku, and gρ(.), are jointly optimized by minimizing the loss function defined in (20) using the generated dataset. We use the Adam opti-mizer [57] with a batch size of 10 3, and a learning rate of 10 −3. The model architecture consists of NN modules as represents in Table II, each implemented as a fully connected feedforward network. To model the prediction error function ( E), we collected 
+
+10 5 prediction error values from the Koopman model for given values of xt and β, with β limited to a maximum of 30 , and the initial xt randomly selected. Thereafter, a linear regression model is subsequently trained on these samples to estimate prediction error coefficients α. The communication channel was modeled as a Rician fading channel and pi is calculated by scheduling algorithm. The performance of the proposed model is evaluated under varying γ0 with different κ values. As for comparing our Koopman model’s performance with the existing literature, we consider Koopman models in [33], deep koopman with control (DKUC) model, which considers embedded space control action as the same as the original space control action, and deep koopman affine with control (DKAC) model, which considers control systems as control-affine systems. To empirically validate the impact of decoupling the state and control action observables, we compare against the, deep koopman non-linear (DKN) model, which employs a generic Koopman formulation that does not explicitly decouple state and control action observables. In addition, we introduce a NN based baseline [20] (NN+MPC) that learns the system dynamics and computes control actions using MPC, serv-ing as a representative nonlinear control approach. Also, to evaluate the effectiveness of the proposed scheduling algorithm, we introduce a baseline called Koopman+AoI, that combines the proposed Koopman model with an AoI-based scheduling policy. In this baseline, the SC link is scheduled whenever the AoI exceeds a predefined threshold. Furthermore, to evaluate the performance of critic NN based nonlinear control combined with event-triggered communication scheduling, we implement an additional baseline, referred to as EIC [25]. This baseline employs an identifier neural network to approximate the system dynamics and a critic neural network to learn the value function, which is subsequently used to derive the control actions. The SC link is scheduled using an event-triggered mechanism based on the deviation between the current system state and the most recently transmitted state. A new SC transmission is triggered when this deviation exceeds a predefined threshold. Furthermore, To evaluate the benefits of planning con-trol actions over multiple time steps, we compare the proposed solution with two baseline scenarios: B1 and B2. During CA link failures no control is applied with B1 while the most recently received control action is reused with B2. For a fair comparison, we have used our scheduling algorithm in sensor scheduling in the baselines. Note that we have conducted an ablation study to evaluate how training data size, prediction horizon Np, and embedding space dimensions of state and control action ( q and q′) in-fluence performance. Detailed information are documented in the Supplementary Document. B. Performance evaluation 1) Accuracy of Polynomial approximation error: Eval-uating the state prediction accuracy of the proposed system is essential, especially in scenarios where successive SC transmissions are missing, leading to an increased AoI. In our approach, the state prediction error E(.) is approximated using (26) at the sensor. To determine the appropriate degree for the polynomial approximation, we first analyze the absolute value of the difference between the actual prediction error and its polynomial approxima-tion, expressed as |E(.) − E (.)|, across various polynomial 12   
+
+> Fig. 4. Comparison between polynomial approximated error and actual prediction error using a degree 2 approximation.
+> Fig. 5. Prediction accuracy comparison of all approaches.
+
+degrees ( 1, 2, and 3). Note that the corresponding results are provided in the supplementary document due to space constraints. Here, double pendulum is considered as the control system and analysis is performed considering different AoI values ranging from 1 to 30 and randomly selected last received state xt. According to the results, a degree 2 polynomial provides the most accurate approx-imation, and therefore it is selected as the polynomial degree. For further evaluation, we analyze the actual prediction error and approximated prediction error separately for degree 2 polynomial. Therefore, Fig. 4 illustrates the prediction error, which is calculated using the polynomial approximation E(.) and the real prediction error E(.)
+
+for different AoI (5 , 10 , 15 , and 20) values. The results indicate that the prediction error generally increases with higher AoI. This behavior is expected because a higher AoI implies that the model relies on increasingly outdated information, making accurate state estimation more difficult. However, the difference between the actual and approximated prediction error is significantly low and therefore it indicates that the linear approximation is capable of accurately model the behavior of prediction error across the full state range. 2) Prediction Error: This work studies control systems with unknown state dynamics, where the dynamics must be learned from data. Since EIC uses the same identi-fication NN as NN+MPC, the test performance of the NN+MPC model is used to represent the identification performance of both methods. Except for the baseline NN+MPC, all other methods learn the system dynamics using Koopman-based models. This section evaluates and compares the multi-step prediction performance of the proposed method against these baseline approaches. Fig. 5 illustrates the average prediction error for consecutive multi-step predictions across different control systems, including the cart-pole and inverted pendulum environ-ments. The prediction error is computed as || xt − ˆxt|| .Across all considered scenarios, the proposed method consistently achieves lower average prediction error than DKAC, DKUC, and the NN+MPC model, demonstrating long-horizon prediction accuracy and improved robustness to error accumulation in recursive predictions. For the inverted pendulum systems, the DKN method demon-strates relatively strong predictive performance among the other baselines and proposed method. This behavior can be attributed to its more general Koopman formulation, which consider generic nonlinear control-non-affine sys-tems. However, the primary objective of this comparison is to empirically determine whether the proposed decoupled state and control action observables provide prediction accuracy comparable to that achieved by the generic Koopman formulation used in DKN. The results show that the proposed method not only outperforms other Koopman-based baselines but also performs competitively with DKN, remaining within an acceptable error margin (≈ 0.02 ). In contrast, the NN+MPC method exhibits significantly higher prediction errors. This observation is consistent with existing literature, which suggests that learning unknown system dynamics using NN-based models typ-ically requires substantially larger datasets to achieve stable and accurate predictions. With limited training samples, NN+MPC and EIC methods struggle to gener-alize effectively, leading to degraded multi-step prediction performance. Overall, these results demonstrate that the proposed method provides a favorable trade-off between model validity and prediction accuracy. The proposed approach consistently attains improved predictive perfor-mance, making it well suited for learning and predicting unknown nonlinear control system dynamics. 3) Control performance: To demonstrate the effec-tiveness of the proposed method, we present the state trajectories of the inverted pendulum system over 1000 
+
+timesteps under the condition where ˜xt = xt, and compare the results with baseline methods, as shown in Fig. 6. The NN+MPC and EIC models are not included, as they were unable to achieve satisfactory closed-loop control performance for this system. Furthermore, DKN model is also incapable of controlling the system due to limitations in decoding the control actions to original space. The results indicate that the proposed method maintains the system state closer to the desired state than the baseline approaches, demonstrating the effectiveness of proposed 13  
+
+> Fig. 6. State values in inverted pendulum control system when state available each time, comparing the proposed model with the baselines.
+> Fig. 7. Total cost in (12a) across different control systems, comparing the proposed model with the baselines.
+
+approach. Subsequently, we compare the proposed method with the baseline approaches when integrated with the schedul-ing algorithm. Fig. 7 illustrates the total cost defined in (12a) for each control system, comparing the pro-posed method with five baselines, DKAC, DKUC, Koop-man+AoI, NN+MPC and EIC. As observed from the results, for the double pendulum scenario with the nonlinear control input tanh( ui), the proposed method, Koopman+AoI and DKAC, achieve control performance with relatively low costs 0.0954 , 0.2084 and 0.2165 , re-spectively. This suggests that these baselines can effec-tively approximate the required control actions when the input is constrained to the bounded interval (−1, 1) ,by the tanh( .) function. For the cartpole system, the proposed method achieves a lower total cost than all five baseline approaches. In contrast, the Koopman+AoI method exhibits poorer closed-loop control performance in the cart-pole system, as outdated state information can increase prediction errors and consequently degrade control performance. The NN+MPC, EIC, DKAC, and DKUC methods also incur significantly higher control costs, indicating their limited ability to maintain satisfac-tory control performance under the considered conditions. Notably, in the more challenging double pendulum setting, only the proposed method and Koopman+AoI method achieve relatively low total costs of 0.2061 and  
+
+> Fig. 8. Mean and standard deviation of control cost in (9) over consecutive CA link failures, comparing the proposed model with the baselines.
+
+0.2077 , respectively. Since the total cost is defined as a combination of the average control cost and the average number of transmissions, it is important to examine these two costs separately. Regarding the average number of scheduled SC links, the proposed method achieves a lower value of 0.1947 , compared with 0.2 for the Koopman+AoI, indicating reduced communication resource usage. Al-though the proposed method incurs a slightly higher average control cost of 0.0115 , compared with 0.0078 for Koopman+AoI, it achieves a favorable trade-off between control performance and communication efficiency by reducing the number of scheduled SC links. In contrast, the total costs for DKAC, DKUC, NN+MPC and EIC are 8524 .61 , 7148 .71 , 5645 .73 and 646723 respectively. Compared with Koopman+AoI and the DKUC baseline, the proposed method reduces the total cost by approxi-mately 0.77% and 99 .99% , respectively. These substantial differences highlight the limitations of the DKAC, DKUC, NN+MPC, and EIC baselines in handling the control-non-affine dynamics of the inverted-pendulum system effectively Overall, these results demonstrate that the proposed model consistently achieves lower values for the total cost across a wide range of control scenarios, outperforming the baseline methods for both control-affine and control-non-affine nonlinear systems. 4) Planning control actions when consecutive CA link failures: To evaluate the benefits of planning control actions for future consecutive timesteps, we analyzed the control cost ( 1
+
+> T
+
+∑Tt=0 Jt) under scenarios involving consecutive CA link failures using three approaches: the proposed method, and two baseline methods B1 and B2. In this experiment, we considered inverted pendulum setting where h′(.) = tanh( .), Nc = 25 , T = 200 and results are averaged over 100 simulations. The objective was to assess how well each method maintains control cost in the scenarios of increasing communication failures in CA link. As shown in Fig. 8, the control cost increases signifi-cantly for B1 as the number of consecutive CA failures increases. This is expected, as B1 does not apply control action when a CA link failure occurs, leading the system to drift further from its stability point. B2 method, which reuses the last received control action during CA 14  
+
+> Fig. 9. Control cost in (9) under additive noise in the received state measurements during evaluation.
+
+link failures, performs better than B1. However, as the number of consecutive failures increases ( 15 to 20 ), its control cost also rises (from 2.1523 to 15 .5103 ), and the system’s performance deteriorates. This suggests that using outdated control actions is not sufficient to maintain control performance under large number of consecutive CA link failures. In contrast, the proposed method demon-strates consistently low control costs across all levels of consecutive CA link failures. The narrow standard deviation indicates stable and reliable performance. This confirms that by planning control actions over future time steps, the system can effectively mitigate the impact of communication failures, enabling the system to achieve lower values of the control cost. In conclusion, the results clearly show that the proposed approach significantly outperforms both baseline methods in scenarios with consecutive CA link failures. 5) Closed loop distribution shift: To evaluate the effect of perturbations in the received state measurements and assess the impact of closed-loop distribution shift, additive Gaussian noise was introduced to the state measurements during evaluation. Specifically, the system state received by the controller is considered as ˜xt = xt + nt, if at = 1 ,where nt ∼ N (0 , ς 2). The noise represents the aggregate effect of practical implementation imperfections that may affect the received state measurements, such as measure-ment uncertainty, quantization, and coding/decoding er-rors, without explicitly modeling each source individually. Importantly, this noise was not present during training, thereby introducing a closed-loop distribution shift. The experiment evaluates the controller’s performance when operating under perturbed state measurements. Fig. 9 illustrates the evolution of the control cost (9) over time for different noise levels, where the noise variance 
+
+ς2 ranging from 0 to 0.005 . For small to moderate noise intensities, the control cost remains close to the nominal (noise-free) case, indicating strong robustness of both the learned embedding representation and the control strat-egy. Furthermore, performance degradation is observed at higher noise variance such as ς2 = 0 .005 , where the control cost does not diverge. It indicates that under large disturbances, the proposed model is unable to maintain    
+
+> Fig. 10. The control cost Jvs. time steps for different control action magnitude bounds in inference phase.
+
+the desired control performance. These findings suggest that the proposed method generalizes well beyond the training distribution and maintains satisfactory control performance when the received state measurements are subject to small perturbations, which may arise from measurement uncertainty, quantization, or coding-related effects, without explicitly modeling these sources during training. 6) Extrapolation: To evaluate the model’s ability to ex-trapolate to unseen operating conditions, we conducted an experiment in which the admissible control input bounds were modified during the inference phase. The proposed model was originally trained under the constraint, |ui| ≤ 3
+
+where ui denotes the control action. After training, we tested the controller with the upper bound on the control action magnitudes defined as |ui| ≤ 3, 4, 5, and 6. This allows assessment of the controller’s performance beyond the control domain encountered during training. The results shown in Fig. 10 indicate that when the control action magnitude remains within the training constraint,i.e., |ui| ≤ 3, the control cost J is minimal and stable. When the admissible bound is slightly increased to |ui| ≤ 4, the model still maintains relatively low cost, indicating reasonable generalization to mildly unseen con-ditions. However, as the control bound increases further to |ui| ≤ 5 and |ui| ≤ 6, the control cost grows sub-stantially and exhibits stronger oscillations. This behavior suggests that the model’s performance degrades when operating significantly outside the training distribution. In conclusion, the model shows strong performance within its design range and acceptable robustness under moderately unseen conditions, highlighting its reliability and practical applicability. 7) SC transmission power usage with SNR threshold and rician factor: We have analyzed the impact of the rician factor κ and SNR threshold on average SC transmis-sion power usage. To this end, we conducted simulations over 1000 timesteps for different values of κ and γ0, in double pendulum setting with h′(ui) = ui − 13 ui3 control action. As shown in Fig. 11, the average power of SC transmissions ( 1
+
+> T
+
+∑Tt=1 pSC ,t ) increases with the γ0, which is expected since higher γ0 necessitate. Furthermore, it is 15 
+
+Fig. 11. SC transmission power with different SNR threshold with different rician factor. 
+
+evident that lower κ such as κ = 3 and κ = 5 require more transmission power than those with higher κ such as κ = 20 and κ = 50 in each SNR. This is because a lower κ corresponds to a weaker LOS component relative to the scattered components in the wireless channel, leading to more severe fading conditions. As a result, more power is required to ensure reliable communication. Conversely, higher rician-factors indicate stronger LOS components and more stable channels, allowing for lower power consumption to achieve the same reliability. VI. Conclusion In this research, we propose a solution that consists of a Deep Koopman operator model for planning control actions and predicting system states in nonlinear, control-non-affine WNCS and a scheduling algorithm to minimize number of SC transmissions in order to optimize limited wireless communication resources. Simulation results indi-cate that the proposed model effectively controls nonlin-ear, control-non-affine WNCS by minimizing the objective function, thereby outperforming existing approaches. As future work, this Deep Koopman-based model can be extended to multi-agent WNCS, such as vehicle pla-tooning, where coordinating control and communication across multiple connected vehicles introduces additional challenges. Acknowledgment The authors used Artificial Intelligence (AI) tools solely to improve the grammar and readability of the manuscript. The authors take full responsibility for the final content. References 
+
+[1] A. M. Girgis, H. Seo, and M. Bennis, “Semantic communication and control co-design for multi-objective distinct systems,” IEEE Transactions on Vehicular Technology, vol. 75, no. 6, pp. 11 949–11 954, 2026. [2] T. Zeng, O. Semiari, W. Saad, and M. Bennis, “Joint commu-nication and control for wireless autonomous vehicular platoon systems,” IEEE Transactions on Communications, vol. 67, no. 11, pp. 7907–7922, 2019. [3] I. F. Akyildiz, A. Kak, and S. Nie, “6G and beyond: The future of wireless communications systems,” IEEE access, vol. 8, pp. 133 995–134 030, 2020. [4] M. Bennis, M. Debbah, and H. V. Poor, “Ultrareliable and low-latency wireless communication: Tail, risk, and scale,” Proceed-ings of the IEEE, vol. 106, no. 10, pp. 1834–1853, 2018. [5] M. Eisen, S. Shukla, D. Cavalcanti, and A. S. Baxi, “Communication-control co-design in wireless edge industrial systems,” in 2022 IEEE 18th International Conference on Factory Communication Systems (WFCS), 2022, pp. 1–8. [6] B. Ma, M. Lin, Z. Wang, L. Han, J.-Y. Wang, and J. Wang, “Robust beamforming for ris assisted wireless networked control systems,” IEEE Transactions on Vehicular Technology, 2026. [7] V. R. Dahake, M. D. Patil, and V. A. Vyawahare, “Effect of sampling and simulation of wireless networked control system using truetime and matlab: A comparative study,” in Emerging Electronics and Automation: Select Proceedings of E2A 2021. Springer, 2022, pp. 83–97. [8] Y. Huang, J. Wang, D. Shi, J. Wu, and L. Shi, “Event-triggered sampled-data control: An active disturbance rejection approach,” IEEE/ASME transactions on Mechatronics, vol. 24, no. 5, pp. 2052–2063, 2019. [9] C. Qin, S. Hou, M. Pang, Z. Wang, D. Zhang, and L. Zhu, “Event-triggered safe optimal tracking control for intercon-nected robotic arm systems with input constraints using critic neural networks,” IEEE Transactions on Consumer Electronics, 2026. [10] C. Qin, S. Hou, M. Pang, Z. Wang, and Q. Qiu, “Adaptive event-triggered optimal safe tracking for interconnected nonlinear systems under asymmetric input constraints via critic-network,” IEEE Internet of Things Journal, 2026. [11] C. Qin, A. Sun, K. Sun, Q. Qiu, and D. Zhang, “Mixed zero-sum games-based adaptive self-triggered optimal control for partially unknown nonlinear multi-player systems with hybrid constraints via adaptive dynamic programming,” Communications in Non-linear Science and Numerical Simulation, p. 110347, 2026. [12] M. Klügel, M. H. Mamduhi, S. Hirche, and W. Kellerer, “Aoi-penalty minimization for networked control systems with packet loss,” in IEEE INFOCOM 2019-IEEE Conference on Computer Communications Workshops (INFOCOM WKSHPS). IEEE, 2019, pp. 189–196. [13] A. Elgabli, H. Khan, M. Krouka, and M. Bennis, “Reinforce-ment learning based scheduling algorithm for optimizing age of information in ultra reliable low latency networks,” in 2019 IEEE Symposium on Computers and Communications (ISCC). IEEE, 2019, pp. 1–6. [14] A. M. Girgis, J. Park, M. Bennis, and M. Debbah, “Predictive control and communication co-design via two-way gaussian pro-cess regression and aoi-aware scheduling,” IEEE Transactions on Communications, vol. 69, no. 10, pp. 7077–7093, 2021. [15] A. M. Girgis, H. Seo, J. Park, M. Bennis, and J. Choi, “Predictive closed-loop remote control over wireless two-way split koopman autoencoder,” IEEE Internet Things J., vol. 9, no. 23, pp. 23 285–23 301, 2022. [16] J. Adamy, Nonlinear systems and controls. Springer Berlin Heidelberg, 2022. [17] S. Sastry, Nonlinear Systems: Analysis, Stability, and Control, ser. Interdisciplinary Applied Mathematics. Springer New York, 2013. [18] M. R. Tailor and P. Bhathawala, “Linearization of nonlinear differential equation by taylor’s series expansion and use of jaco-bian linearization process,” International Journal of Theoretical and Applied Science, vol. 4, no. 1, pp. 36–38, 2011. [19] A. M. Girgis, J. Park, M. Bennis, and M. Debbah, “Predictive control and communication co-design via two-way gaussian process regression and AoI-aware scheduling,” IEEE Trans. Commun., vol. 69, no. 10, pp. 7077–7093, 2021. [20] M. T. Gillespie, C. M. Best, E. C. Townsend, D. Wingate, and M. D. Killpack, “Learning nonlinear dynamic models of soft robots for model predictive control with neural networks,” in 2018 IEEE International Conference on Soft Robotics (Ro-boSoft), 2018, pp. 39–45. [21] D. Bahdanau, K. Cho, and Y. Bengio, “Neural machine translation by jointly learning to align and translate,” Oral presentation at 2015 International Conference on Learning Representations (ICLR), 2014. [22] H. Liu, Y.-S. Ong, X. Shen, and J. Cai, “When gaussian process meets big data: A review of scalable GPs,” IEEE Trans. Neural Netw. Learn. Syst., vol. 31, no. 11, pp. 4405–4423, 2020. 16 
+
+[23] R. Vijithasena, R. Scaciota, M. Bennis, and S. Samarakoon, “Resource optimization for tail-based control in wireless net-worked control systems,” in 2024 IEEE Proc. IEEE Int. Symp. Pers., Indoor, Mobile Radio Commun. IEEE, 2024, pp. 1–6. [24] A. Redder, A. Ramaswamy, and D. E. Quevedo, “Deep re-inforcement learning for scheduling in large-scale networked control systems,” IFAC-PapersOnLine, vol. 52, no. 20, pp. 333– 338, 2019. [25] J. Zhong, C. Qin, Y. Wu, D. Zhang, T. Zhu, and K. Jiang, “Decentralized event-triggered reinforcement learning control for partially unknown nonlinear systems with time-varying states and asymmetric input constraints,” Communications in Nonlinear Science and Numerical Simulation, vol. 149, p. 108937, 2025. [26] N. Funk, D. Baumann, V. Berenz, and S. Trimpe, “Learning event-triggered control from data through joint optimization,” IFAC Journal of Systems and Control, vol. 16, p. 100144, 2021. [27] V. Konda and J. Tsitsiklis, “Actor-critic algorithms,” Advances in neural information processing systems, vol. 12, 1999. [28] K. Vafa, J. Chen, A. Rambachan, J. Kleinberg, and S. Mul-lainathan, “Evaluating the world model implicit in a generative model,” Advances in Neural Information Processing Systems, vol. 37, pp. 26 941–26 975, 2024. [29] S. L. Brunton, B. W. Brunton, J. L. Proctor, and J. N. Kutz, “Koopman invariant subspaces and finite linear representations of nonlinear dynamical systems for control,” PloS one, vol. 11, no. 2, p. e0150171, 2016. [30] B. O. Koopman and J. v. Neumann, “Dynamical systems of continuous spectra,” Proceedings of the National Academy of Sciences, vol. 18, no. 3, pp. 255–263, 1932. [31] E. Kaiser, J. N. Kutz, and S. L. Brunton, “Data-driven discovery of koopman eigenfunctions for control,” Machine Learning: Science and Technology, vol. 2, no. 3, p. 035023, 2021. [32] E. Yeung, S. Kundu, and N. Hodas, “Learning deep neural network representations for koopman operators of nonlinear dynamical systems,” in 2019 American Control Conference (ACC). IEEE, 2019, pp. 4832–4839. [33] H. Shi and M. Q.-H. Meng, “Deep koopman operator with control for nonlinear systems,” IEEE Robotics and Automation Letters, vol. 7, no. 3, pp. 7700–7707, 2022. [34] A. P. Vinod, G. Mamakoukas, and S. Di Cairano, “System and method for indirect data-driven control under constraints,” Oct. 22 2024, uS Patent 12,124,241. [35] M. Korda and I. Mezić, “Linear predictors for nonlinear dynamical systems: Koopman operator meets model predictive control,” Automatica, vol. 93, pp. 149–160, 2018. [Online]. Available: https://www.sciencedirect.com/science/article/pii/ S000510981830133X [36] G. Mamakoukas, I. Abraham, and T. D. Murphey, “Learning stable models for prediction and control,” IEEE Transactions on Robotics, vol. 39, no. 3, pp. 2255–2275, 2023. [37] A. Abdi, C. Tepedelenlioglu, M. Kaveh, and G. Giannakis, “On the estimation of the K parameter for the rice fading distribution,” IEEE Communications letters, vol. 5, no. 3, pp. 92–94, 2002. [38] J. G. Proakis and M. Salehi, Digital communications, ser. McGraw-Hill International Edition. McGraw-hill, 2008. [39] V. D. P. Souto, O. M. Rosabal, S. Montejo-Sánchez, O. L. A. López, H. Alves, and R. D. Souza, “An analog beamforming strategy based on statistical channel information for recharging wireless powered sensor networks,” IEEE Sensors Journal, vol. 24, no. 14, pp. 23 025–23 033, 2024. [40] F. Zhao, H. Lin, C. Zhong, Z. Hadzi-Velkov, G. K. Karagian-nidis, and Z. Zhang, “On the capacity of wireless powered communication systems over rician fading channels,” IEEE Transactions on Communications, vol. 66, no. 1, pp. 404–417, 2017. [41] P. O. Scokaert and J. B. Rawlings, “Constrained linear quadratic regulation,” IEEE Trans. Autom. Control, vol. 43, no. 8, pp. 1163–1169, 1998. [42] J. L. Proctor, S. L. Brunton, and J. N. Kutz, “Generalizing koopman theory to allow for inputs and control,” SIAM Journal on Applied Dynamical Systems, vol. 17, no. 1, pp. 909–930, 2018. [43] G. Mamakoukas, M. L. Castano, X. Tan, and T. D. Murphey, “Derivative-based koopman operators for real-time control of robotic systems,” IEEE Transactions on Robotics, vol. 37, no. 6, pp. 2173–2192, 2021. [44] S. L. Brunton, M. Budišić, E. Kaiser, and J. N. Kutz, “Modern koopman theory for dynamical systems,” SIAM Review, vol. 64, no. 2, pp. 229–340, 2022. [45] S. K. Berberian, Introduction to Hilbert space. American Mathematical Soc., 1999, vol. 287. [46] M. Khosravi, “Representer theorem for learning koopman oper-ators,” IEEE Transactions on Automatic Control, vol. 68, no. 5, pp. 2995–3010, 2023. [47] B. Lusch, J. N. Kutz, and S. L. Brunton, “Deep learning for universal linear embeddings of nonlinear dynamics,” Nature communications, vol. 9, no. 1, p. 4950, 2018. [48] Y. Han, W. Hao, and U. Vaidya, “Deep learning of koopman representation for control,” in 2020 59th IEEE Conference on Decision and Control (CDC). IEEE, 2020, pp. 1890–1895. [49] A. Mondal, S. S. Panigrahi, S. Rajeswar, K. Siddiqi, and S. Ravanbakhsh, “Efficient dynamics modeling in interactive en-vironments with koopman theory,” in International Conference on Learning Representations, vol. 2024, 2024, pp. 54 691–54 714. [50] Y. Ma, D. Tsao, and H.-Y. Shum, “On the principles of par-simony and self-consistency for the emergence of intelligence,” Frontiers of Information Technology & Electronic Engineering, vol. 23, no. 9, pp. 1298–1323, 2022. [51] P. Lancaster and L. Rodman, Algebraic riccati equations, ser. Oxford science publications. Clarendon press, 1995. [52] F. Nüske, S. Peitz, F. Philipp, M. Schaller, and K. Worthmann, “Finite-data error bounds for koopman-based prediction and control,” Journal of Nonlinear Science, vol. 33, no. 1, p. 14, 2023. [53] G. P. McCormick, “Computability of global solutions to fac-torable nonconvex programs: Part i—convex underestimating problems,” Mathematical programming, vol. 10, no. 1, pp. 147– 175, 1976. [54] R. V. Florian, “Correct equations for the dynamics of the cart-pole system,” Center for Cognitive and Neural Studies (Coneural), Romania, vol. 63, 2007. [55] B. Karimi, M. B. Menhaj, M. Karimi-Ghartemani, and I. Sa-boori, “Decentralized adaptive control of large-scale affine and nonaffine nonlinear systems,” IEEE Trans. Instrum. Meas., vol. 58, no. 8, pp. 2459–2467, 2009. [56] S. Imambi, K. B. Prakash, and G. Kanagachidambaresan, “Pytorch,” Programming with TensorFlow: solution for edge computing applications, pp. 87–104, 2021. [57] I. K. M. Jais, A. R. Ismail, and S. Q. Nisa, “Adam optimization algorithm for wide and deep neural network.” Knowl. Eng. Data Sci., vol. 2, no. 1, pp. 41–46, 2019. 
+
+Rasika Vijithasena received the B.Sc. degree (honors) in software engineering from the University of Kelaniya, Kelaniya, Sri Lanka, in 2019, and the M.Sc. degree in computer science from the University of Moratuwa, Moratuwa, Sri Lanka, in 2022. She was a Lecturer (Probationary) at University of Moratuwa, Sri Lanka from 2021 to 2022. She is currently pursuing the Ph.D. degree in communications engineering at the University of Oulu, Oulu, Finland. Her research interests include machine learning, wireless communications, wireless net-worked control systems, and joint communication and control design for resource-efficient and reliable wireless systems. 17 
+
+Rafaela Scaciota received the B.Sc. degree in control and automation engineering, and the M.Sc. and D.Sc. degrees in telecom-munications from the Federal University of Technology—Paraná (UTFPR), Curitiba, Brazil, in 2017, 2018, and 2022, respectively. In 2022, she was a Guest Researcher with the IT Center for Science (CSC), Finland, under the HPC-Europe program. From 2022 to 2025, she was a Postdoctoral Researcher with the University of Oulu, Finland, where she led the Proof-of-Concept ICON Group. She is currently a Research Engineer with CEA-Leti, Grenoble, France. Her research interests include wireless networked control systems, communication and control co-design, optimization, energy efficiency, energy harvesting, and machine learning. 
+
+Mehdi Bennis Mehdi Bennis is a full (tenured) Professor at the Centre for Wireless Commu-nications, University of Oulu, Finland, IEEE Fellow and head of the intelligent connectiv-ity and networks/systems group (ICON). His main research interests are in radio resource management, game theory and distributed AI in 5G/ 6G networks. He has published more than 300 research papers in international conferences, journals and book chapters. He has been the recipient of several prestigious awards including the 2015 Fred W. Ellersick Prize from the IEEE Communications Society, the 2016 Best Tutorial Prize from the IEEE Communications Society, the 2017 EURASIP Best paper Award for the Journal of Wireless Communications and Networks, the all-University of Oulu award for research, the 2019 IEEE ComSoc Radio Communications Committee Early Achievement Award and the 2020-2026 Clarviate Highly Cited Researcher by the Web of Science. 
+
+Sumudu Samarakoon received the B.Sc. degree (honors) in electronic and telecommunication engineering from the University of Moratuwa, Moratuwa, Sri Lanka, in 2009, the M.Eng. degree from the Asian Institute of Technology, Khlong Nueng, Thailand, in 2011, and the Ph.D. degree in communication engineering from the University of Oulu, Oulu, Finland, in 2017. He is currently an Associate Professor with the Centre for Wireless Communications, University of Oulu. His main research interests are in multi-agent systems, semantic communication, machine learn-ing at wireless edge, and game theory. He leads “Distributed AI’’ theme under the strategic research area of “Intelligence on the Edge’’ in 6G Flagship at University of Oulu. Dr. Samarakoon received the Best Paper Award at the European Wireless Conference, Excellence Awards for innovators and the outstanding doctoral student in the Radio Technology Unit, CWC, University of Oulu, in 2016. He was also a Guest Editor of Telecom (MDPI) special issue on “Millimeter wave communications and networking in 5G and beyond.’’

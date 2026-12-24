@@ -1,0 +1,412 @@
+Title: Event-Triggered Adaptive Neural Dynamic Surface Control with Butterworth Filtering for Six-DOF Manipulator Tracking
+
+URL Source: https://arxiv.org/pdf/2612.39577v1
+
+Published Time: Thu, 24 Dec 2026 04:12:04 GMT
+
+Number of Pages: 6
+
+Markdown Content:
+# Event-Triggered Adaptive Neural Dynamic Surface Control with Butterworth Filtering for Six-DOF Manipulator Tracking 
+
+Khac Long Nguyen ∗, An Nguyen Huu †, Nhat Dan Nguyen †,Thuy Vo Thi Cam ‡, Hai Le Xuan ∗∗ International School, Vietnam National University , Hanoi, Vietnam 
+
+† University of Science, Vietnam National University , Hanoi, Vietnam 
+
+‡ School of Electrical and Electronic Engineering, Hanoi University of Industry , Hanoi, Vietnam 
+
+21070906@vnu.edu.vn, 23001493@hus.edu.vn, 23001861@hus.edu.vn, thuyvtc@haui.edu.vn Corresponding author: Hai Le Xuan (hailx@vnu.edu.vn) 
+
+Abstract —This paper proposes an event-triggered adaptive neural dynamic surface control scheme with a second-order Butterworth filter (ET-BF-ANDSC) for trajectory tracking of a six-DOF manipulator under dynamic uncertainties and external disturbances. An adaptive radial basis function neural network (RBFNN) approximates the lumped uncertainty, while the Butter-worth filter reduces the amplitude of high-frequency components in the virtual velocity command, avoiding direct differentiation of the original command. The torque command is held between updates, which are triggered when the difference between the candidate and held commands reaches a prescribed threshold. Lyapunov analysis yields sufficient conditions for uniform ulti-mate boundedness (UUB) and a positive lower bound on inter-event times. In comparative simulations, event-triggered updating reduces the number of torque-command updates by 52 .9% , with both schemes yielding an all-joint position RMSE of 0.07467 rad 
+
+over the disturbed interval. Compared with first-order filtering, Butterworth filtering yields stronger high-frequency attenuation and up to 4.25% lower normalized RMS torque rate, with greater phase lag. 
+
+Index Terms —robot manipulator, dynamic surface control, radial basis function neural network, Butterworth filter, event-triggered control 
+
+I. I NTRODUCTION 
+
+Robot manipulators are widely used in automated man-ufacturing, assembly, machining, and other tasks requiring high motion accuracy [1], [2]. However, trajectory tracking of multi-DOF manipulators remains challenging because of non-linear coupling, parameter variations, unmodeled dynamics, and external disturbances [2]. Therefore, achieving accurate trajectory tracking under the lumped uncertainties remains an important control challenge for six-DOF manipulators. Recent studies have widely applied dynamic surface control (DSC) to trajectory tracking of robotic manipulators in the presence of model uncertainties and disturbances [3], [4]. DSC avoids the repeated analytical differentiation that leads to the 
+
+explosion of complexity in backstepping [5]. However, filtering errors, uncertain dynamics, and periodic torque updates may still affect closed-loop performance. These issues motivate a DSC framework incorporating improved filtering, online un-certainty compensation, and event-triggered torque updating. The first-order low-pass filter (FO-LPF) remains the con-ventional filtering structure in DSC and is still widely used in manipulator control [4]. To improve filtering dynamics, higher-order command filters have been investigated in DSC and command-filtered control [6], [7]. In particular, Zhang et al. [7] introduced a second-order filter into an adaptive DSC design for strict-feedback nonlinear systems, while Butterworth filters have also been adopted in adaptive nonlinear control [8]. However, their direct use as the dynamic-surface filter in DSC for a six-DOF manipulator, together with explicit consideration of the filter dynamics in the closed-loop analysis, remains insufficiently investigated. Uncertain manipulator dynamics further motivate the use of online approximation methods. RBFNNs have been applied to robot manipulators to compensate for modeling uncertain-ties [3], [9], and have also been combined with DSC for uncertainty estimation [3]. In parallel, event-triggered control has been investigated to reduce unnecessary control updates and transmissions [10], [11]. However, the torque-holding operation between triggering instants introduces an additional error that must be explicitly considered in the closed-loop stability analysis. Existing studies have largely addressed filtering, neural compensation, and event-triggered updating through separate control architectures. Their combined influence on the closed-loop error dynamics of DSC for a six-DOF manipulator has received comparatively less attention. Therefore, this work develops a Butterworth-filtered adaptive DSC framework com-bining RBFNN-based uncertainty compensation with event-triggered torque updating. The main contributions of this work are summarized as follows: 1) A novel dynamic surface controller for six-DOF trajec-tory tracking that combines a second-order Butterworth filtering, RBFNN compensation, and event-triggered torque updates. 2) A Lyapunov analysis that accounts for filter dynamics and torque-holding error, yielding a sufficient condition arXiv:2612.39577v1 [cs.RO] 23 Dec 2026 for uniform ultimate boundedness and a conditional lower bound on inter-event times. 3) A four-case ablation study shows that event-triggered control reduces torque-command updates by 52 .9% rela-tive to periodic control, with comparable tracking RMSE under disturbances. The remainder of this paper is organized as follows. Sec-tion II presents the system model and preliminaries, Section III develops the proposed controller and stability analysis, Sec-tion IV presents the simulation results, and Section V discusses the full paper. II. S YSTEM MODELING AND PROBLEM FORMULATION 
+
+A. Six-DOF Manipulator System Description 
+
+Consider a fully actuated six-degree-of-freedom manipula-tor, where q, ˙q, ¨q ∈ R6 denote the joint position, velocity, and acceleration, respectively. 
+
+M (q)¨ q + C(q, ˙q) ˙ q + G(q) = τ, (1) where M (q) ∈ R6×6 is the inertia matrix, C(q, ˙q) ∈ R6×6
+
+contains the Coriolis and centrifugal terms, G(q) ∈ R6 is the gravity vector, and τ ∈ R6 is the control torque. 
+
+Property 1 [12]. The inertia matrix M (q) is symmetric positive definite and uniformly bounded; hence, for some 
+
+m, m > 0, mI 6 ⪯ M (q) ⪯ mI 6, ∥M −1(q)∥ ≤ 1 
+
+> m
+
+.
+
+Let qd(t) ∈ R6 denote the desired trajectory. 
+
+Assumption 1. The desired trajectory is sufficiently smooth and bounded, i.e., there exist ¯qd, ¯˙qd, ¯¨qd > 0 such that 
+
+∥qd∥ ≤ ¯qd, ∥ ˙qd∥ ≤ ¯˙qd, ∥¨qd∥ ≤ ¯¨qd.
+
+The control objective is to ensure trajectory tracking while maintaining bounded closed-loop signals in the presence of model uncertainties and external disturbances. 
+
+B. Model Uncertainties, Disturbances, and RBFNN Approxi-mation 
+
+Let ∆M , ∆C, and ∆G denote the inertia, Coriolis, and gravity modeling errors, and let τd(t) be the external distur-bance torque [12]. With χ = [ qT , ˙qT , ¨qT ]T ∈ R18 , define the lumped acceleration-level uncertainty and disturbance as 
+
+f (χ) = −M −1(q)[︁ ∆M (q)¨ q + ∆ C(q, ˙q) ˙ q + ∆ G(q)]︁ ,w(t) = M −1(q)τd(t).
+
+The uncertain manipulator dynamics are then written as 
+
+¨q = M −1(q)[︁ τ − C(q, ˙q) ˙ q − G(q)]︁ 
+
++ f (χ) + w(t). (2) 
+
+Assumption 2. The disturbance torque satisfies ∥τd(t)∥ ≤ 
+
+¯τd for a constant ¯τd ≥ 0.The RBFNN uses the normalized input χn = D−1 
+
+> χ
+
+χ, where 
+
+Dχ is a positive diagonal scaling matrix, and the basis vector 
+
+S(χ) = [ s1(χ), . . . , s N (χ)] T with 
+
+sj (χ) = exp (︄ − ∥χn − cj ∥2
+
+2b2
+
+> j
+
+)︄ , j = 1 , . . . , N. 
+
+Here, cj and bj > 0 are the center and width of node j. For the chosen finite network, assume that on the compact regressor domain of interest there is a constant W ∗ ∈ RN ×6 such that [3], [9] 
+
+−f (χ) = W ∗T S(χ) + ϵ(χ), ∥ϵ(χ)∥ ≤ ¯ϵ. (3) Let ˆ︂ W be the weight estimate and ˜︂ W = W ∗−ˆ︂ W its estimation error. 
+
+Assumption 3. The ideal weights satisfy ∥W ∗∥F ≤ ¯W .
+
+Assumption 4. On the admissible compact operating do-main, the actual inertia satisfies M (q) + ∆ M (q) ⪰ maI6
+
+for ma > 0. The nominal maps M, C, G are continuously differentiable with bounded first derivatives, and ∥C(q, ˙q) ˙ q +
+
+G(q)∥ ≤ ¯h. On each continuous-time flow segment, from the post-update state to the next pre-update crossing, χ is absolutely continuous and satisfies ∥ ˙χ(t)∥ ≤ ¯χ1 almost everywhere, with ¯χ1 uniform across segments. 
+
+C. Dynamic Surface Filtering and Event-Triggered Prelimi-naries 
+
+DSC uses dynamic filtering to avoid explicit differentiation of the virtual command [5], [13]. The second-order Butter-worth filter is applied componentwise [14], [15]: 
+
+¨vf + √2ωf ˙vf + ω2 
+
+> f
+
+vf = ω2 
+
+> f
+
+v, ωf > 0. (4) Let τc(t) be the candidate torque and tk the update instants. The held torque τ and the torque-holding error eτ are defined as follows [10], [11]: 
+
+τ (t) = τc(t+ 
+
+> k
+
+), t ∈ [tk, t k+1 ),eτ (t) = τc(t) − τ (t). (5) The triggering condition is given in Section III-B. III. P ROPOSED CONTROL DESIGN 
+
+Based on (2), an adaptive DSC scheme combining But-terworth filtering, RBFNN compensation, and event-triggered torque updating is developed. The overall architecture is shown in Fig. 1. 
+
+A. Adaptive Dynamic Surface Controller Design with Butter-worth Filtering 
+
+Define the position tracking error and virtual control as 
+
+e1 = q − qd, α = ˙ qd − K1e1, K1 = KT 
+
+> 1
+
+> 0.
+
+Applying (4) with v = α and vf = αf , define 
+
+ef = αf − α, e2 = ˙ q − αf .
+
+The corresponding error dynamics are 
+
+˙e1 = −K1e1 + e2 + ef . (6) The nominal DSC signal is selected as 
+
+u = ˙ αf − K2e2 − e1, K2 = KT 
+
+> 2
+
+> 0, (7) where the term −e1 facilitates cancellation of the eT 
+
+> 1
+
+e2 cross term in the Lyapunov analysis. Fig. 1. Control strategy diagram of the proposed ET-BF-ANDSC scheme. 
+
+B. Neural Network-Based Uncertainty Approximation and Event-Triggered Mechanism 
+
+The RBFNN compensation and candidate torque are defined as uc = u +ˆ︂ W T S(χ), and 
+
+τc = C(q, ˙q) ˙ q + G(q) + M (q)uc. (8) The adaptive weight update law is chosen as 
+
+˙ˆ︂ 
+
+W = −γ[︂ S(χ)eT 
+
+> 2
+
++ σˆ︂ W]︂ , γ > 0, σ > 0. (9) Using the torque-holding mechanism in (5), the next trig-gering instant is defined by 
+
+tk+1 = inf {t > t k : ∥eτ (t)∥ ≥ η∥τc(t)∥ + δ} , (10) where 0 ≤ η < 1 and δ > 0. The crossing is evaluated with the held command in effect before the next reset. From e2 = ˙ q − αf and (2)–(8), the second error dynamics become 
+
+˙e2 = −K2e2 − e1 −˜︂ W T S(χ)
+
+− ϵ(χ) + w(t) − M −1(q)eτ . (11) 
+
+C. Stability and Convergence Analysis 
+
+Let νf = ˙ αf /ω f , zf = [ eTf , ν Tf ]T , and x = [ eT 
+
+> 1
+
+, e T 
+
+> 2
+
+, z Tf ]T .Since ˙α = ¨ qd + K21 e1 − K1e2 − K1ef , (4), (6), and (11) give 
+
+˙x = Ax + E[−˜︂ W T S(χ) + de] + F ¨qd, (12) where de = −ϵ(χ) + M −1(q)( τd − eτ ). With I = I6, the matrices are 
+
+A =
+
+⎡⎢⎢⎣
+
+−K1 I I 0
+
+−I −K2 0 0
+
+−K21 K1 K1 ωf I
+
+0 0 −ωf I −√2ωf I
+
+⎤⎥⎥⎦ ,E =[︁ 0 I 0 0]︁ T , F =[︁ 0 0 −I 0]︁ T .
+
+Choose P = diag( I, I, P s) with Ps = P Ts ≻ 0, and define 
+
+Q = −(AT P + P A ). For this structure, P E = E. The Lyapunov function is 
+
+V = 12 xT P x + 12γ ∥˜︂ W ∥2 
+
+> F
+
+. (13) 
+
+Theorem 1. Consider the continuous-time closed loop under Assumptions 1–4, initialized with an event at t0 = 0 . Assume the reset is well posed, satisfies eτ (t+ 
+
+> k
+
+) = 0 , and leaves x and ˆ︂ 
+
+W continuous. Assume solutions can be continued while their variables remain in the admissible compact domain. Choose Ps
+
+so that Q ≻ 0. Let DR be a compact admissible set containing the states, regressors, and held commands of all considered executions up to the first exit from V < R . Suppose 0 < r < R and c > 0 satisfy (16) below. Then, for V (0) < R , V ≤
+
+R is forward invariant and the solution reaches and remains in V ≤ r. In particular, x and ˜︂ W are uniformly ultimately bounded for these initial conditions. 
+
+Proof. By (10), the contribution of the holding error satisfies 
+
+−eT 
+
+> 2
+
+M −1(q)eτ ≤ ∥ M −T (q)e2∥ (η∥τc∥ + δ) (14) between updates. This retains the inertia-weighted error di-rection and the state-dependent candidate torque from (8). In 
+
+˙V , the term −eT
+
+> 2
+
+˜︂ W T S(χ) cancels with its counterpart from (9). Writing sW = ∥˜︂ W ∥F and using ˆ︂ W = W ∗ −˜︂ W gives 
+
+tr( ˜︂ W Tˆ︂ W ) ≤ ¯W s W − s2 
+
+> W
+
+. The disturbance term satisfies 
+
+eT 
+
+> 2
+
+M −1(q)τd ≤ ¯τd∥M −T (q)e2∥. Consequently, almost every-where between events, 
+
+˙V ≤ Φ = − 12 xT Qx − σs 2 
+
+> W
+
++ σ ¯W s W
+
++ ¯ ϵ∥e2∥ + ¯ ¨qd∥F T P x ∥
+
++ ∥M −T (q)e2∥(¯ τd + η∥τc∥ + δ).
+
+(15) Here Φ is evaluated with the candidate torque calculated by (8) at each admissible point. The sufficient condition on the Lyapunov annulus is 
+
+sup    
+
+> DR:r≤V≤R
+
+Φ ≤ − c. (16) The domain DR must be checked for the chosen R. In particular, q = qd+e1 and ˙q = ˙ qd−K1e1+e2+ef give position and velocity envelopes. The bounded Gaussian basis and the bound on ˆ︂ W from V ≤ R give a finite candidate-torque envelope through (8). The initialized hold retains commands from this envelope before exit. With the actual inertia bound in Assumption 4, the actual plant dynamics then provide an acceleration envelope to check inclusion in the approximation domain of (3). Suppose V first reaches R at t⋆. If V reaches r on [0 , t ⋆],integrate ˙V ≤ − c from its last such time to t⋆. Otherwise integrate from 0. In either case, continuity of V and (16) give 
+
+V (t⋆) ≤ max {V (0) , r } < R , a contradiction. The same argu-ment prevents exit from V ≤ r. Denote (a)+ = max {a, 0}.If V (0) > r , integration until the first entry into V ≤ r gives an entry time of at most (V (0) − r)+/c . The continuation and inter-event arguments below ensure that this time is available. Since V ≥ ∥ e1∥2/2, it follows that 
+
+lim sup 
+
+> t→∞
+
+∥e1(t)∥ ≤ √2r. (17) This completes the proof. □
+
+Exclusion of Zeno Behavior. With the acceleration-dependent regressor, the continuous-time reset is implicit. Let Ma = M +∆M and ha = ( C + ∆ C) ˙ q + G + ∆ G. At an event, the reset must satisfy 
+
+τ (t+ 
+
+> k
+
+) = τc(t+ 
+
+> k
+
+),
+
+¨q(t+ 
+
+> k
+
+) = M −1 
+
+> a
+
+(q(tk))[ τ (t+ 
+
+> k
+
+) + τd(t+ 
+
+> k
+
+) − ha(tk)] ,
+
+where the candidate in the first line uses ¨q(t+ 
+
+> k
+
+) from the second line. Theorem 1 assumes that this reset is well posed. This gives eτ (t+ 
+
+> k
+
+) = 0 . Under Assumption 4, χ and the candidate torque are absolutely continuous on each inter-event flow segment after the reset. On the admissible compact domain, the bounds on the plant maps, ˙χ, the filter dynamics, and (9) give a uniform bound ∥ ˙τc∥ ≤ Lτ almost everywhere, for some Lτ > 0 independent of k. Indeed, the Gaussian basis has bounded derivatives on that domain, and differentiating (8) involves only the bounded model derivatives and ˙uc. Thus, on each such segment, ∥eτ (t)∥ ≤ Lτ (t−tk). At a finite threshold crossing before the next reset, the holding error norm is at least 
+
+δ, so 
+
+tk+1 − tk ≥ δLτ
+
+> 0. (18) The bound is uniform on the admissible domain and pre-cludes event accumulation there. Together with the continu-ation hypothesis and the first-exit argument, it gives forward completeness of the considered executions. In the sampled implementation, events are checked on the sampling grid and distinct updates are separated by at least Ts.IV. S IMULATION VALIDATION 
+
+A. Simulation Setup 
+
+To evaluate the effectiveness of the proposed controller, comparative simulations are conducted on a six-DOF UR5-based manipulator model, simulated in MATLAB/Simulink R2025b. The Denavit–Hartenberg (DH) parameters and other robot parameters shown in Table I [16]. Each run lasts 10 s with a controller sampling period of 
+
+Ts = 2 ms . The initial joint positions and velocities are 
+
+q(0) = [0 .2, −2.0, −1.5, 2.5, 3.0, −1.0] T rad , ˙q(0) = 0.                                                                             
+
+> TABLE I ROBOTIC MANIPULATOR PARAMETERS
+> Parameter Description Value
+> miNominal link mass [3 .7000 ,8.3930 ,2.3300 ,
+> 1.2190 ,1.2190 ,0.1879] (kg)
+> aiDH link length [0 ,−0.425 ,−0.39225 ,0,0,0] (m)
+> diDH link offset [0 .089159 ,0,0,
+> 0.10915 ,0.09465 ,0.08230] (m)
+> αiDH link twist [π/ 2,0,0, π/ 2,−π/ 2,0] (rad)
+> Ixx,i ,
+> Iyy,i
+> Link inertias [10 .27 ,226 .89 ,49 .56 ,
+> 4.43 ,4.43 ,0.06] (10 −3kg m 2)
+> Izz,i Link inertia [6 .66 ,15 .11 ,4.74 ,
+> 2.96 ,2.96 ,0.03] (10 −3kg m 2)TABLE II CONTROLLER DESIGN PARAMETERS
+> Parameter Description Value
+> K1Position-error feedback gain matrix diag(8 ,8,8,10 ,10 ,10)
+> K2Second-surface feedback gain ma-trix
+> diag(24 ,24 ,24 ,20 ,20 ,32)
+> fcNominal filter cutoff frequency 25 Hz
+> NNumber of RBF nodes 25
+> bjGaussian basis-function width 1.6
+> γRBFNN adaptation gain 50
+> σLeakage coefficient in the adaptive law
+> 0.01
+> ηRelative event-trigger threshold co-efficient
+> 0.001
+> δAbsolute event-trigger threshold 0.02 N m
+
+The reference trajectory for joint j is qd,j (t) =
+
+Aj e−0.18 t sin( ωj t + ϕj ), with 
+
+A = [1 .2, 1.0, 1.0, 1.0, 0.8, 0.8] T rad ,ω = [0 .7, 0.5, 0.5, 0.8, 0.8, 1.0] T rad /s,ϕ = [0 , π/ 6, π/ 5, π/ 4, π/ 7, π/ 8] T rad .
+
+The applied torques are limited symmetrically, with joint-wise magnitudes of [150 , 150 , 150 , 28 , 28 , 28] T N m .Four controller configurations are evaluated under the same plant, reference trajectories, initial conditions, and disturbance levels. C1 uses baseline dynamic surface control (DSC) with a first-order low-pass filter (FO-LPF). C2 adds adaptive RBFNN compensation (ANDSC). C3 replaces FO-LPF in C2 with a second-order Butterworth filter (BF-ANDSC). C4 adds event-triggered mechanism to C3 (ET-BF-ANDSC). C1–C3 update the torque command at every sample. C4 evaluates the trigger at every sample and holds the previous command between updates. Table II lists the controller parameters. The comparison between C1 and C2 evaluates neural com-pensation, the comparison between C2 and C3 evaluates the filter choice, and the comparison between C3 and C4 evaluates event-triggered updating. The RBFNN parameters apply to C2–C4, while the event-trigger parameters apply only to C4. The external disturbance torques applied to the six joints consists of four different levels: no external disturbance over 
+
+0–2 s , a step disturbance over 2–4 s , a harmonic disturbance over 4–7 s , and a harmonic disturbance with a bounded random component over 7–10 s .(a)                     
+
+> (b)
+> Fig. 2. Torque-command updating. (a) Cumulative updates for C3 and C4. (b) Inter-event intervals of C4. TABLE III POSITION -T RACKING RMSE ( RAD )Case All joints
+> [0 ,10] sAll joints
+> [2 ,10) sJ6
+> [7 ,10) sC1 0.26367 0.08569 0.13004 C2 0.26094 0.07455 0.12359 C3 0.26137 0.07467 0.12351 C4 0.26137 0.07467 0.12354
+
+B. Results and Analysis 1) Torque-Update Efficiency: As shown in Fig. 2(a), C4 reduces the number of torque-command updates from 5,000 to 2,355 ( 52 .9% ) relative to periodic C3 over [0 , 10) s . The corre-sponding all-joint position RMSE over [2 , 10) s is 0.07467 rad 
+
+for both cases at the precision reported in Table III. Thus, C4 maintains comparable tracking accuracy with fewer command updates in this run. As shown in Table IV, the update reduction is 83 .73% dur-ing the harmonic level and 17 .53% in the final level. Fig. 2(a)– (b) show that after the random disturbance component is introduced at t = 7 s , the inter-event intervals shorten and the cumulative update count rises faster. The observed intervals range from 2 to 48 ms . C4 checks the trigger every 2 ms , so the reported reduction refers to torque-command updates. 
+
+2) Tracking Performance Under Disturbances: The largest tracking errors under C4 occur at startup and decrease before the step disturbance is applied at t = 2 s (Fig. 3(a)). The J6 comparison in Fig. 3(b) highlights the response to this transition. C1 reaches a larger first error peak, while the C2– C4 responses remain close to one another.                             
+
+> (a)
+> (b)
+> Fig. 3. Position-tracking errors. (a) J1–J6 under C4. (b) J6 under C1–C4. TABLE IV PAIRED EFFECTS BY DISTURBANCE LEVEL
+> Pair Metric Step
+> [2 ,4) sHarmonic
+> [4 ,7) sHarmonic + random
+> [7 ,10) sC1 →C2 RMSE reduction (%) 17.96 12.81 9.82 C2 →C3 RMSE change (mrad) +0 .160 +0 .238 ≈0
+> Torque-rate change (%) −4.25 −0.30 −0.46
+> C3 →C4 Update reduction (%) 65.40 83.73 17.53
+
+Over the disturbed interval [2 , 10) s , the all-joint RMSE decreases from 0.08569 rad in C1 to 0.07455 rad in C2, a reduction of 13 .0% with RBFNN compensation (Table III). Including the startup transient in the evaluation gives a full-run reduction of about 1.0% . The level-wise results in Table IV show that C2 reduces the RMSE in all three disturbed levels, with the largest reduction during the step disturbance ( 17 .96% )and the smallest during the harmonic-plus-random disturbance (9.82% ). 
+
+3) Effect of Butterworth Filtering: At the same nominal cutoff of 25 Hz , the Butterworth filter provides 5.6 and 13 .0 dB 
+
+more attenuation than the FO-LPF at 50 and 100 Hz , respec-tively, with greater phase lag (Fig. 4). After the step distur-bance, the six-joint RMS filter error peaks at 0.0297 rad /s for C3, compared with 0.0426 rad /s for C2 (Fig. 5). In closed loop, C3 reduces the normalized RMS torque rate by up to 
+
+4.25% , while the position-tracking RMSE changes by at most 
+
+0.24 mrad relative to C2 across the tested stages (Table IV). Thus, Butterworth filtering provides stronger high-frequency attenuation and a modest reduction in torque variation, with little change in position-tracking accuracy. Despite its greater phase lag, C3 exhibits a smaller transient filter-error peak in this simulation. Fig. 4. Frequency responses of the FO-LPF (C2) and Butterworth filter (C3). 
+
+Fig. 5. Six-joint RMS filter error for C2 and C3. 
+
+V. C ONCLUSION 
+
+This paper developed an ET-BF-ANDSC scheme for tra-jectory tracking of a six-DOF manipulator under dynamic uncertainties and external disturbances. The Lyapunov anal-ysis established sufficient conditions for uniform ultimate boundedness and a positive lower bound on continuous-time inter-event intervals on the admissible domain. In the 10 s 
+
+simulation, event-triggered updating reduced the number of torque-command updates from 5,000 to 2,355 (52 .9% ). The periodic and event-triggered schemes both achieved an all-joint position RMSE of 0.07467 rad over the disturbed inter-val at the reported precision. Adding RBFNN compensation reduced the RMSE by 13 .0% over the same interval relative to baseline DSC. Compared with first-order filtering, Butterworth filtering provided stronger high-frequency attenuation with greater phase lag, and reduced the normalized RMS torque rate by up to 4.25% across the tested stages, with little change in tracking RMSE. Future work will evaluate the controller on a physical manipulator and investigate practical joint-acceleration estimation. REFERENCES [1] M. Dhanda, B. A. Rogers, S. Hall, E. Dekoninck, and V. Dhokia, “Reviewing human-robot collaboration in manufacturing: Opportu-nities and challenges in the context of industry 5.0,” Robot. Comput.-Integr. Manuf. , vol. 93, Art. no. 102937, Jun. 2025, doi: 10.1016/j.rcim.2024.102937. [2] Q. Shi, H. Wen, C. Li, and X. Duan, “Observer-based gate recur-rent learning for model-free control of 6-DoF manipulators: Con-siderations for input saturation and output constraints,” IEEE Trans. Ind. Electron. , vol. 71, no. 12, pp. 16534–16545, Dec. 2024, doi: 10.1109/TIE.2024.3393069. [3] X. Gao, H. Yu, Q. Yang, X. Meng, and P. Zhang, “Neural net-work based dynamic surface integral nonsingular fast terminal slid-ing mode control for manipulators with disturbance rejection,” J. Frankl. Inst. , vol. 360, no. 15, pp. 11032–11054, Oct. 2023, doi: 10.1016/j.jfranklin.2023.08.001. [4] Q. Yang, H. Yu, X. Meng, and W. Yu, “Adaptive fuzzy neural network-based smooth-switching gain dynamic surface control for con-strained manipulator with error-based nonlinear disturbance observer,” 
+
+Appl. Math. Comput. , vol. 512, Art. no. 129743, Mar. 2026, doi: 10.1016/j.amc.2025.129743. [5] D. Swaroop, J. K. Hedrick, P. P. Yip, and J. C. Gerdes, “Dy-namic surface control for a class of nonlinear systems,” IEEE Trans. Autom. Control , vol. 45, no. 10, pp. 1893–1899, Oct. 2000, doi: 10.1109/TAC.2000.880994. [6] H. Tang, T. Zhang, and M. Xia, “Command filter and high gain observer based adaptive output feedback control for stochastic nonlinear systems with prescribed performance and input quantization,” Int. J. Adapt. Control Signal Process. , vol. 38, no. 3, pp. 809–828, 2024, doi: 10.1002/acs.3726. [7] T. Zhang, S. Wang, Y. Hua, and M. Xia, “Command filter and dynamic surface control technology based adaptive optimal control of uncertain nonlinear systems in strict-feedback form,” Int. J. Robust Nonlinear Control , vol. 32, no. 17, pp. 9307–9331, 2022, doi: 10.1002/rnc.6340. [8] X. Shao and D. Ye, “Event-based adaptive fuzzy fixed-time con-trol for nonlinear interconnected systems with non-affine nonlin-ear faults,” Fuzzy Sets Syst. , vol. 432, pp. 1–27, Mar. 2022, doi: 10.1016/j.fss.2021.08.005. [9] C. Yang, D. Huang, W. He, and L. Cheng, “Neural control of robot manipulators with trajectory tracking constraints and input saturation,” 
+
+IEEE Trans. Neural Netw. Learn. Syst. , vol. 32, no. 9, pp. 4231–4242, Sep. 2021, doi: 10.1109/TNNLS.2020.3017202. [10] Z. Xu and L. Zhao, “Distributed adaptive gain-varying finite-time event-triggered control for multiple robot manipulators with disturbances,” 
+
+IEEE Trans. Ind. Inform. , vol. 19, no. 9, pp. 9302–9313, Sep. 2023, doi: 10.1109/TII.2022.3227651. [11] J. Sui, B. Niu, Y. Ou, X. Zhao, and D. Wang, “Event-triggered adaptive finite-time control for a robotic manipulator system with global pre-scribed performance and asymptotic tracking,” IEEE Trans. Cybern. , vol. 55, no. 3, pp. 1045–1055, Mar. 2025, doi: 10.1109/TCYB.2025.3529867. [12] H. Sun, L. Huang, and L. He, “Research on the trajectory tracking control of a 6-DOF manipulator based on fully-actuated system models,” 
+
+J. Syst. Sci. Complex. , vol. 35, no. 2, pp. 641–659, Apr. 2022, doi: 10.1007/s11424-022-2045-0. [13] T. P. Zhang and S. S. Ge, “Adaptive dynamic surface control of nonlinear systems with unknown dead zone in pure feedback form,” Automatica , vol. 44, no. 7, pp. 1895–1903, Jul. 2008, doi: 10.1016/j.automatica.2007.11.025. [14] S. Butterworth, “On the theory of filter amplifiers,” Exp. Wireless & Wireless Eng. , vol. 7, pp. 536–541, Oct. 1930. [15] C. T. Vo Thi, D. Manh Do, K. Nguyen Duc, H. Xuan Le, and X. Minh Phan, “Stabilisation for multi-phase switched reluctance ma-chine by a novel synchronisation of harmonic eradication mecha-nisms without resistance measurement and input-output relationships,” 
+
+Int. J. Control , vol. 98, no. 9, pp. 2021–2039, Sep. 2025, doi: 10.1080/00207179.2024.2447060. [16] Universal Robots, “DH parameters for calculations of kinematics and dynamics,” Oct. 4, 2018. [Online]. Available: https://www.universal-robots.com/articles/ur/application-installation/ dh-parameters-for-calculations-of-kinematics-and-dynamics/

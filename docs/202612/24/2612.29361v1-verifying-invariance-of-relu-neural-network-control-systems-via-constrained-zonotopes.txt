@@ -1,0 +1,2333 @@
+Title: Verifying Invariance of ReLU Neural Network Control Systems via Constrained Zonotopes
+
+URL Source: https://arxiv.org/pdf/2612.29361v1
+
+Published Time: Sun, 20 Dec 2026 16:41:13 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+> 1
+
+# Verifying Invariance of ReLU Neural Network Control Systems via Constrained Zonotopes 
+
+Hang Zhang and Xiangru Xu 
+
+Abstract —Forward invariance ensures that trajectories start-ing in a prescribed set remain in that set for all future time. Verifying this property for neural network control systems (NNCSs) is challenging due to the nonlinear closed-loop dynamics induced by neural network controllers. This paper develops an optimization-based approach for verifying forward invariance of constrained zonotopes (CZs) for discrete-time linear plants controlled by ReLU feedforward neural networks. Using an exact hybrid zonotope (HZ) representation of the one-step forward reachable set, forward invariance is equivalent to containment of its convex hull in the prescribed CZ. We derive an exact mixed-integer linear programming (MILP) formulation for CZ containment and sufficient linear programming (LP) conditions based on MILP relaxations and global affine mappings between CZ factor spaces. These conditions operate directly on CZ representations without conversion to other set representations. We also establish conditions under which the affine-mapping LP test is necessary and sufficient. Furthermore, we develop a lift-and-project construction of a nested hierarchy of CZ overapprox-imations of the convex hull of an HZ, which becomes exact at the final level. Combining these results yields a sound, complete, and finitely terminating algorithm for forward invariance verification. Numerical examples evaluate the conservatism and computa-tional costs of the proposed containment conditions, illustrate the progressive tightening of the convex-hull approximations, and demonstrate forward invariance verification for an NNCS. 
+
+I. I NTRODUCTION 
+
+With the widespread adoption of neural networks (NNs), an increasing number of dynamical systems incorporate NN components to learn residual dynamics or feedback con-trollers from data [1]–[4]. In particular, NNs can approximate optimization-based feedback control laws, thereby reducing the online computational burden associated with solving op-timization problems [5], [6]. Despite the empirical success of neural network control systems (NNCSs), which incorporate NNs in the feedback loop, establishing formal guarantees on their closed-loop behavior remains challenging. Considerable research efforts have been devoted to stability analysis of NNCSs, with various computational methods developed to establish provable stability guarantees [7]–[11]. Reachability analysis of NNCSs has also received substantial attention, with the aim of characterizing the sets of states reachable under the closed-loop dynamics [12]–[15]. Another fundamental property of NNCSs is the forward invariance of prescribed sets, which ensures that trajectories starting within a set remain in it for all future time steps. Forward invariance is central to many problems in control theory, including safety verifica-tion [16], characterization of regions of attraction in stability analysis [17], and constrained control [18], [19]. However, the 
+
+> Hang Zhang and Xiangru Xu are with the Department of Mechanical Engineering, University of Wisconsin-Madison, Madison, WI, USA. Email:
+
+{hang.zhang,xiangru.xu }@wisc.edu .
+
+nonlinear and compositional structure of NNs makes verifying forward invariance particularly challenging. This motivates the development of computationally efficient methods for formally verifying forward invariance of prescribed sets under NN-controlled closed-loop dynamics. 
+
+A. Related Work 
+
+Forward invariance, also known as positive invariance, is a fundamental concept in control theory [17]. Existing ap-proaches for discrete-time systems include LP-based invari-ance conditions for linear systems [20], invariant-set compu-tation using linear immersion and Bellman-type equations for nonlinear systems [21], [22], and predecessor-based methods for piecewise-affine systems with explicitly specified polyhe-dral regions [23]. Although methods for nonlinear systems may, in principle, be applied to NNCSs, their computational implementation can be challenging due to the complexity of the closed-loop dynamics. In particular, a linear plant controlled by a ReLU NN yields piecewise-affine dynamics with regions implicitly determined by the network’s activa-tion patterns, whose number can grow exponentially with network depth [24]. Existing approaches to NNCS invariance verification often employ optimization techniques to establish stability or invariance guarantees. For example, semidefinite programming (SDP) has been used to certify ellipsoidal in-variant sets and regions of attraction [15], mixed-integer linear programming (MILP) to verify constraint satisfaction and polytope invariance [25], and mixed-integer methods to certify stability and associated invariant regions [9]. Forward invariance verification can be formulated as aset containment problem by requiring the one-step forward reachable set to be contained in the prescribed candidate invariant set. When the candidate set is convex, this condi-tion is equivalent to containment of the convex hull of the reachable set. The computational complexity of set contain-ment depends strongly on the set representations [26]. For polytopes represented by half-spaces (H-polytopes) or vertices (V-polytopes), H-in-H, V-in-H, and V-in-V containment can be decided in polynomial time, whereas H-in-V containment is co-NP-complete [27]. For AH-polytopes, which are affine images of H-polytopes, [28] derive a linear programming (LP)-based sufficient containment condition directly on AH-polytope representations. For constrained zonotopes (CZs), containment verification remains computationally challeng-ing, since even zonotope-in-zonotope containment is co-NP-complete [29], [30]. Existing approaches convert CZs into AH-polytopes and apply the corresponding LP-based containment conditions [31], [32]. However, these conversions are not unique and may lead to containment certificates with different degrees of conservatism. arXiv:2612.29361v1 [math.OC] 17 Dec 2026 2
+
+Convex-hull construction is another fundamental computa-tional problem in forward invariance verification. For a finite union of polytopes, the disjunctive formulation of [33] repre-sents its convex hull as the projection of a higher-dimensional polyhedron using auxiliary variables and convex-combination weights. For CZs, [32] derive an exact CZ representation of the convex hull of two CZs, which can be applied recursively to fi-nite unions but may lead to substantial growth in representation complexity. Hybrid zonotopes (HZs) extend CZs by introduc-ing binary factors, enabling compact representations of finite unions of CZs [34]. However, an HZ may implicitly represent exponentially many CZs, making explicit enumeration and recursive convex-hull operations computationally demanding. Alternatively, relaxing all binary factors of an HZ yields a CZ over-approximation that does not necessarily coincide with its convex hull. Recently, [35] investigate sharp HZ representations, whose continuous relaxations coincide with their convex hulls, and employ the reformulation-linearization technique (RLT) to construct progressively tighter relaxations that recover the exact convex hull at the full level. 
+
+B. Contributions 
+
+In this work, we develop a systematic approach to verifying forward invariance of prescribed CZs for discrete-time NNCSs with ReLU-activated feedforward neural network (FNN) con-trollers. The main contributions are summarized as follows.  
+
+> •
+
+We derive optimization-based conditions for CZ-in-CZ containment directly in the CZ factor spaces, including an exact MILP and sufficient LP conditions. We further establish conditions under which the LP tests become necessary and sufficient, derive a reduced LP formulation, and compare the proposed conditions with existing AH-polytope-based methods.  
+
+> •
+
+We develop a nested hierarchy of CZ over-approximations of the convex hull of an HZ. Each level admits an explicit CZ representation obtained through a lift-and-project construction with selected binary restrictions, and the hierarchy recovers the exact convex hull at the final level.  
+
+> •
+
+We develop a sound, complete, and finitely terminating algorithm for verifying forward invariance of prescribed CZs for ReLU-activated NNCSs. The remainder of this paper is organized as follows. Sec-tion II introduces the notation, preliminaries, and problem for-mulation. Section III develops optimization-based conditions for CZ containment, analyzes their necessity and sufficiency, and compares them with the AH-polytope-based approach of [28]. Section IV constructs a hierarchy of CZ over-approximations of the convex hull of an HZ. Section V derives an exact HZ representation of the one-step forward reachable set (FRS) and presents the forward invariance verification algorithm. Section VI concludes the paper. II. P RELIMINARIES & P ROBLEM STATEMENT 
+
+A. Notation 
+
+The sets of real and non-negative real numbers are denoted by R and R≥0, respectively. For an integer n ≥ 1, denote [n] = 
+
+{1, . . . , n }. The vector of all ones in Rn is denoted by 1n or 
+
+1 for brevity. The n × n identity matrix is denoted by In. The 
+
+i-th standard basis vector is denoted by ei, with its dimension inferred from context; when necessary, we write ei,n ∈ Rn
+
+to specify its dimension explicitly. For a matrix A ∈ Rn×m,
+
+range( A) and ker( A) denote its column-space and null-space, respectively, while A⊤ and A† denote its transpose and Moore-Penrose inverse, respectively. For a vector x and a matrix A,we denote their entries by xi and Aij , respectively. When the vector or matrix symbol already contains a subscript, we use parentheses to distinguish entry indices from existing sub-scripts, e.g., (ξx)i and (Gx)ij . For a subspace W ⊆ Rd, W ⊥
+
+denotes its orthogonal complement in Rd. For matrices A and 
+
+B with compatible dimensions, [A, B ] and [A; B] denote their horizontal and vertical concatenations, respectively. Given a sequence of matrices A1, · · · , A N , blkdiag Nk=1 (Ak) denotes the block-diagonal matrix with diagonal blocks A1, · · · , A N in that order and zero off-diagonal blocks. Given a set X ⊂ Rn,its affine transformation under a matrix A and a vector b is defined as AX + b = {Ax + b | x ∈ X } . The convex hull and affine hull of X are denoted by conv( X ) and aff( X ),respectively. The projection of X onto the coordinates indexed by x is denoted by proj x(X ).
+
+B. Preliminaries 
+
+A polyhedron P ⊂ Rn is the intersection of finitely many closed half-spaces and can be represented as P = {x ∈ Rn |
+
+Hx ≤ h}, where H ∈ Rnh×n and h ∈ Rnh define the half-space constraints. A bounded polyhedron is called a polytope .
+
+Definition 1. [36, Definition 3] A set Z ⊂ Rn is a constrained zonotope if there exists ⟨G, c, A, b ⟩ ∈ Rn×m × Rn × Rq×m×
+
+Rq such that Z := {c + Gξ | ξ ∈ Ξ( A, b )}, where 
+
+Ξ( A, b ) := {ξ ∈ Rm | ∥ ξ∥∞ ≤ 1, Aξ = b} .
+
+The constrained generator representation of Z is given by Z = ⟨G, c, A, b ⟩, where the columns of G are called generators and ξ is called the factor vectors. In this work, we represent the candidate invariant set as a CZ because CZs can represent arbitrary polytopes and admit efficient, closed-form expressions for set operations used in NNCS analysis, including affine transformations, Minkowski sums, and generalized intersections [36]–[41]. The nonemptiness of a CZ can be verified by an LP. 
+
+Lemma 1. [36, Proposition 2] For every Z = ⟨G, c, A, b ⟩,
+
+Z̸ = ∅ ⇔ min {∥ ξ∥∞ : Aξ = b} ≤ 1.
+
+Definition 2. [34, Definition 3] A set Z ⊂ Rn is a hybrid zonotope if there exist c ∈ Rn, Gc ∈ Rn×m, Gb ∈ Rn×nb ,
+
+Ac ∈ Rq×m, Ab ∈ Rq×nb , b ∈ Rq such that Z = {Gcξc +
+
+Gbξb + c | ∥ ξc∥∞ ≤ 1, ξ b ∈ {− 1, 1}nb , A cξc + Abξb = b}.
+
+The hybrid constrained generator representation of Z is given by Z = ⟨Gc, G b, c, A c, A b, b ⟩. In this representation, 
+
+c is the center, the columns of Gc and Gb are the continuous and binary generators, respectively, and ξc and ξb are the continuous and binary factor vectors, respectively. An HZ with nb binary generators is equivalent to the union of 2nb
+
+constrained zonotopes [34, Theorem 5]. 3                 
+
+> Rπ(C)⊆ C Z= conv (︁ Rπ(C))︁ ⊆ C Z⊆C
+> MILP (7) LP (16) Reduced LP (18)
+> Z=Hnb⊆ H nb−1⊆ · · · Z ⊆ H k=˜︁ c+GRk
+> Rπ(C)
+> Thm. 1 Thm. 2 Thm. 3 Cor. 1 (31) Thm. 4
+
+Fig. 1: Overview of the main theoretical results. The left and right branches address Problems 2 and 3, respectively, and their results are combined to solve Problem 1. HZs have been used for reachability analysis of NNCSs [42]–[48]. In particular, HZ-based methods exploit mixed-integer representations of ReLU activation functions to construct exact representations of NN graph sets. These representations enable exact and approximate computation of forward reachable sets [44], [45], as well as efficient compu-tation of backward reachable sets [46]–[48], for NNCSs. 
+
+C. Problem Statement 
+
+Consider the following discrete-time NNCS: 
+
+x(t + 1) = Ax (t) + Bu (t), (1) where A ∈ Rnx×nx and B ∈ Rnx×nu are the system matrices, 
+
+x(t) ∈ Rnx is the state, and u(t) = π(x(t)) is the control input parameterized by an ℓ-layer FNN π : Rnx → Rnu .For each layer i ∈ [ℓ] in π, let W (i−1) and v(i−1) denote its weight matrix and bias vector, respectively, and let x(i) ∈ Rni
+
+denote its neuron. For i = 1 , . . . , ℓ − 1, x(i) = ϕ(z(i)) = 
+
+ϕ(W (i−1) x(i−1) + v(i−1) ), where x(0) = x(t), z(i) denotes the pre-activation vector, and ϕ applies the ReLU activation function ReLU( z) := max {0, z } componentwise. In the last layer, only the affine map is applied, yielding π(x(t)) =
+
+x(ℓ) = W (ℓ−1) x(ℓ−1) + v(ℓ−1) .
+
+In this work, we investigate the following problem. 
+
+Problem 1. Given a nonempty CZ C = ⟨Gc, c c, A c, b c⟩,determine whether it is forward invariant under the NNCS 
+
+(1) , i.e., ∀x(t) ∈ C =⇒ x(t + 1) ∈ C .
+
+To address Problem 1, we exploit the equivalence between forward invariance and containment of the one-step FRS in the candidate invariant set. Since CZs are convex, replacing the FRS with its convex hull preserves the containment condition. Specifically, the following equivalences hold: CZ C is forward invariant ⇐⇒ R π (C) ⊆ C (2) 
+
+⇐⇒ conv( Rπ (C)) ⊆ C (3) where Rπ (C) := {Ax + Bπ (x) | x ∈ C} is the one-step FRS 
+
+of C under (1). The first equivalence in (2) follows directly from the definition of forward invariance: every state x(t) in 
+
+C has its successor x(t+1) in C, ensuring that every trajectory starting in C remains in C for all future time [17]. The second equivalence in (3) follows from the fact that, for any nonempty set X ⊆ Rnx , X ⊆ C if and only if conv( X ) ⊆ C . To see this, suppose X ⊆ C . For any z ∈ conv( X ), there exist p ≥ 1,
+
+x1, . . . , x p ∈ X , and λ1, . . . , λ p ≥ 0 with ∑︁ pi=1 λi = 1 , such that z =∑︁ pi=1 λixi. Since xi ∈ C , ∀i and C is convex, z ∈ C ,implying conv( X ) ⊆ C . Conversely, if conv( X ) ⊆ C , then 
+
+X ⊆ conv( X ) ⊆ C .Based on (2) and (3), we decompose Problem 1 into the following two subproblems. 
+
+Problem 2. Given two CZs 
+
+X = ⟨Gx, c x, A x, b x⟩, Y = ⟨Gy , c y , A y , b y ⟩, (4) 
+
+where Gx ∈ Rn×mx , cx ∈ Rn, Ax ∈ Rqx×mx , bx ∈ Rqx ,
+
+Gy ∈ Rn×my , cy ∈ Rn, Ay ∈ Rqy ×my , and by ∈ Rqy ,establish a necessary and sufficient condition for X ⊆ Y .
+
+Problem 3. Given the NNCS (1) with an ℓ-layer FNN π and a CZ C = ⟨Gc, c c, A c, b c⟩, determine an exact CZ representation of conv( Rπ (C)) .
+
+To address Problem 2, we develop optimization-based con-ditions for CZ containment in Section III. To address Prob-lem 3, we construct a hierarchy of CZ over-approximations of the convex hull of an HZ in Section IV, exploiting the fact that the FRS Rπ (C) can be represented exactly as an HZ. Finally, we combine these results to solve Problem 1 in Section V. An overview of the main results is provided in Fig. 1. III. O PTIMIZATION -B ASED CONDITIONS FOR 
+
+CONSTRAINED ZONOTOPE CONTAINMENT 
+
+In this section, we develop optimization-based conditions for CZ containment, analyze their necessity and sufficiency, and compare them with the AH-polytope-based approach. 
+
+A. Exact MILP Formulation for CZ Containment 
+
+Consider the two CZs X and Y defined in (4), and let Ξx =Ξ( Ax, b x), Ξy = Ξ( Ay , b y ). We make the following non-emptiness assumption on Ξx and Ξy , which is equivalent to requiring that X and Y be nonempty. 
+
+Assumption 1. Ξx̸ = ∅ and Ξy̸ = ∅.
+
+By definition, the following equivalence holds: 
+
+X ⊆ Y ⇐⇒ ∀ξx ∈ Ξx, ∃ξy ∈ Ξy :
+
+cx + Gxξx = cy + Gy ξy . (5) The following lemma reformulates a necessary and sufficient condition in (5) as a bilevel optimization problem. The proof is provided in Appendix A. 
+
+Lemma 2. Consider the two CZs X and Y defined in (4) and suppose Assumption 1 holds. The following bilevel optimiza-tion problem 
+
+Vbi := max 
+
+> ξx∈Ξx
+
+min   
+
+> ∥ξy∥∞≤1
+
+∥Py ξy − h(ξx)∥∞, (6) 
+
+where Py = [ Gy ; Ay ] and h(ξx) = [ Gxξx + cx − cy ; by ],is always feasible and attains its optimal value. Moreover, 
+
+X ⊆ Y if and only if Vbi = 0 .4
+
+Remark 1. Lemma 2 admits a geometric interpretation. Let ˆ︁ 
+
+X = {h(ξx) | ξx ∈ Ξx} and ˆ︁ Y = {Py ξy | ∥ ξy ∥∞ ≤ 1}. Then 
+
+Vbi in (6) equals the directed Hausdorff distance induced by the infinity norm from ˆ︁ X to ˆ︁ Y. Consequently, Vbi = 0 if and only if ˆ︁ X ⊆ ˆ︁ Y, which is equivalent to X ⊆ Y .
+
+The bilevel optimization problem (6) can be reformulated as an MILP. Specifically, consider the following MILP: 
+
+VMILP := max  
+
+> ξx,ξ y,t,μ,ν,α,β, a+,a −,s +,s −,z +,z −,w +,w −
+
+t (7a) 
+
+s.t. Axξx = bx, −1 ≤ ξx ≤ 1, (7b) 
+
+0 ≤ t ≤ D, (7c) 
+
+s+ = t1 − Py ξy + h(ξx), (7d) 
+
+s− = t1 + Py ξy − h(ξx), (7e) 
+
+a+ = 1 − ξy , a− = 1 + ξy , (7f) 
+
+P ⊤ 
+
+> y
+
+(α − β) + μ − ν = 0 , (7g) 
+
+1⊤(α + β) = 1 , (7h) 
+
+0 ≤ αi ≤ z+ 
+
+> i
+
+, 0 ≤ s+ 
+
+> i
+
+≤ Li(1 − z+ 
+
+> i
+
+), (7i) 
+
+0 ≤ βi ≤ z− 
+
+> i
+
+, 0 ≤ s− 
+
+> i
+
+≤ Li(1 − z− 
+
+> i
+
+), (7j) 
+
+0 ≤ μj ≤ Cj w+ 
+
+> j
+
+, 0 ≤ a+ 
+
+> j
+
+≤ 2(1 − w+ 
+
+> j
+
+), (7k) 
+
+0 ≤ νj ≤ Cj w− 
+
+> j
+
+, 0 ≤ a− 
+
+> j
+
+≤ 2(1 − w− 
+
+> j
+
+), (7l) 
+
+z+ 
+
+> i
+
+, z − 
+
+> i
+
+∈ { 0, 1}, w+ 
+
+> j
+
+, w − 
+
+> j
+
+∈ { 0, 1} (7m) 
+
+i ∈ [n + qy ], j ∈ [my ]. (7n) where ξx ∈ Rmx , ξy ∈ Rmy , t ∈ R, s+, s −, α, β ∈ Rn+qy ,
+
+a+, a −, μ, ν ∈ Rmy , D = max i Hi with 
+
+Hi =
+
+⎧⎪⎨⎪⎩
+
+> mx
+
+∑︂ 
+
+> j=1
+
+|(Gx)ij | + |(cx)i − (cy )i|, 1 ≤ i ≤ n, 
+
+|(by )i−n|, n < i ≤ n + qy ,
+
+and Li = D +∑︁ my 
+
+> j=1
+
+|(Py )ij | + Hi, C j = max i |(Py )ij |.
+
+Remark 2. The MILP (7) has nMILP  
+
+> c
+
+= 4 n+4 qy +mx +5 my +1 continuous variables and nMILP  
+
+> b
+
+= 2 n + 2 qy + 2 my binary variables. Thus, its number of binary variables depends only on the state dimension n and the CZ representation of Y.
+
+The following theorem establishes the equivalence between 
+
+Vbi and VMILP , thereby providing an exact MILP-based condition for CZ containment X ⊆ Y. The proof relies on the Karush–Kuhn–Tucker (KKT) conditions and a big-M formulation and is provided in Appendix B. 
+
+Theorem 1. Consider the two CZs X and Y defined in (4) and suppose Assumption 1 holds. Then, the MILP (7) is feasible, attains its optimal value, and satisfies VMILP = Vbi where Vbi 
+
+is given in (6) . Consequently, X ⊆ Y ⇐⇒ VMILP = 0 .
+
+Theorem 1 establishes that X ⊆ Y can be verified exactly by checking whether the optimal value VMILP of (7) is zero. The MILP remains feasible even when X̸ ⊆ Y. In this case, VMILP > 0, and an optimal solution ξ⋆x provides a counterexample cx + Gxξ⋆x ∈ X \ Y .
+
+B. LP-Based Conditions for CZ Containment 
+
+Although the MILP (7) provides an exact test for X ⊆ Y , its computational cost can be substantial due to the nMILP  
+
+> b
+
+binary variables, whose number grows with the state dimension and the size of the CZ representation of Y. This motivates the development of more computationally tractable containment conditions. 
+
+1) LP-Based Sufficient Conditions via a Direct Relaxation of MILP: A hierarchy of sufficient conditions can be con-structed by partially relaxing the binary constraints in the MILP (7). Specifically, let dc collect all continuous deci-sion variables in (7) and let db ∈ {0, 1}nMILP  
+
+> b
+
+collect all binary variables. Denote by P the feasible region obtained from constraints (7b)–(7n) by relaxing db ∈ { 0, 1}nMILP  
+
+> b
+
+to 
+
+db ∈ [0 , 1] nMILP  
+
+> b
+
+. Choose a nested sequence of index sets 
+
+I0 = ∅ ⊂ I1 ⊂ · · · ⊂ InMILP  
+
+> b
+
+= {1, . . . , n MILP  
+
+> b
+
+} with |Ik| = k,and define 
+
+Uk = max 
+
+> dc,d b
+
+{︂ t⃓⃓⃓[︂ dc
+
+db]︂ ∈ P , (db)i ∈ { 0, 1}, i ∈ Ik}︂ . (8) Thus, Uk retains the integrality constraints on k selected variables while relaxing the remaining nMILP  
+
+> b
+
+− k variables. Since the feasible regions of Uk are nested and shrink as k
+
+increases, the optimal values satisfy 
+
+0 ≤ VMILP = UnMILP  
+
+> b
+
+≤ UnMILP   
+
+> b−1
+
+≤ · · · ≤ U0. (9) Consequently, Uk = 0 ( k = 0 , 1, · · · , n MILP  
+
+> b
+
+) yields a hierar-chy of sufficient conditions for X ⊆ Y . For 1 ≤ k < n MILP  
+
+> b
+
+,
+
+Uk is an MILP with fewer binary variables than VMILP in (7), whereas U0 is an LP. Despite its computational efficiency, the LP relaxation U0 may be overly conservative and fail to certify 
+
+X ⊆ Y even when the containment holds, as illustrated by the following example. 
+
+Example 1. Consider X = Y = ⟨1, 0, ∅, ∅⟩ , both representing the interval [−1, 1] ⊆ R. Clearly, X ⊆ Y , and the mapping 
+
+ξy = ξx satisfies (5) for any ξx ∈ Ξx. However, the assignment 
+
+ξx = ξy = 0 , t = 1 , s+ = s− = 1 , a+ = a− = 1 , w+ =
+
+w− = 0 , α = β = 0 .5, μ = ν = 0 , z+ = z− = 0 .5 is feasible for the LP relaxation U0 in (8) . Thus, U0 ≥ 1 > 0, indicating that the LP relaxation U0 fails to certify X ⊆ Y .2) LP-Based Sufficient Conditions via a Global Affine Map-ping: Example 1 illustrates the conservatism of the direct LP relaxation U0 and motivates an alternative LP-based sufficient condition for CZ containment based on a global affine map-ping from Ξx to Ξy .We first characterize the affine hull of Ξx defined as 
+
+aff(Ξ x) := 
+
+⎧⎪⎨⎪⎩
+
+> r
+
+∑︂ 
+
+> k=1
+
+αkξ(k)
+
+> x
+
+⃓⃓⃓⃓⃓⃓⃓ 
+
+r > 0, ξ (k) 
+
+> x
+
+∈ Ξx,αk ∈ R,
+
+> r
+
+∑︂ 
+
+> k=1
+
+αk = 1 
+
+⎫⎪⎬⎪⎭ . (10) We express the box constraints ∥ξx∥∞ ≤ 1 equivalently as HΞx ξx ≤ 12mx , where HΞx = [Imx ; −Imx ]. Let h⊤
+
+> j
+
+denote the j-th row of HΞx and define the index set of box constraints that are active throughout Ξx as Wx := {︁ 
+
+j ∈ { 1, . . . , 2mx}⃓⃓ h⊤ 
+
+> j
+
+ξx = 1 , ∀ξx ∈ Ξx}︁ . Then, the stan-dard polyhedral characterization of affine hulls yields [49, Section 8.2]: 
+
+aff(Ξ x) = {︁ ξx ∈ Rmx⃓⃓ Axξx = bx, h ⊤ 
+
+> j
+
+ξx = 1 , ∀j ∈ W x}︁ .
+
+(11) Thus, aff(Ξ x) is characterized by the equality constraints 
+
+Axξx = bx and the box constraints ∥ξx∥∞ ≤ 1 that are active 5
+
+Fig. 2: Geometric interpretation of Assumption 2. In both plots, the blue region represents the unit box B∞ = {ξx |∥ξx∥∞ ≤ 1}, the red line represents the affine space Hx =
+
+{ξx | Axξx = bx}, and the green set represents their intersec-tion Ξx = B∞ ∩ H x as the feasible set. (left) The intersection 
+
+Ξx consists of a single point, yielding aff(Ξ x) ⊊ Hx. (right) The intersection Ξx is a nondegenerate line segment, yielding 
+
+aff(Ξ x) = Hx.throughout Ξx.Under Assumption 1, Ξx is nonempty. We further impose the following assumption. 
+
+Assumption 2. The equality constraints Axξx = bx completely characterize the affine hull of Ξx, i.e., 
+
+aff(Ξ x) = Hx := {ξx ∈ Rmx | Axξx = bx} . (12) Two tests for verifying Assumption 2 are provided in Appendix C, and its geometric interpretation is illustrated in Fig. 2. In the left plot, Ξx consists of a single point, yielding aff(Ξ x) ⊊ Hx. Assumption 2 fails because the box constraints impose additional implicit affine equalities not captured by Axξx = bx. In contrast, the right plot shows a nondegenerate line segment Ξx satisfying aff(Ξ x) = Hx.
+
+Under this assumption, all affine identities holding throughout 
+
+Ξx can be characterized solely by the equality constraints 
+
+Axξx = bx.
+
+Remark 3. Any nonempty CZ admits an equivalent rep-resentation satisfying Assumption 2 by eliminating implicit boundary equalities induced by the box constraints. Suppose 
+
+(ξx)k = s for all ξx ∈ Ξx, where s ∈ {− 1, 1}. Let 
+
+gx,k and ax,k denote the k-th columns of Gx and Ax,respectively, and let Gx, −k and Ax, −k denote the correspond-ing matrices obtained by removing these columns. Substi-tuting (ξx)k = s yields the equivalent CZ representation 
+
+X = ⟨Gx, −k, c x + sg x,k , A x, −k, b x − sa x,k ⟩. Repeatedly eliminating factor coordinates fixed at the box boundaries until none remain yields an equivalent CZ representation satisfying Assumption 2. 
+
+Lemma 3 establishes affine identities on Ξx useful for subsequent derivations. The proof is provided in Appendix D. 
+
+Lemma 3. Suppose Assumptions 1 and 2 hold. Then, the affine identity F z + g = 0 holds for all z ∈ Ξx if and only if there exists a matrix M such that F = M A x and g = −M b x.
+
+Lemma 4 establishes an exact reformulation of (5) for a fixed affine parameterization. Its proof is provided in Ap-pendix E. 
+
+Lemma 4. Consider the two CZs X and Y defined in (4) , and suppose Assumptions 1–2 hold. For fixed T ∈ Rmy ×mx and 
+
+d ∈ Rmy , the following statements are equivalent: 
+
+(i) The affine mapping ξy = T ξ x + d satisfies the following conditions for every ξx ∈ Ξx:
+
+cx + Gxξx = cy + Gy (T ξ x + d), (13) 
+
+Ay (T ξ x + d) = by , (14) 
+
+∥T ξ x + d∥∞ ≤ 1. (15) (ii) There exist matrices Λ ∈ Rqy ×qx , N ∈ Rn×qx , U ∈
+
+R2my ×mx 
+
+> ≥0
+
+, V ∈ R2my ×mx 
+
+> ≥0
+
+, and W ∈ R2my ×qx satisfying 
+
+Gx = Gy T + N A x, (16a) 
+
+cx = cy + Gy d − N b x, (16b) 
+
+Ay T = Λ Ax, (16c) 
+
+by − Ay d = Λ bx, (16d) 
+
+U − V + W A x =[︂ T
+
+−T]︂ , (16e) 
+
+(U + V )1 + W b x ≤[︂ 1 − d
+
+1 + d]︂ . (16f) Lemma 4 establishes that CZ containment under a fixed affine parameterization ξy = T ξ x + d can be characterized exactly by linear constraints whose feasibility can be checked via an LP. As shown in the proof, this equivalence follows from Lemma 3 for the equality constraints and LP strong duality for the inequality constraints, under Assumptions 1–2. The following theorem presents an LP-based sufficient condition for CZ containment. 
+
+Theorem 2. Consider the two CZs X and Y defined in (4) , and suppose Assumptions 1–2 hold. If there exist T ∈ Rmy ×mx ,
+
+d ∈ Rmy , Λ ∈ Rqy ×qx , N ∈ Rn×qx , U ∈ R2my ×mx 
+
+> ≥0
+
+, V ∈
+
+R2my ×mx 
+
+> ≥0
+
+, and W ∈ R2my ×qx satisfying (16) , then X ⊆ Y .Proof. By Lemma 4, conditions (16) ensure that ξy = T ξ x +d
+
+satisfies (13)–(15) for all ξx ∈ Ξx. Thus, T ξ x + d ∈ Ξy and 
+
+cx + Gxξx = cy + Gy (T ξ x + d) for every ξx ∈ Ξx. Then, the conclusion X ⊆ Y follows from (5). 
+
+Example 2. Reconsider the two CZs X and Y in Example 1. The conditions in (16) are satisfied by T = 1 , d = 0 , U =[︂ 10]︂ ,and V =[︂ 01]︂ , thereby certifying X ⊆ Y . This demonstrates that the proposed LP (16) can be less conservative than the direct LP relaxation U0 in (8) .3) LP-Based Necessary and Sufficient Conditions for CZ Containment: Theorem 2 provides a sufficient condition for (5) by restricting the selection of ξy ∈ Ξy for each ξx ∈ Ξx
+
+to a global affine mapping ξy = T ξ x + d. By Lemma 4, the LP conditions (16) exactly characterize the feasibility of such an affine mapping. Thus, the restriction to affine mappings is the only source of conservatism. We next investigate conditions under which this restriction introduces no conservatism. Specifically, we establish condi-tions ensuring that the existence of a feasible ξy for every 
+
+ξx ∈ Ξx implies a unique affine selection ξy = T ξ x + d on 
+
+Ξx, making the LP conditions (16) necessary and sufficient. 
+
+Assumption 3. The CZ Y defined in (4) satisfies 
+
+ker( Gy ) ∩ ker( Ay ) = {0}. (17) 6
+
+The following theorem establishes that, under Assump-tion 3, the LP conditions (16) are necessary and sufficient for CZ containment. The proof is provided in Appendix F. 
+
+Theorem 3. Consider the two CZs X and Y defined in (4) ,and suppose Assumptions 1–3 hold. Then X ⊆ Y if and only if there exist T, d, Λ, N, U, V and W satisfying (16) .
+
+Based on the proof of Theorem 3, the following corollary provides explicit expressions for the affine-map parameters 
+
+(T, d ) and multipliers (N, Λ) , leading to necessary and suffi-cient conditions for X ⊆ Y that can be verified by a reduced 
+
+LP. The proof is provided in Appendix G. 
+
+Corollary 1. Consider the two CZs X and Y in (4) , and sup-pose Assumptions 1–3 hold. Let Py = [ Gy ; Ay ] and partition its pseudoinverse as P † 
+
+> y
+
+= [ M1, M 2], where M1 ∈ Rmy ×n
+
+and M2 ∈ Rmy ×qy . Define T ⋆ = M1Gx, d⋆ = M1(cx −
+
+cy ) + M2by , N ⋆ = ( Gx − Gy T ⋆)A†
+
+> x
+
+, and Λ⋆ = Ay T ⋆A†
+
+> x
+
+.Then, X ⊆ Y if and only if both of the following sets of conditions hold: 
+
+(i) Affine Compatibility: 
+
+Gx = Gy T ⋆ + N ⋆Ax, (18a) 
+
+cx = cy + Gy d⋆ − N ⋆bx, (18b) 
+
+Ay T ⋆ = Λ ⋆Ax, (18c) 
+
+by − Ay d⋆ = Λ ⋆bx. (18d) (ii) Box Feasibility: there exist U, V ∈ R2my ×mx 
+
+> ≥0
+
+and W ∈
+
+R2my ×qx such that 
+
+U − V + W A x =[︂ T ⋆
+
+−T ⋆]︂ , (18e) 
+
+(U + V )1 + W b x ≤[︂ 1 − d⋆
+
+1 + d⋆]︂ . (18f) Compared with the original LP (16) in Theorem 3, the reduced formulation (18) requires only checking conditions (18a)–(18d) and solving an LP with (U, V, W ) as decision variables, subject to (18e)–(18f). Alternatively, the latter condi-tions can be verified by solving 2my independent LPs. Specif-ically, for each i ∈ { 1, . . . , m y }, consider max ξx∈Ξx(︁ T ⋆i ξx +(d⋆)i)︁ and max ξx∈Ξx(︁ − T ⋆i ξx − (d⋆)i)︁ , where T ⋆i denotes the i-th row of T ⋆. Then, conditions (18e)–(18f) hold if and only if all 2my optimal values are at most 1.
+
+Remark 4. If X ⊆ Y , condition (17) ensures that each ξx ∈
+
+Ξx admits a unique feasible factor vector ξy , although the affine coefficients (T, d ) representing this mapping need not be unique. Specifically, for any M ∈ Rmy ×qx , the coefficients ˜︁ 
+
+T = T + M A x and ˜︁ d = d − M b x satisfy ˜︁ T ξ x +˜︁ d = T ξ x + d
+
+for all ξx ∈ Ξx.Nevertheless, the feasibility of the box constraints (18e) –
+
+(18f) is independent of the choice of affine coefficients. Let 
+
+M = [ M ; −M ]. If (U, V, W ) satisfies these constraints for 
+
+(T, d ), then (U, V, ˜︂ W ), with ˜︂ W = W + M , satisfies the corresponding constraints for (˜︁ T , ˜︁ d). The converse follows by replacing M with −M . Thus, the box feasibility conditions under (T ⋆, d ⋆) are equivalent to those for any other coefficient pair (˜︁ T , ˜︁ d) representing the same affine mapping on Ξx.
+
+Remark 5. The equality multipliers N ⋆ and Λ⋆ in Corol-lary 1 are not necessarily unique. Specifically, all solutions to 
+
+N A x = Gx −Gy T ⋆ can be expressed as N = N ⋆ +ZN (Iqx −
+
+AxA†
+
+> x
+
+), where ZN ∈ Rn×qx is arbitrary. Since Ξx̸ = ∅
+
+implies bx ∈ range( Ax), we have (Iqx − AxA†
+
+> x
+
+)Ax = 0 
+
+and (Iqx − AxA†
+
+> x
+
+)bx = 0 . Thus, every such solution satisfies 
+
+N A x = N ⋆Ax and N b x = N ⋆bx. The same argument applies to Λ. Consequently, it suffices to verify conditions (18a) –
+
+(18d) using the pseudoinverse constructions N ⋆ and Λ⋆, since no alternative multipliers can satisfy these conditions if the pseudoinverse constructions fail. C. Comparison with AH-Polytope Containment Conditions 
+
+The preceding subsections derive containment conditions directly from CZ representations. As discussed in Section I, an alternative approach is to convert CZs into AH-polytopes and apply the LP-based sufficient conditions for AH-polytope containment in [28]. We compare the two approaches in terms of exactness and conservatism using two common CZ-to-AH-polytope conversions. In particular, by exploiting the affine hull of the factor set Ξx, the proposed conditions can certify containment in cases where the AH-polytope-based conditions fail under both conversions. An AH-polytope is an affine image Z = ¯ z + ZP of an H-polytope P = {x ∈ Rn | Hx ≤ h}, where ker( H) = {0}
+
+[28, Definition 2]. This representation can compactly encode zonotopes, projections of H-polytopes, and Minkowski sums of H-polytopes without explicit vertex or facet enumeration. The LP-based sufficient conditions for AH-polytope contain-ment established in [28] are given in the following lemma. 
+
+Lemma 5 ( [28, Theorem 1]) . Let X = ¯ x + XPx and Y =¯y + Y Py be two AH-polytopes, where Px = {z | Hxz ≤ hx}
+
+is full-dimensional and Py = {z | Hy z ≤ hy }. Then X ⊆ Y 
+
+if there exist Γ, γ, and Λ ≥ 0 satisfying 
+
+X = Y Γ, ¯y − ¯x = Y γ, 
+
+ΛHx = Hy Γ, Λhx ≤ hy + Hy γ. (19) We compare the proposed CZ containment conditions with the AH-polytope containment conditions (19) in terms of exactness and conservatism. Regarding exactness, [28, Corol-lary 1] establishes that the AH-polytope containment condi-tions (19) are also necessary if 
+
+range (︁ (H⊤ 
+
+> y
+
+)†Y ⊤)︁ ⊕ ker( H⊤ 
+
+> y
+
+) = Rry , (20) where ry denotes the number of rows of Hy .The following result provides simpler equivalent character-izations of (20). The proof is provided in Appendix H. 
+
+Proposition 1. Condition (20) is equivalent to 
+
+ker( Y ) ∩ range( H⊤ 
+
+> y
+
+) = {0}, (21) 
+
+or, equivalently, 
+
+ker( Y ) ∩ ker( Hy )⊥ = {0}. (22) Condition (22) requires Y to be injective on ker( Hy )⊥.Since the underlying H-polytope Py is assumed to be bounded, 
+
+Hy has full column rank, implying ker( Hy ) = {0}. Thus, (22) reduces to ker( Y ) = {0}, i.e., Y has full column rank. Regarding conservatism, a major source is the full-dimensionality assumption on Px in Lemma 5. Although the 7
+
+conditions (19) remain sufficient for lower-dimensional Px,they may be more conservative in this case. Based on Proposition 1 and the full-dimensionality assump-tion, we compare the proposed CZ containment conditions with the AH-polytope containment conditions under two com-mon CZ-to-AH-polytope conversions: Direct Conversion (DC) 
+
+and Null-Space Parameterization (NSP) . We use the subscripts 
+
+x and y to distinguish the matrices and vectors in the AH-polytope representations of X and Y, respectively. 
+
+1) Direct Conversion: The DC method described in [31] replaces the equality constraints of X with pairs of inequal-ities, yielding the AH-polytope representation X = ¯ xDC +
+
+XDC PDC x , where PDC x = {ξx | HDC x ξx ≤ hDC x } = Ξ x,
+
+¯xDC = cx, XDC = Gx,HDC x =
+
+⎡⎣
+
+Imx
+
+−Imx
+
+Ax
+
+−Ax
+
+⎤⎦ , hDC x =
+
+⎡⎣
+
+1mx
+
+1mx
+
+bx
+
+−bx
+
+⎤⎦ . (23) For any CZ Y, its DC representation satisfies ker( HDC y ) = 
+
+{0} and hence ker( HDC y )⊥ = Rmy . Consequently, condi-tion (22) reduces to ker( Gy ) = {0}, which is more restrictive than (17). Moreover, applying the AH-polytope containment condi-tions (19) under DC may introduce additional conservatism because PDC x is generally not full-dimensional. Specifically, if Ξx is nonempty and rank( Ax) > 0, then PDC x = Ξ x lies in the proper affine subspace {ξx ∈ Rmx | Axξx = bx} and is therefore not full-dimensional in Rmx . In contrast, Theorem 2 does not require Ξx to be full-dimensional, as its affine-hull structure is explicitly captured by the equality constraints and multipliers in (16a)–(16b). The following example demonstrates that the proposed conditions in Theorem 2 can certify containment even when the AH-polytope-based conditions under DC fail. 
+
+Example 3. Consider two CZs X =⟨︂[︂ 
+
+1 00 1]︂ ,[︂ 00]︂ , [1 −1] , 0⟩︂ and Y =⟨︂[︂ 11]︂ ,[︂ 00]︂ , ∅, ∅⟩︂ .
+
+Since (ξx)1 = ( ξx)2, we have X = {[t, t ]⊤ | | t| ≤ 1} = Y.However, a direct employment of Lemma 5 requires 
+
+Gx = Gy Γ, i.e., [︂ 1 00 1]︂ =[︂ 11]︂ [γ1 γ2], which is impossible. In contrast, the conditions (16) in Theorem 2 are satisfied by, for example, T = [1 , 0] , d = 0 , N =[︂ 0
+
+−1]︂ , U =[︂ 1 00 0]︂ ,
+
+V =[︂ 0 01 0]︂ , and W =[︂ 00]︂ , thereby certifying X ⊆ Y .2) Null-Space Parameterization Conversion: The NSP con-version described in [32] reparameterizes the CZ factor space using a basis of ker( Ax). Specifically, let sx be a particular solution to Axsx = bx, and let the columns of Kx ∈
+
+Rmx×(mx−rank( Ax)) form a basis of ker( Ax). Then, every ξx
+
+satisfying Axξx = bx can be expressed as ξx = sx + Kxzx,where zx ∈ Rmx−rank( Ax). This yields an AH-polytope representation X = ¯ xN SP + XN SP PN SP x , where PN SP x =
+
+{zx | HN SP x zx ≤ hN SP x } and 
+
+¯xN SP = cx + Gxsx, X N SP = GxKx,HN SP x =[︂ Kx
+
+−Kx]︂ , h N SP x =[︂ 1 − sx
+
+1 + sx]︂ . (24) Under the NSP conversion, condition (22) is equivalent to (17) with the relations in (24). Specifically, since the columns of Ky form a basis of ker( Ay ) and Ky has full column rank, we have ker( HN SP y ) = {0}, and thus 
+
+ker( Y N SP ) ∩ ker( HN SP y )⊥ = {0} ⇐⇒ ker( Gy Ky ) = {0}.
+
+Furthermore, since range( Ky ) = ker( Ay ),
+
+ker( Gy Ky ) = {0} ⇐⇒ ker( Gy ) ∩ ker( Ay ) = {0}.
+
+Moreover, Assumption 2 ensures that PN SP x is full-dimensional in the reduced coordinate space. Under this assumption, the proposed conditions (16) in Theorem 2 are equivalent to the AH-polytope containment conditions (19) under the NSP conversion. Specifically, substituting (24) into (19) yields 
+
+GxKx = Gy Ky Γ, (25a) 
+
+cx + Gxsx = cy + Gy sy − Gy Ky γ, (25b) 
+
+LH N SP x = HN SP y Γ, (25c) 
+
+Lh N SP x ≤ hN SP y + HN SP y γ, L ≥ 0, (25d) where L denotes the nonnegative multiplier in (19), distin-guishing it from Λ in (16c)–(16d). To establish the equivalence, first suppose that (16a)–(16f) hold. Since AxKx = 0 , (16c) implies Ay T K x = 0 . Moreover, (16c)–(16d) yield Ay (T s x + d) = by . Because the columns of 
+
+Ky form a basis of ker( Ay ), there exist Γ and γ such that 
+
+T K x = Ky Γ, T s x + d = sy − Ky γ. 
+
+Multiplying (16a) by Kx yields (25a), while evaluating (16a)– (16b) at sx yields (25b). Furthermore, for every ξx = sx +
+
+Kxzx ∈ Ξx, we have 
+
+T ξ x + d = sy + Ky (Γ zx − γ).
+
+Thus, the feasibility of T ξ x + d in Ξy implies ΓPN SP x − γ ⊆PN SP y . By LP duality, this inclusion admits a nonnegative multiplier L satisfying (25c)–(25d). Conversely, suppose that (25) holds. Since Kx has full column rank, there exists T
+
+satisfying T K x = Ky Γ. Set d = sy − Ky γ − T s x. By (25a), 
+
+(Gx − Gy T )Kx = 0 ; similarly, Ay T K x = 0 . Consequently, there exist N and Λ satisfying (16a) and (16c). Furthermore, (25b) and the definition of d imply (16b) and (16d). Finally, (25c)–(25d) ensure ∥T ξ x + d∥∞ ≤ 1 for all ξx ∈ Ξx, which, by LP duality, is equivalent to (16e)–(16f). Therefore, under Assumption 2, the two formulations are equivalent and certify the same affine mappings ξy = T ξ x + d on Ξx.When Assumption 2 does not hold, however, the NSP-based containment condition can be more conservative. In this case, the box constraints ∥ξx∥∞ ≤ 1 imply additional affine equalities, so that 
+
+aff(Ξ x) ⊊ {ξx | Axξx = bx}. (26) The NSP mapping zx ↦ → sx + Kxzx is an affine bijection from Rmx−rank( Ax) onto the solution space of Axξx = bx and maps PN SP x onto Ξx. Thus, (26) implies that PN SP x is lower-dimensional in the NSP coordinates. Hence, condition (25a) may introduce conservatism, as it must hold along all direc-tions in ker( Ax), including those outside the direction space of aff(Ξ x).In contrast, the proposed CZ containment conditions can be extended to this case by incorporating the complete affine-hull 8
+
+description without Assumption 2. Specifically, write 
+
+aff(Ξ x) = {ξx | Exξx = fx},
+
+where Ex = [ Ax; HWx ] and fx = [ bx; 1|W x|], with HWx
+
+consisting of the rows of HΞx indexed by Wx defined in (11). As established in the proof of Lemma 3, an affine identity holds on Ξx if and only if it holds on its affine hull, i.e., 
+
+F z + g = 0 , ∀z ∈ Ξx ⇐⇒ F z + g = 0 , ∀z ∈ aff(Ξ x).
+
+Thus, Lemma 3 remains valid with (Ax, b x) replaced by 
+
+(Ex, f x), and conditions (16a)–(16d) generalize to 
+
+Gx = Gy T + N E x, (27a) 
+
+cx = cy + Gy d − N f x, (27b) 
+
+Ay T = Λ Ex, (27c) 
+
+by − Ay d = Λ fx, (27d) where the dimensions of N and Λ are adjusted accordingly. The box feasibility conditions (16e)–(16f) remain unchanged, as they follow from LP duality over the original factor set 
+
+Ξx. Consequently, (27) together with (16e)–(16f) extends Theorem 2 without Assumption 2. The following example demonstrates that the generalized CZ containment conditions (27) can be strictly less conserva-tive than the AH-polytope containment conditions under the NSP conversion. 
+
+Example 4. Consider the CZ X = ⟨Gx, c x, A x, b x⟩, where 
+
+Gx =[︂ 1 0 00 0 1]︂ , cx =[︂ 00]︂ , Ax = [1 , 1, 0] , bx = 2 , and the CZ Y = ⟨Gy , c y , ∅, ∅⟩ , with Gy =[︂ 01]︂ and cy =[︂ 10]︂ . The equality constraint (ξx)1 + ( ξx)2 = 2 and the box constraints imply (ξx)1 = ( ξx)2 = 1 . Thus, Ξx = {[1 , 1, t ]⊤ | | t| ≤ 
+
+1} and X = Y. Under the NSP conversion, choose sx =[︄ 
+
+110]︄ , Kx =[︄ 
+
+1 0
+
+−1 00 1]︄ , and sy = 0 , Ky = 1 . The resulting 
+
+PN SP x = {[0 , t ]⊤ | | t| ≤ 1} is not full-dimensional in R2.Moreover, GxKx = I2, whereas rank( Gy Ky ) = 1 , so no Γ
+
+can satisfy (25a) . This failure arises because the first column of Kx,[︄ 
+
+1
+
+−10]︄ , belongs to ker( Ax) but not to the direction space of aff(Ξ x).In contrast, the generalized CZ containment conditions (27) 
+
+account for the complete affine hull aff(Ξ x) = {ξx |
+
+Exξx = fx}, where Ex =[︂ 1 0 00 1 0]︂ , f x =[︂ 11]︂ . Choosing 
+
+T = [0 , 0, 1] , d = 0 , N =[︂ 1 00 0]︂ , U =[︂ 0 0 10 0 0]︂ , V =[︂ 
+
+0 0 00 0 1]︂ and W =[︂ 00]︂ satisfies Gx − Gy T = N E x and 
+
+cx − cy − Gy d = −N f x. Since Y has no equality constraints and ξy = T ξ x + d = ( ξx)3 satisfies |ξy | ≤ 1 for all ξx ∈ Ξx,the generalized conditions (27) certify X ⊆ Y .
+
+Beyond the theoretical comparisons, the proposed CZ con-tainment conditions offer a computational advantage by pre-serving the sparsity of the original CZ representations. In contrast, NSP may produce denser matrices through null-space parameterization, potentially increasing the computational cost of the resulting LPs. This advantage is demonstrated numeri-cally in Example 6 of Section V. 
+
+Fig. 3: Illustration of the lift-and-project construction for the convex hull of an HZ H = X1 ∪ X 2. The parameter λ ∈
+
+[0 , 1] defines weighted Minkowski sums of X1 and X2, while projecting the lifted set Y onto the original state space yields their exact convex hull. IV. C ONVEX HULL OF HYBRID ZONOTOPES VIA 
+
+LIFT -AND -P ROJECT 
+
+This section develops a lift-and-project construction of a hierarchy of CZ overapproximations of the convex hull of an HZ with m ≥ 1 continuous factors and nb ≥ 1 binary factors. Starting from the continuous relaxation of all binary factors, the hierarchy progressively enforces binary restrictions in a fixed order. At level k, the approximation is obtained by taking the convex hull of the set in which the first k transformed binary factors are restricted to {0, 1}. The hierarchy becomes exact at k = nb.The basic idea of the proposed lift-and-project construction is illustrated in Fig. 3. Consider an HZ represented as the union of two CZs, H = X1 ∪ X 2. Introducing a scalar λ ∈ [0 , 1] and lifted variables x(1) and x(2) , we construct a set Y in the extended [x; x(1) ; x(2) ; λ]-space such that 
+
+proj x(︁ Y ∩ { λ = r})︁ = rX1 + (1 − r)X2
+
+for every r ∈ [0 , 1] . Thus, varying r over [0 , 1] generates all convex combinations of points in the two CZs, yielding 
+
+proj x(Y) = ⋃︂ 
+
+> r∈[0 ,1]
+
+(rX1 + (1 − r)X2) = conv( X1 ∪ X 2).
+
+This construction can be extended to a general nonempty HZ H = ⟨Gc, G b, c, A c, A b, b ⟩ with m ≥ 1 continuous factors and nb ≥ 1 binary factors. First, we introduce β = ( ξb +
+
+1nb )/2 to transform the binary factors from {− 1, 1} to {0, 1},and define ˜︁ 
+
+c = c − G b1nb ,˜︁ Gb = 2 Gb,˜︁ b = b + Ab1nb ,˜︁ Ab = 2 Ab.
+
+Let nf = m + nb denote the dimension of the full factor space, and define z = [( ξc)⊤, β ⊤]⊤ ∈ Rnf , G = [ Gc,˜︁ Gb],and F = [ Ac,˜︁ Ab]. The corresponding factor set is 
+
+B =
+
+⎧⎪⎨⎪⎩z =[︂ ξc
+
+β]︂ ∈ Rnf⃓⃓⃓⃓⃓⃓⃓ 
+
+F z =˜︁ b, 
+
+∥ξc∥∞ ≤ 1,β ∈ { 0, 1}nb
+
+⎫⎪⎬⎪⎭ .
+
+Then, 
+
+H =˜︁ c + GB.9
+
+By the affine invariance of convex hull, 
+
+conv( H) = ˜︁ c + G conv( B).
+
+We define the continuous relaxation of B as 
+
+R0 =
+
+⎧⎪⎨⎪⎩z =[︂ ξc
+
+β]︂⃓⃓⃓⃓⃓⃓⃓ 
+
+F z =˜︁ b, 
+
+− 1m ≤ ξc ≤ 1m,
+
+0 ≤ β ≤ 1nb
+
+⎫⎪⎬⎪⎭ , (28) and fix an ordering (j1, . . . , j nb ) of the binary factors. For 
+
+k ∈ [nb], define the index sets Jk = {j1, . . . , j k}, ¯Jk =
+
+{1, . . . , n b} \ Jk = {¯j1, . . . , ¯jnb−k}, and the correspond-ing ordered subvectors βJk = [βj1 ; · · · ; βjk ] and β ¯Jk =[β¯j1 ; · · · ; β¯jnb−k ]. For each k ∈ { 1, . . . , n b}, define 
+
+Rk = conv( Sk), (29) where Sk = {z ∈ R 0 | βJk ∈ { 0, 1}k}. Thus, Sk retains the binary restrictions on the first k factors while relaxing the remaining nb − k factors to [0 , 1] . Since S1 ⊆ R 0, Sk+1 ⊆ S k
+
+for k = 1 , . . . , n b − 1, and Snb = B, the sets Rk satisfy 
+
+R0 ⊇ R 1 ⊇ · · · ⊇ R nb = conv( B). (30) Define 
+
+Hk =˜︁ c + GR k, k = 0 , . . . , n b.
+
+Then, 
+
+conv( H) = Hnb ⊆ H nb−1 ⊆ · · · ⊆ H 0. (31) Thus, Hk forms a hierarchy of monotonically tightening overapproximations of conv( H), becoming exact at k = nb.To construct Rk, let y = [ ξc; β ¯Jk ] ∈ Rrk , where rk = m +
+
+nb −k, collect the factor coordinates not subject to the retained binary restrictions. Let Ek ∈ Rnf ×rk and Hk ∈ Rnf ×k be the corresponding coordinate-embedding matrices satisfying 
+
+E⊤ 
+
+> k
+
+z = y, H ⊤ 
+
+> k
+
+z = βJk . Equivalently, [Ek, H k]⊤ is the permutation matrix that reorders z as [ξc; β ¯Jk ; βJk ], yielding 
+
+z = Eky + HkβJk . Define F yk = F E k and F Jk = F H k. The equality constraints become F z = F yk y + F Jk βJk =˜︁ b. By construction, the embedding matrices satisfy 
+
+E⊤ 
+
+> k
+
+Ek = Irk , H⊤ 
+
+> k
+
+Hk = Ik,E⊤ 
+
+> k
+
+Hk = 0 , EkE⊤ 
+
+> k
+
++ HkH⊤ 
+
+> k
+
+= Inf . (32) Define dk = [0 m; 12 1nb−k] and Tk =[︃ Im 00 12 Inb−k]︃ . The box constraints on y can then be equivalently expressed as 
+
+y = dk + Tkα, where ∥α∥∞ ≤ 1. Let Σk = {0, 1}k denote the set of all assignments to the retained binary coordinates 
+
+βJk . For each σ ∈ Σk, fix βJk = σ and define 
+
+ak(σ) = F yk dk −˜︁ b + F Jk σ, (33) 
+
+Zk,σ =
+
+⎧⎪⎨⎪⎩Eky + Hkσ⃓⃓⃓⃓⃓⃓⃓ 
+
+F yk Tkα + ak(σ) = 0 ,y = dk + Tkα, 
+
+∥α∥∞ ≤ 1
+
+⎫⎪⎬⎪⎭ . (34) Lemma 6 provides a decomposition of Rk in terms of sets 
+
+Zk,σ . Its proof is provided in Appendix I. 
+
+Lemma 6. The set Rk defined in (29) satisfies 
+
+Rk = conv (︄⋃︂ 
+
+> σ∈Σk
+
+Zk,σ )︄ . (35) Lemma 7 adapts the disjunctive formulation of [50, Theorem 4] to obtain an exact lift-and-project representa-tion of the convex hull of a finite union of bounded H-represented polytopes. This result enables the computation of 
+
+conv( ∪σ∈Σk Zk,σ ) in (35). 
+
+Lemma 7. Given Zi = {w ∈ Rnf | Diw ≤ hi}, i ∈ [N ],suppose that at least one Zi is nonempty and 
+
+{r ∈ Rnf | Dir ≤ 0} = {0}, i ∈ [N ]. (36) 
+
+Introduce λi ∈ R≥0 and vi ∈ Rnf . Define Ydisj as the set of tuples ({vi, λ i}Ni=1 , z ) satisfying Divi ≤ hiλi and 
+
+z =∑︁ Ni=1 vi with λi ≥ 0,∑︁ Ni=1 λi = 1 , i ∈ [N ]. Then, 
+
+proj z (Ydisj ) = conv (︂⋃︁ Ni=1 Zi)︂ .
+
+Fix an enumeration σ(1) , . . . , σ (2 k ) of Σk, and let a(i) 
+
+> k
+
+:= 
+
+ak(σ(i)), i ∈ [2 k], where ak(·) is defined in (33). The follow-ing proposition provides an exact lift-and-project computation of Rk. The proof is provided in Appendix J. 
+
+Proposition 2. Introduce λi ∈ R≥0, ηi ∈ Rrk , vi ∈ Rnf ,and z ∈ Rnf . Define YLaP  
+
+> k
+
+as the lifted set of tuples 
+
+({vi, η i, λ i}2k
+
+> i=1
+
+, z ) satisfying 
+
+z =
+
+> 2k
+
+∑︂ 
+
+> i=1
+
+vi,
+
+> 2k
+
+∑︂ 
+
+> i=1
+
+λi = 1 , λ i ≥ 0, i ∈ [2 k].vi = Ek(dkλi + Tkηi) + Hkσ(i)λi,F yk Tkηi + a(i) 
+
+> k
+
+λi = 0 ,
+
+− λi1rk ≤ ηi ≤ λi1rk .
+
+(37) 
+
+Then, 
+
+proj z (YLaP  
+
+> k
+
+) = conv 
+
+⎛⎝
+
+> 2k
+
+⋃︂ 
+
+> i=1
+
+Zk,σ (i)
+
+⎞⎠ = Rk.
+
+Proposition 2 applies Lemma 7 to the at most 2k nonempty leaf polytopes comprising Sk. By introducing ηi = λiαi,where αi is the factor vector in the CZ representation of 
+
+Zk,σ (i) and λi is the corresponding convex combination weight, the formulation recovers the disjunctive representation of Lemma 7 upon eliminating ηi.The following theorem provides an explicit CZ representa-tion of Rk. The proof is given in Appendix K. 
+
+Theorem 4. Let k ∈ [nb] and suppose that rk = m+nb −k ≥
+
+2. The set Rk in (35) has the exact CZ representation 
+
+Rk =⟨︁ GLaP  
+
+> k
+
+, c LaP  
+
+> k
+
+, A LaP  
+
+> k
+
+, b LaP 
+
+> k
+
+⟩︁ , (38) 
+
+where 
+
+GLaP  
+
+> k
+
+= 12ˆ︁ Lk, c LaP  
+
+> k
+
+= Ekdk + 12 Hk1k, A LaP  
+
+> k
+
+=[︃ˆ︁ Ckˆ︁ 
+
+Sk]︃ , (39) 
+
+bLaP  
+
+> k
+
+=[︃[︃ −2a(1) 
+
+> k
+
+0rk −1]︃ ; · · · ;[︃ −2a(2 k )
+
+> k
+
+0rk −1]︃ ; 2 − 2k+1 ]︃ , (40) 
+
+with i ∈ [2 k], δ(i) = σ(i) − 12 1k,ˆ︁ 
+
+L(i) 
+
+> k
+
+= [ EkTk + Hkδ(i)e⊤ 
+
+> 1,r k
+
+, −EkTk + Hkδ(i)e⊤ 
+
+> 1,r k
+
+],ˆ︁ 
+
+C(i) 
+
+> k
+
+=[︃ F yk Tk + a(i) 
+
+> k
+
+e⊤ 
+
+> 1,r k
+
+−F yk Tk + a(i) 
+
+> k
+
+e⊤
+
+> 1,r k
+
+Rk Rk]︃ ,Rk = [( e2,r k − e1,r k )⊤; . . . ; ( erk ,r k − e1,r k )⊤],ˆ︁ 
+
+Lk = [ ˆ︁ L(1)  
+
+> k
+
+· · · ˆ︁ L(2 k ) 
+
+> k
+
+],ˆ︁ Ck = blkdiag 2k
+
+> i=1
+
+ˆ︁ C(i) 
+
+> k
+
+,ˆ︁ 
+
+Sk = [ e⊤ 
+
+> 1,r k
+
+e⊤ 
+
+> 1,r k
+
+· · · e⊤ 
+
+> 1,r k
+
+e⊤ 
+
+> 1,r k
+
+].10 -10 -8 -6 -4 -2 0 2 4 6 8-6 -4 -2 0246H H0 H1 H2 H3 H4 H5 H6
+
+Fig. 4: The HZ H (red) and its CZ over-approximations Hk,
+
+k = 0 , . . . , 6, constructed using Theorem 4. The overapprox-imations become progressively tighter as k increases, with 
+
+H6 = conv( H).
+
+Remark 6. For k ∈ [nb], Theorem 4 yields a CZ representa-tion of Hk with mLaP  
+
+> k
+
+= 2 k+1 (m + nb − k) continuous factors and qLaP  
+
+> k
+
+= 2 k(q + m + nb − k − 1) + 1 equality constraints. In comparison, the level-k RLT construction in [35] yields 
+
+mRLT  
+
+> k
+
+= 2 nb (m + 1) + 2 k+1 (︁ nb
+
+> k
+
+)︁ m − 1 continuous factors and qRLT  
+
+> k
+
+= q∑︁ ki=0 (︁ nb
+
+> i
+
+)︁ + 2 k+1 (︁ nb
+
+> k
+
+)︁ m equality constraints. However, the relaxation levels have different meanings: the proposed lift-and-project hierarchy retains k binary factors while relaxing the remaining nb − k factors, whereas RLT imposes level-k reformulation-linearization constraints involv-ing the binary factors. Thus, the same value of k does not necessarily yield comparable approximation tightness. At k = nb, both constructions yield exact representations of 
+
+conv( H), with mRLT  
+
+> nb
+
+− mLaP  
+
+> nb
+
+= 2 nb (m + 1) − 1 and qRLT  
+
+> nb
+
+−
+
+qLaP  
+
+> nb
+
+= 2 nb (m + 1) − 1. Thus, the proposed lift-and-project construction achieves exactness with fewer continuous factors and equality constraints than the full RLT construction. 
+
+Example 5. This example illustrates the hierarchy of CZ overapproximations of the convex hull of an HZ H constructed using Theorem 4. The HZ has nb = 6 binary factors and represents a union of 50 nonempty CZs. For each k ∈ [6] ,we construct Hk by retaining the binary restrictions on the first k factors while relaxing the remaining ones. As shown in Fig. 4, the overapproximations become progressively tighter as k increases, with the exact convex hull recovered at k = 6 .
+
+V. F ORWARD INVARIANCE VERIFICATION OF NNCS S
+
+In this section, we address Problem 1 by combining the results of Sections III and IV. We first construct the exact one-step FRS of the NNCS (1) from a CZ-represented initial set C. Following [46], we exploit the graph set of the FNN π over C, defined as 
+
+Gπ (C) = {︂[︂ xu]︂ | u = π(x), x ∈ C }︂ ⊂ Rnx+nu .
+
+The following lemma establishes an exact HZ representation of this graph set. 
+
+Lemma 8 (Adapted from Theorem 1 of [46]) . Given a ReLU-activated FNN π : Rnx → Rnu and a CZ C ⊂ Rnx , the graph 
+
+Algorithm 1: Forward-Invariance Verification for the NNCS (1) 
+
+Input: NNCS matrices A, B ; controller π; CZ C.
+
+Output: VERIFIED or F ALSIFIED . 
+
+> 1
+
+Construct an exact HZ-based NN graph set Hπ (C);  
+
+> 2
+
+Rπ (C) ← [A B ] · H π (C); // Lem. 9 
+
+> 3
+
+Get nb from Rπ (C); 
+
+> 4
+
+for k ← 0 to nb do  
+
+> 5
+
+Zk ← H k(Rπ (C)); // (28) or Thm. 4 
+
+> 6
+
+Reformulate Zk to satisfy Assum. 2; // Remark 3 
+
+> 7
+
+if Zk ⊆ C then // Thm. 1 or 2, or Cor. 1 
+
+> 8
+
+return VERIFIED  
+
+> 9
+
+end  
+
+> 10
+
+end  
+
+> 11
+
+return FALSIFIED 
+
+set Gπ (C) admits an exact HZ representation Hπ (C) = ⟨Gcπ ,Gbπ , c π , A cπ , A bπ , b π ⟩, i.e., Hπ (C) = Gπ (C).
+
+The construction of Hπ (C) is provided in [46, Algorithm 1]. Based on this representation, the following result characterizes the exact one-step FRS of NNCS (1) as an HZ. 
+
+Lemma 9. Given a CZ C ⊆ Rnx , a ReLU-activated FNN π,and its graph-set HZ representation Hπ (C), the one-step FRS of the NNCS (1) from C admits the exact HZ representation 
+
+Rπ (C) = [ A B] Hπ (C). (41) 
+
+Proof. By definition, Rπ (C) = {Ax + Bπ (x)|x ∈ C} .Since Hπ (C) = Gπ (C) by Lemma 8, we have 
+
+[A B] Hπ (C) ={︂ [A B][︂ xu]︂⃓⃓⃓ x ∈ C , u = π(x)}︂ =
+
+{Ax + Bu |x ∈ C , u = π(x)} = {Ax + Bπ (x)|x ∈ C} =
+
+Rπ (C). Since HZs are closed under linear maps, Rπ (C) is also an HZ. The procedure for solving Problem 1 is provided in Al-gorithm 1. Line 1 constructs an exact HZ representation of the graph of π over C using Lemma 8, and line 2 computes the exact one-step FRS Rπ (C) using Lemma 9. At each iteration k, Hk(Rπ (C)) in line 5 applies (28) when k = 0 
+
+and Theorem 4 when k ≥ 1 to construct a CZ Zk that over-approximates conv( Rπ (C)) . By (31), these CZs form a nested hierarchy of over-approximations satisfying conv (︁ Rπ (C))︁ =
+
+Znb ⊆ · · · ⊆ Z0. Line 6 then checks Assumption 2 for 
+
+Zk and, when needed, applies the procedure described in Remark 3 to obtain an equivalent representation satisfying this assumption. Line 7 checks the containment Zk ⊆ C using the LP-based conditions (16) in Theorem 2, or Corollary 1 when C satisfies (17), provided the applicable assumptions hold. If containment is certified, then Rπ (C) ⊆ Z k ⊆ C ,establishing the forward invariance of C. If containment is not certified at any earlier iteration, the algorithm proceeds to k = nb, where Znb = conv( Rπ (C)) . Since C is convex, 
+
+Znb ⊆ C is equivalent to the forward invariance of C. If 
+
+Znb satisfies Assumption 2 and C satisfies (17), Theorem 3 provides an exact LP-based containment test, with the reduced formulation (18) in Corollary 1 also applicable. Otherwise, the exact MILP (7) in Theorem 1 is invoked. Finally, the algorithm 11                                                                                      
+
+> kZkMILP (7) LP (16) Reduced LP (18) NSP (24) + AH-poly LP (19) Forward invariance certified at k?# Gen. # Con. Total Total Total Total Breakdown
+> 044 26 0.021 0.017 0.011 0.026 0.012 + 0 .014 ✗
+> 1172 137 0.024 0.008 0.007 0.009 0.003 + 0 .006 ✗
+> 2336 269 0.029 0.022 0.015 0.034 0.004 + 0 .030 ✗
+> 3656 529 0.046 0.028 0.031 0.083 0.010 + 0 .073 ✗
+> 41280 1041 0.097 0.061 0.045 0.225 0.014 + 0 .211 ✗
+> 52496 2049 0.178 0.117 0.101 0.776 0.031 + 0 .745 ✗
+> 64864 4033 0.324 0.425 0.268 2.716 0.087 + 2 .629 ✗
+> 79472 7937 0.627 0.773 0.700 10.855 0.623 + 10 .232 ✗
+> 818432 15617 4.744 3.247 4.978 50.734 0.761 + 49 .973 ✓
+
+TABLE I: Comparison of computation times (in sec) for the containment test at each iteration of Algorithm 1, using MILP (7), LP (16), reduced LP (18), and the AH-polytope containment LP (19) proposed in [28] after the NSP conversion (24). A check mark indicates that Zk ⊆ C , which certifies forward invariance of C at iteration k. The breakdown lists the AH-polytope conversion time (left) and the LP solve time (right). The fastest total time in each row is shown in bold. returns V ERIFIED if containment is certified and F ALSIFIED 
+
+if the exact containment test fails. 
+
+Remark 7. The three containment formulations in Section III offer different computational trade-offs when employed in Algorithm 1.  
+
+> •
+
+The MILP (7) provides an exact containment test without Assumption 2. As discussed in Remark 2, the number of binary variables in (7) depends only on the state dimension n and the CZ representation of C, and thus remains constant across iterations. When n is small and C has a compact CZ representation, the MILP may be computationally competitive despite variations in the number of continuous variables and constraints across iterations.  
+
+> •
+
+The LP (16) is solvable in polynomial time in the size of its formulation and preserves the sparsity of the CZ representations.  
+
+> •
+
+When C satisfies Assumption 3, the reduced LP (18) 
+
+uses fewer decision variables and constraints than (16) .However, the reduction may yield denser coefficient ma-trices, potentially offsetting the computational advantages in practice. All three formulations share a scalability limitation. In the construction of Theorem 4, the set representation complexity of Zk can grow exponentially with the number k, thus in-creasing the size of the resulting containment problems. CZ order reduction techniques and compact over-approximations of Zk may reduce the problem size at the cost of additional conservatism. Investigating these approaches and quantifying their performance are directions for future work. 
+
+The following theorem establishes the soundness, complete-ness, and finite termination of Algorithm 1. The result follows from the soundness of the LP-based containment conditions, the equality Znb = conv( Rπ (C)) , the exact LP- or MILP-based containment test at the final iteration, and the finite number of relaxation levels. The proof is omitted for brevity. 
+
+Theorem 5. Algorithm 1 terminates in at most nb+1 iterations and returns VERIFIED if and only if C is forward invariant under the NNCS (1) ; otherwise, it returns FALSIFIED .
+
+Example 6. This example evaluates the computational per-formance of the proposed method for forward invariance verification of NNCS (1) . All computations are performed in MATLAB R2025a on a desktop equipped with an AMD Ryzen 9 9950X3D CPU and 32 GB of RAM, with optimization problems solved using Gurobi [51]. x1           
+
+> -5 -4 -3 -2 -1 012345
+> x2
+> -3 -2 -1 0123
+> CR:(C)Sampled States
+
+Fig. 5: One-step FRS of the double integrator NNCS in Example 6. The set C and the exact one-step FRS Rπ (C) are shown in blue and green, respectively. The red dots represent the successor states of 5000 randomly sampled initial states. 
+
+Consider the discrete-time double integrator model in [46]: 
+
+x(t + 1) = [︂ 1 10 1]︂ x(t) + [︂ 0.51]︂ u(t).
+
+The feedback controller u(t) = π(x(t)) is a three-layer ReLU-activated FNN with two hidden layers of five neurons each, trained on data generated by an MPC controller. We apply Algorithm 1 to verify the forward invariance of the CZ C =
+
+⟨[︂ 3 −20 3]︂ ,[︂ 00]︂ , ∅, ∅⟩ . Before computing the one-step FRS, we reduce the graph-set HZ Hπ (C) by eliminating redundant binary factors using the method in [14]. Since C satisfies (17) ,we verify Zk ⊆ C using four containment formulations: (i) the MILP (7) in Theorem 1; (ii) the LP (16) in Theorem 3; (iii) the reduced LP (18) in Corollary 1, with (T ⋆, d ⋆, N ⋆, Λ⋆)
+
+constructed explicitly; and (iv) the AH-polytope containment LP (19) in Lemma 5, applied after converting both Zk and 
+
+C into AH-polytopes using NSP. Sparse QR decomposition is 12 
+
+employed to accelerate the null-space computations in NSP and the matrix constructions in Corollary 1. Fig. 5 illustrates C, the exact one-step FRS Rπ (C), and one-step successor states generated from randomly sampled initial states in C. The computed FRS is represented by an HZ with 36 continuous factors, 8 binary factors, and 26 equality constraints. The sampled successor states lie within the computed FRS, consistent with its exact construction. Table I compares the computational performance of the four containment formulations. Despite its higher worst-case com-putational complexity, the exact MILP (7) exhibits competitive computational performance in this example and achieves the shortest total computation time at k = 7 ; see the discussion in Remark 7. The reduced LP (18) achieves the shortest total computation time at most approximation levels, whereas the LP (16) is faster at k = 3 and k = 8 . At k = 8 , the LP (16) 
+
+requires 3.247 s, compared with 4.978 s for the reduced LP (18) , despite the latter having fewer decision variables and constraints. This difference can be attributed to the loss of sparsity in the matrix constructions. While the LP (16) 
+
+preserves the sparse matrices of the CZ representations, the constructed matrices T ⋆ and d⋆ are considerably denser. Moreover, the NSP conversion can reduce sparsity because both the null-space basis Kx and the product GxKx in (24) 
+
+can be denser than the matrices in the original CZ representa-tion. Consequently, the resulting containment LP (19) becomes substantially more costly as k increases, with additional pre-processing costs from the AH-polytope conversion. At k = 8 ,the NSP-based formulation requires 50 .734 s, approximately 
+
+15 .6 times that of the LP (16) . Finally, containment Z8 ⊆ C is certified, establishing the forward invariance of C by Theorem 5. 
+
+VI. C ONCLUSION 
+
+We developed an optimization-based approach for verifying forward invariance of prescribed CZs for discrete-time NNCSs with linear plants and ReLU NN controllers. We derived an exact MILP and sufficient LP conditions for CZ containment directly in the CZ factor spaces, together with conditions for LP exactness and a reduced LP formulation. We also constructed a hierarchy of CZ over-approximations of the convex hull of an HZ, which recovers the exact convex hull at the final level. Combining these results with an exact HZ rep-resentation of the one-step FRS yielded a sound, complete, and finitely terminating invariance verification algorithm. Numer-ical examples demonstrated the effectiveness of the proposed methods. Future research will investigate CZ order reduction techniques to balance the tightness and computational cost of convex-hull approximations, quantify the conservatism of the LP-based containment conditions, and develop more efficient relaxations of the exact MILP containment formulation with provable approximation bounds. We will also extend the proposed approach to the computation of invariant sets and the verification of robust controlled invariance. APPENDIX 
+
+A. Proof of Lemma 2 
+
+Let ˆ︁ Y = {Py ξy | ∥ξy ∥∞ ≤ 1}. Since ˆ︁ Y is a linear image of a nonempty compact box, ˆ︁ Y is nonempty and compact. For each ξx ∈ Ξx, the inner minimum ρ(ξx) = min ∥ξy ∥∞≤1 ∥Py ξy − h(ξx)∥∞ in (6) is attained and equals the distance from h(ξx) to ˆ︁ Y in the infinity norm. Since the distance function is 1-Lipschitz and h is affine, ρ is continuous. Moreover, Ξx is nonempty by Assumption 1 and compact by definition. Thus, the outer maximum in (6) is also attained. By the compactness of ˆ︁ Y, ρ(ξx) = 0 if and only if h(ξx) ∈ˆ︁ 
+
+Y. By the definitions of Py and h, this is equivalent to the existence of ξy ∈ Ξy such that cx + Gxξx = cy + Gy ξy . Since 
+
+ρ is nonnegative, Vbi = 0 if and only if this condition holds for every ξx ∈ Ξx, which is equivalent to X ⊆ Y by (5). 
+
+B. Proof of Theorem 1 
+
+For any fixed ξx ∈ Ξx, the inner minimum ρ(ξx) =min ∥ξy ∥∞≤1 ∥Py ξy − h(ξx)∥∞ in (6) is the optimal value of the following LP: 
+
+min   
+
+> ξy,t
+
+t
+
+s.t. Py ξy − h(ξx) ≤ t1,
+
+− Py ξy + h(ξx) ≤ t1,ξy ≤ 1, −ξy ≤ 1.
+
+(42) By Lemma 2, this LP attains its optimal value, and its KKT conditions are necessary and sufficient for optimality. Let 
+
+α, β, μ, ν be the multipliers associated with the four constraint groups in (42), respectively. With the slacks defined in (7d)– (7f), the KKT conditions consist of stationarity (7g)–(7h), non-negativity of the slacks and multipliers, and complementarity for the pairs (αi, s + 
+
+> i
+
+), (βi, s − 
+
+> i
+
+), (μj , a + 
+
+> j
+
+), and (νj , a − 
+
+> j
+
+). The binary constraints (7i)–(7n) impose nonnegativity and com-plementarity for these pairs through the big-M formulation. Hence, every MILP-feasible solution satisfies ξx ∈ Ξx by (7b) and the KKT conditions of (42), and therefore has t = ρ(ξx).Conversely, consider any optimal solution (ξy , t ) of (42), where t = ρ(ξx). By LP strong duality, there exist multipliers satisfying the KKT conditions. We show that the slacks and multipliers satisfy the big-M bounds, which allows us to choose the binary variables and obtain a feasible solution of the MILP (7). Since ∥ξx∥∞ ≤ 1, we have |(h(ξx)) i| ≤ Hi
+
+for every i. Evaluating the norm in the minimization defining 
+
+ρ(ξx) at the feasible point ξy = 0 gives 
+
+0 ≤ t = ρ(ξx) ≤ ∥ h(ξx)∥∞ ≤ D, 
+
+Together with ∥ξy ∥∞ ≤ 1, the slack definitions yield 0 ≤
+
+s± 
+
+> i
+
+≤ Li and 0 ≤ a± 
+
+> j
+
+≤ 2. Moreover, 1⊤(α + β) = 1 gives 
+
+0 ≤ αi, β i ≤ 1. Since a+ 
+
+> j
+
++ a− 
+
+> j
+
+= 2 , complementarity implies that at least one of μj and νj is zero. Stationarity therefore gives 
+
+μj + νj = |μj − νj | =⃓⃓ (P ⊤ 
+
+> y
+
+(α − β)) j⃓⃓ ≤ Cj 1⊤(α + β) = Cj .
+
+Thus each complementary pair satisfies the bounds in the binary constraints. For each pair, choose its binary variable to be 1 if the multiplier is positive and 0 otherwise. These choices give a feasible MILP solution with t = ρ(ξx).13 
+
+It follows that the projection of the MILP feasible set onto 
+
+(ξx, t ) is exactly {(ξx, ρ (ξx)) | ξx ∈ Ξx}. Consequently, the MILP attains its maximum by Lemma 2 and VMILP = Vbi .Lemma 2 gives X ⊆ Y ⇔ VMILP = 0 .
+
+C. Verification of Assumption 2 
+
+We provide two tests for verifying Assumption 2. 
+
+(i) Test 1. The first test provides a sufficient condition for verifying Assumption 2 using a single LP, as established in the following proposition. 
+
+Proposition 3. Consider the following LP: 
+
+ε⋆ := max  
+
+> ξ,ε
+
+ε
+
+s.t. Axξ = bx,
+
+− 1 + ε1 ≤ ξ ≤ 1 − ε1,ε ≥ 0.
+
+(43) 
+
+If ε⋆ > 0, then Assumption 2 holds. Proof. If ε⋆ > 0, there exists ξ⋆ ∈ H x satisfying ∥ξ⋆∥∞ < 1.Since Ξx ⊆ H x, we have aff(Ξ x) ⊆ H x. To prove the reverse inclusion, consider any v ∈ ker( Ax). Since ∥ξ⋆∥∞ < 1, there exists ¯α > 0 such that ∥ξ⋆ + αv ∥∞ ≤ 1 for all α ∈ [−¯α, ¯α].Since Ax(ξ⋆ + αv ) = bx, the line segment {ξ⋆ + αv | | α| ≤ 
+
+¯α} is contained in Ξx. Consequently, its affine hull, which contains the entire line ξ⋆ +Rv, is contained in aff(Ξ x). Since 
+
+v is arbitrary, Hx = ξ⋆ + ker( Ax) ⊆ aff(Ξ x). Combining the two directions we have aff(Ξ x) = Hx.The converse of Proposition 3 does not necessarily hold. For example, let Ax = e⊤ 
+
+> k,m x
+
+and bx = 1 . Then Ξx = {ξx ∈
+
+[−1, 1] mx | (ξx)k = 1 }. Since the remaining coordinates can vary independently in [−1, 1] , we have aff(Ξ x) = {ξx ∈
+
+Rmx | (ξx)k = 1 } = Hx, satisfying Assumption 2. However, every ξx ∈ Ξx satisfies (ξx)k = 1 , yielding ε⋆ = 0 in (43). 
+
+(ii) Test 2. The second test provides an exact characteriza-tion of Assumption 2 by using multiple LPs to identify the box constraints that are active throughout Ξx. For each i ∈ [mx],compute the coordinate extrema through the following LPs: 
+
+ξx,i := min 
+
+> ξ∈Ξx
+
+e⊤ 
+
+> i
+
+ξ, ξx,i := max 
+
+> ξ∈Ξx
+
+e⊤ 
+
+> i
+
+ξ. (44) Since Ξx is nonempty and compact, both extrema are attained. Define the index sets 
+
+I+ 
+
+> x
+
+:= {︂ i ∈ [mx]⃓⃓⃓ ξx,i = ξx,i = 1 }︂ ,
+
+I− 
+
+> x
+
+:= {︂ i ∈ [mx]⃓⃓⃓ ξx,i = ξx,i = −1}︂ .
+
+(45) These sets identify the boundary equalities e⊤ 
+
+> i
+
+ξ = 1 and 
+
+e⊤ 
+
+> i
+
+ξ = −1 that hold throughout Ξx, respectively. Define the corresponding affine subspace 
+
+Ex := {︁ ξ ∈ Rmx⃓⃓ e⊤ 
+
+> i
+
+ξ = 1 , ∀i ∈ I + 
+
+> x
+
+, e⊤ 
+
+> i
+
+ξ = −1, ∀i ∈ I −
+
+> x
+
+}︁ ,
+
+(46) with Ex = Rmx when I+ 
+
+> x
+
+= I− 
+
+> x
+
+= ∅. The following proposition establishes the exact test. 
+
+Proposition 4. Assumption 2 holds if and only if every boundary equality defining Ex in (46) is implied by the explicit equality system Axξ = bx. Equivalently, 
+
+∀i ∈ I + 
+
+> x
+
+, ∃λi ∈ Rqx : λ⊤ 
+
+> i
+
+Ax = e⊤ 
+
+> i
+
+, λ⊤ 
+
+> i
+
+bx = 1 , (47) 
+
+∀i ∈ I − 
+
+> x
+
+, ∃λi ∈ Rqx : λ⊤ 
+
+> i
+
+Ax = e⊤ 
+
+> i
+
+, λ⊤ 
+
+> i
+
+bx = −1. (48) 
+
+Proof. By (11), aff(Ξ x) = Hx ∩E x. Thus, Assumption 2 holds if and only if Hx ⊆ E x, i.e., every equality defining Ex holds throughout Hx. Consider any such equality e⊤ 
+
+> i
+
+ξ = s, where 
+
+s ∈ {− 1, 1}. Suppose it holds for all ξ ∈ H x. Since Hx
+
+is nonempty, choose ξ0 ∈ H x. For any v ∈ ker( Ax), both 
+
+ξ0 and ξ0 + v belong to Hx, implying e⊤ 
+
+> i
+
+v = 0 . Hence, 
+
+ei ∈ ker( Ax)⊥ = range( A⊤ 
+
+> x
+
+), so there exists λi ∈ Rqx satis-fying λ⊤ 
+
+> i
+
+Ax = e⊤ 
+
+> i
+
+. Moreover, λ⊤ 
+
+> i
+
+bx = λ⊤ 
+
+> i
+
+Axξ0 = e⊤ 
+
+> i
+
+ξ0 = s.Conversely, if such a λi exists, then every ξ ∈ H x satisfies 
+
+e⊤ 
+
+> i
+
+ξ = λ⊤ 
+
+> i
+
+Axξ = λ⊤ 
+
+> i
+
+bx = s. Applying this equivalence to all boundary equalities in Ex proves the result. 
+
+D. Proof of Lemma 3 
+
+We first prove that 
+
+F z + g = 0 , ∀z ∈ Ξx ⇐⇒ F z + g = 0 , ∀z ∈ aff(Ξ x). (49) The reverse implication follows from Ξx ⊆ aff(Ξ x). For the forward implication, since Ξx is not empty by Assumption 1, let z ∈ aff(Ξ x). Then there exist z1, . . . , z r ∈ Ξx and scalars 
+
+α1, . . . , α r satisfying ∑︁ ri=1 αi = 1 and z =∑︁ ri=1 αizi.Consequently, 
+
+F z + g =
+
+> r
+
+∑︂ 
+
+> i=1
+
+αiF z i +(︄ 
+
+> r
+
+∑︂ 
+
+> i=1
+
+αi)︄ g =
+
+> r
+
+∑︂ 
+
+> i=1
+
+αi(F z i + g) = 0 ,
+
+which completes the proof of (49). By Assumption 2 and (49), it remains to show that F z +
+
+g = 0 for all z ∈ H x if and only if there exists a matrix M
+
+satisfying F = M A x and g = −M b x.Suppose first that F = M A x and g = −M b x. For any 
+
+z ∈ H x, F z + g = M A xz − M b x = M (Axz − bx) = 0 .Conversely, suppose that F z + g = 0 for all z ∈ H x. Since 
+
+Hx is nonempty, choose z0 ∈ H x. For every v ∈ ker( Ax),the point z0 + v also belongs to Hx. Hence 0 = F (z0 +
+
+v) + g = ( F z 0 + g) + F v = F v. Thus ker( Ax) ⊆ ker( F ).This is equivalent to row( F ) ⊆ row( Ax), and therefore there exists M such that F = M A x. Evaluating the identity at z0
+
+gives 0 = F z 0 + g = M A xz0 + g = M b x + g, which yields 
+
+g = −M b x.
+
+E. Proof of Lemma 4 
+
+We partition the proof into the equality constraints (13)–(14) and the inequality bounds (15). Specifically, under Assump-tions 1–2, 
+
+∀ξx ∈ Ξx : (13)–(14) Lemma 3 
+
+⇐=========⇒ ∃ Λ, N : (16a)–(16d) ,
+
+∀ξx ∈ Ξx : (15) Strong duality 
+
+⇐=========⇒ ∃ U, V, W : (16e)–(16f) .
+
+For equality constraints (13) and (14), substituting ξy =
+
+T ξ x + d into the equality conditions Ay ξy = by and cx +
+
+Gxξx = cy + Gy ξy , we require Ay (T ξ x + d) − by = 0 and 
+
+cx + Gxξx − cy − Gy (T ξ x + d) = 0 to hold for all ξx ∈ Ξx.Under Assumptions 1 and 2, applying Lemma 3 to (13) shows that (13) holds for all ξx ∈ Ξx if and only if there exists a matrix N such that Gx − Gy T = N A x and cx − cy − Gy d =
+
+−N b x. Similarly, applying Lemma 3 to (14) shows that (14) holds for all ξx ∈ Ξx if and only if there exists a matrix Λ14 
+
+such that Ay T = Λ Ax, Ay d − by = −Λbx. These identities directly give (16a)-(16d). For the inequality bound constraint (15), it is equivalent to −1 ≤ T ξ x + d ≤ 1 for all ξx ∈ Ξx.We process the upper bound T ξ x ≤ 1 − d row by row. For the i-th row, this is equivalent to 
+
+max 
+
+> ξx
+
+{Tiξx | − 1 ≤ ξx ≤ 1, A xξx = bx} ≤ 1 − di, (50) where Ti is the i-th row of T . We construct the dual problem for this optimization problem. Let λ± 
+
+> i
+
+∈ Rmx 
+
+> ≥0
+
+, ν i ∈ Rqx be the dual variables associated with the constraints ξx ≤ 1,
+
+−ξx ≤ 1, and Axξx = bx, respectively. The dual problem is min λ+   
+
+> i,λ −
+> i,ν i
+
+{1⊤λ+ 
+
+> i
+
++ 1⊤λ− 
+
+> i
+
++ b⊤ 
+
+> x
+
+νi | λ+ 
+
+> i
+
+− λ− 
+
+> i
+
++ A⊤ 
+
+> x
+
+νi =
+
+T ⊤ 
+
+> i
+
+, λ + 
+
+> i
+
+, λ − 
+
+> i
+
+≥ 0}. Since Ξx is nonempty and compact, the primal LP attains a finite optimal value, and LP strong duality applies. By strong duality, (50) holds if and only if the optimal value of the dual problem is less than or equal to 1 − di.Vectorizing dual problems above over all rows i ∈ [my ] by defining matrices Λ+, Λ−, and W + yields: 
+
+Λ+ − Λ− + W +Ax = T, 
+
+(Λ + + Λ −)1 + W +bx ≤ 1 − d. (51) Applying the same strong duality to the lower bound 
+
+−T ξ x ≤ 1 + d with dual variable matrices Π+, Π− ≥ 0 and 
+
+W − yields: 
+
+Π+ − Π− + W −Ax = −T, 
+
+(Π + + Π −)1 + W −bx ≤ 1 + d. (52) Let U =[︃ Λ+
+
+Π+]︃ , V =[︃ Λ−
+
+Π−]︃ , and W =[︃ W +
+
+W −]︃ . Then (51) and (52) yield (16e)-(16f). 
+
+F. Proof of Theorem 3 
+
+The sufficiency follows directly from Theorem 2. It remains to prove necessity. Assume that X ⊆ Y. Then, for every ξx ∈ Ξx, the corresponding state x = cx + Gxξx belongs to Y. Therefore, there exists at least one ξy ∈ Ξy such that 
+
+Py ξy =[︂ cx + Gxξx − cy
+
+by]︂ , (53) where Py = [ Gy ; Ay ]. By (17), Py has full column rank and hence admits a left inverse P † 
+
+> y
+
+. Partition P † 
+
+> y
+
+= [ M1, M 2] such that M1 ∈ Rmy ×n and M2 ∈ Rmy ×qy . Left-multiplying (53) by P † 
+
+> y
+
+then yields ξy = M1(cx + Gxξx − cy ) + M2by =
+
+M1Gxξx + M1(cx − cy ) + M2by . Define T ⋆ := M1Gx and 
+
+d⋆ := M1(cx − cy ) + M2by . Then the feasible ξy associated with every ξx ∈ Ξx is given by ξy = T ⋆ξx + d⋆. Since Py has full column rank, for every fixed ξx ∈ Ξx, the feasible value of ξy is unique. Also, since ξy = T ⋆ξx + d⋆ is the parameter guaranteed by containment, it satisfies 
+
+cx + Gxξx = cy + Gy (T ⋆ξx + d⋆), (54) 
+
+Ay (T ⋆ξx + d⋆) = by , (55) 
+
+∥T ⋆ξx + d⋆∥∞ ≤ 1, (56) for all ξx ∈ Ξx. Under Assumption 2, Lemma 4 shows that (54)–(56) and (16a)–(16f) are equivalent. Together with Theorem 2, this proves the conclusion. 
+
+G. Proof of Corollary 1 
+
+For sufficiency, suppose that (18) holds. Then 
+
+T ⋆, d ⋆, N ⋆, Λ⋆ and the corresponding matrices U, V, W 
+
+satisfy (16). By Lemma 4, for every ξx ∈ Ξx, the factor vector ξy = T ⋆ξx + d⋆ belongs to Ξy and satisfies 
+
+cy + Gy ξy = cx + Gxξx. Hence X ⊆ Y by (5). For necessity, suppose that X ⊆ Y . By (5), for each ξx ∈ Ξx
+
+there exists ξy ∈ Ξy such that Py ξy = h(ξx). It follows from (17) that ker( Py ) = ker( Gy ) ∩ ker( Ay ) = {0}.Thus P † 
+
+> y
+
+Py = Imy , and the corresponding ξy is uniquely given by ξy = P † 
+
+> y
+
+h(ξx) = T ⋆ξx + d⋆. Since ξy ∈ Ξy and 
+
+cy +Gy ξy = cx +Gxξx, the mapping T ⋆ξx +d⋆ satisfies (13)– (15) for every ξx ∈ Ξx. Lemma 4 therefore yields matrices 
+
+N, Λ, U, V, W satisfying (16) with (T, d ) = (T ⋆, d ⋆). In particular, U, V, W satisfy (18e)–(18f). It remains to show that the particular constructions N ⋆ and 
+
+Λ⋆ satisfy the affine compatibility conditions (18a)–(18d). By (16a) and (16c), N ⋆ = ( Gx − Gy T ⋆)A† 
+
+> x
+
+= N A xA† 
+
+> x
+
+and 
+
+Λ⋆ = Ay T ⋆A† 
+
+> x
+
+= Λ AxA†
+
+> x
+
+. By the Moore–Penrose identity 
+
+AxA†
+
+> x
+
+Ax = Ax, left multiplication by AxA† 
+
+> x
+
+leaves Ax
+
+unchanged. Since Ξx̸ = ∅, choose ¯ξx ∈ Ξx. Then bx = Ax ¯ξx,and hence AxA†
+
+> x
+
+bx = AxA†
+
+> x
+
+Ax ¯ξx = Ax ¯ξx = bx. Thus, using 
+
+N ⋆ = N A xA† 
+
+> x
+
+and Λ⋆ = Λ AxA†
+
+> x
+
+, we obtain N ⋆Ax = N A x,
+
+N ⋆bx = N b x, Λ⋆Ax = Λ Ax, and Λ⋆bx = Λ bx. Therefore, (16a) and (16b) give Gx − Gy T ⋆ = N A x = N ⋆Ax and 
+
+cy +Gy d⋆−cx = N b x = N ⋆bx. Similarly, (16c) and (16d) give 
+
+Ay T ⋆ = Λ Ax = Λ ⋆Ax and by − Ay d⋆ = Λ bx = Λ ⋆bx. These are precisely (18a)–(18d). Together with the box feasibility conditions already satisfied by U, V, W , they establish (18). 
+
+H. Proof of Proposition 1 
+
+Let S = range (︁ (H⊤ 
+
+> y
+
+)†Y ⊤)︁ and K = ker( H⊤ 
+
+> y
+
+). Because 
+
+range(( H⊤ 
+
+> y
+
+)†) = range( Hy ) and range( Hy ) = K⊥, one has S ⊆ K⊥, and hence S ∩ K = {0}. Therefore the direct-sum condition (20) is equivalent to S + K = Rry .Taking orthogonal complements yields S⊥ ∩ K⊥ = {0}.
+
+Now K⊥ = range( Hy ), and, using (︁ (H⊤ 
+
+> y
+
+)†)︁ ⊤ = H† 
+
+> y
+
+, S⊥ =ker (︂(︁ (H⊤ 
+
+> y
+
+)†Y ⊤)︁ ⊤)︂ = ker( Y H † 
+
+> y
+
+). Thus (20) is equivalent to 
+
+ker( Y H † 
+
+> y
+
+) ∩ range( Hy ) = {0}. (57) We next prove that (57) is equivalent to (21). Suppose first that (57) holds and take z ∈ ker( Y ) ∩ range( H⊤ 
+
+> y
+
+). Since H† 
+
+> y
+
+Hy is the orthogonal projector onto range( H⊤ 
+
+> y
+
+), H† 
+
+> y
+
+Hy z = z. Let 
+
+v := Hy z. Then v ∈ range( Hy ) and Y H † 
+
+> y
+
+v = Y H † 
+
+> y
+
+Hy z =
+
+Y z = 0 . By (57), v = 0 , so z ∈ ker( Hy )∩range( H⊤ 
+
+> y
+
+) = {0}.Hence (21) holds. Conversely, suppose (21) holds and take v ∈ ker( Y H † 
+
+> y
+
+) ∩
+
+range( Hy ). Set z := H† 
+
+> y
+
+v. Then z ∈ range( H⊤ 
+
+> y
+
+) and Y z = 0 ,so z = 0 by (21). Since v ∈ range( Hy ), v = Hy H† 
+
+> y
+
+v =
+
+Hy z = 0 . This proves (57). Finally, range( H⊤ 
+
+> y
+
+) = ker( Hy )⊥,which gives (22). 
+
+I. Proof of Lemma 6 
+
+We prove Sk =⋃︁ σ∈Σk Zk,σ . Take z ∈ S k and set σ =
+
+βJk ∈ Σk and y = E⊤ 
+
+> k
+
+z. Then z = Eky+Hkσ. Since F z =˜︁ b,
+
+F yk y =˜︁ b − F Jk σ. The box constraints inherited from R0 are 15 
+
+equivalent to y = dk + Tkα for some α satisfying ∥α∥∞ ≤
+
+1. Substitution gives F yk Tkα + ak(σ) = 0 , and hence z ∈Zk,σ . Conversely, every z ∈ Z k,σ satisfies F z =˜︁ b, the box constraints of R0, and βJk = σ ∈ { 0, 1}k. Therefore, z ∈ S k.This proves Sk =⋃︁ σ∈Σk Zk,σ . Since Rk = conv( Sk), it follows that Rk = conv (︁⋃︁ σ∈Σk Zk,σ )︁ .
+
+J. Proof of Proposition 2 
+
+We apply Lemma 7 with N = 2 k and Zi = Zk,σ (i) . We first establish the correspondence between the two lifted sets YLaP 
+
+> k
+
+and Ydisj  
+
+> k
+
+, where Ydisj  
+
+> k
+
+denotes the set Ydisj in Lemma 7 with 
+
+N = 2 k and Zi = Zk,σ (i) for i = 1 , . . . , 2k. Then we verify (36). By (32), z = Eky + Hkσ(i) is equivalent to E⊤ 
+
+> k
+
+z = y
+
+and H⊤ 
+
+> k
+
+z = σ(i). Therefore, Zk,σ (i) = {z ∈ Rnf |
+
+Diz ≤ hi}, where Di = [F ; −F ; H⊤ 
+
+> k
+
+; −H⊤ 
+
+> k
+
+; E⊤ 
+
+> k
+
+; −E⊤ 
+
+> k
+
+],
+
+hi = [˜︁ b; −˜︁ b; σ(i); −σ(i); yk; −yk], yk = dk − Tk1rk , and 
+
+yk = dk + Tk1rk . Also, w ∈ Z k,σ (i) if and only if there exists α ∈ Rrk satisfying 
+
+∥α∥∞ ≤ 1,F yk Tkα + a(i) 
+
+> k
+
+= 0 ,Ek(dk + Tkα) + Hkσ(i) = w. 
+
+(58) We will show that YLaP  
+
+> k
+
+is an exact lifting of Ydisj  
+
+> k
+
+by introducing ηi. Specifically, 
+
+proj z, {vi,λ i}2ki=1 
+
+(YLaP  
+
+> k
+
+) = Ydisj  
+
+> k
+
+. (59) First, assume that (︁ {vi, η i, λ i}2k
+
+> i=1
+
+, z )︁ ∈ Y LaP  
+
+> k
+
+. If λi > 0,set αi = ηi/λ i. Dividing the corresponding constraints in (37) by λi gives ∥αi∥∞ ≤ 1, F yk Tkαi + a(i) 
+
+> k
+
+= 0 , vi 
+
+> λi
+
+= Ek(dk +
+
+Tkαi) + Hkσ(i). Hence vi/λ i ∈ Z k,σ (i) by (58), and therefore 
+
+Divi ≤ hiλi. If λi = 0 , the constraints of YLaP  
+
+> k
+
+directly give 
+
+ηi = 0 and vi = 0 . Hence Divi ≤ hiλi also holds in this case. Since the remaining constraints are shared by the two sets 
+
+YLaP  
+
+> k
+
+and Ydisj  
+
+> k
+
+, one can obtain that proj z, {vi,λ i}2ki=1 
+
+(YLaP  
+
+> k
+
+) ⊆Ydisj  
+
+> k
+
+.
+
+Conversely, take (︁ {vi, λ i}2k
+
+> i=1
+
+, z )︁ ∈ Ydisj  
+
+> k
+
+. For λi > 0,the inequality Divi ≤ hiλi gives vi/λ i ∈ Z k,σ (i) . Hence, there exists αi satisfying (58). Set ηi = λiαi. Multiplying these conditions in (58) by λi yields all the corresponding constraints in (37). For λi = 0, we have Divi ≤ 0, so (36) implies vi = 0 . Choosing ηi = 0 again satisfies those constraints. Thus, Ydisj  
+
+> k
+
+⊆ proj z, {vi,λ i}2ki=1 
+
+(YLaP  
+
+> k
+
+). Combining the two inclusions gives (59). It remains to verify (36). Since Dir ≤ 0 implies E⊤ 
+
+> k
+
+r =0 and H⊤ 
+
+> k
+
+r = 0, (32) gives r = 0. Therefore, {r ∈
+
+Rnf | Dir ≤ 0} = {0} holds for every i, including those whose leaf is empty. Thus Lemma 7, together with (59), yields proj z(︁ YLaP 
+
+> k
+
+)︁ = proj z(︂ proj z, {vi,λ i}2ki=1 (︁ YLaP 
+
+> k
+
+)︁)︂ =proj z(︁ Ydisj 
+
+> k
+
+)︁ = conv (︂⋃︁ 2k 
+
+> i=1
+
+Zk,σ (i))︂ = Rk.
+
+K. Proof of Theorem 4 
+
+By Proposition 2, it suffices to express the z-projection of (37) in CZ form. For each i ∈ [2 k], define 
+
+pi = 12 (λi1rk + ηi), qi = 12 (λi1rk − ηi),
+
+and stack these vectors as ζk = [ p1; q1; . . . ; p2k ; q2k ]. The inequalities −λi1rk ≤ ηi ≤ λi1rk and λi ≥ 0 in (37) give pi, q i ≥ 0, and pi + qi = λi1rk . Since Rk1rk = 0 ,we have Rk(pi + qi) = 0. Moreover, since λi ≥ 0 and ∑︁  
+
+> 2k
+> i=1
+
+λi = 1 , we have λi ≤ 1 for every i, which implies 
+
+0 ≤ ζk ≤ 1. Conversely, to recover (λi, η i) from (pi, q i),suppose that pi, q i ≥ 0 and Rk(pi + qi) = 0 . By the definition of Rk, all entries of pi + qi are equal. Choose 
+
+λi = e⊤ 
+
+> 1,r k
+
+(pi + qi), ηi = pi − qi.
+
+Then pi + qi = λi1rk , and nonnegativity of pi and qi gives 
+
+λi ≥ 0 and −λi1rk ≤ ηi ≤ λi1rk . Under this substitution, the equality F yk Tkηi + a(i) 
+
+> k
+
+λi = 0 in (37) and the condition 
+
+Rk(pi + qi) = 0 are exactly the rows of ˆ︁ C(i) 
+
+> k
+
+[pi; qi] = 0 .The equality ∑︁ 2k 
+
+> i=1
+
+λi = 1 in (37) becomes ˆ︁ Skζk = 1 . Thus, after eliminating the vi using their defining equations in (37), we have z = Ekdk + 12 Hk1k +ˆ︁ Lkζk where 0 ≤ ζk ≤ 1,ˆ︁ 
+
+Ckζk = 0 , and ˆ︁ Skζk = 1 .Now set ζk = 12 (1 + γk). Since 0 ≤ ζk ≤ 1,
+
+∥γk∥∞ ≤ 1. By the definitions of ˆ︁ C(i) 
+
+> k
+
+and ˆ︁ Sk, we have ˆ︁ 
+
+C(i) 
+
+> k
+
+12rk = [2 a(i) 
+
+> k
+
+; 0 rk −1] and ˆ︁ Sk1 = 2k+1 . Using these identities, the constraints ˆ︁ Ckζk = 0 and ˆ︁ Skζk = 1 together yield ALaP  
+
+> k
+
+γk = bLaP  
+
+> k
+
+, with the right-hand side given in (40). Finally, the assignments enumerate all of {0, 1}k, so ∑︁  
+
+> 2k
+> i=1
+
+δ(i) = 0 and ˆ︁ Lk1 = 2 Hk∑︁ 2k 
+
+> i=1
+
+δ(i) = 0 . Substituting 
+
+ζk = 12 (1 + γk) into the expression for z and using ˆ︁ Lk1 = 0 
+
+yields z = cLaP  
+
+> k
+
++ GLaP  
+
+> k
+
+γk, which proves (38). REFERENCES [1] J. Hwangbo, J. Lee, A. Dosovitskiy, D. Bellicoso, V. Tsounis, V. Koltun, and M. Hutter, “Learning agile and dynamic motor skills for legged robots,” Sci. Robot. , vol. 4, no. 26, 2019, Art. no. eaau5872. [2] E. Kaufmann, L. Bauersfeld, A. Loquercio, M. M¨ uller, V. Koltun, and D. Scaramuzza, “Champion-level drone racing using deep reinforcement learning,” Nature , vol. 620, no. 7976, pp. 982–987, 2023. [3] M. Fazlyab, M. Morari, and G. J. Pappas, “Safety verification and robustness analysis of neural networks via quadratic constraints and semidefinite programming,” IEEE Trans. Autom. Control , vol. 67, no. 1, pp. 1–15, 2020. [4] M. O’Connell, G. Shi, X. Shi, K. Azizzadenesheli, A. Anandkumar, Y. Yue, and S.-J. Chung, “Neural-fly enables rapid learning for agile flight in strong winds,” Sci. Robot. , vol. 7, no. 66, p. eabm6597, 2022. [5] M. Hertneck, J. K¨ ohler, S. Trimpe, and F. Allg¨ ower, “Learning an approximate model predictive controller with guarantees,” IEEE Control Syst. Lett. , vol. 2, no. 3, pp. 543–548, 2018. [6] B. Karg and S. Lucia, “Efficient representation and approximation of model predictive control laws via deep learning,” IEEE Trans. Cybern. ,vol. 50, no. 9, pp. 3866–3878, Sep. 2020. [7] F. Fabiani and P. J. Goulart, “Reliably-stabilizing piecewise-affine neural network controllers,” IEEE Trans. Autom. Control , vol. 68, no. 9, pp. 5201–5215, Sep. 2023. [8] P. Samanipour and H. A. Poonawala, “Stability analysis and controller synthesis using single-hidden-layer relu neural networks,” IEEE Trans. Autom. Control , vol. 69, no. 1, pp. 202–213, 2023. [9] R. Schwan, C. N. Jones, and D. Kuhn, “Stability verification of neural network controllers using mixed-integer programming,” IEEE Trans. Autom. Control , vol. 68, no. 12, pp. 7514–7529, Dec. 2023. [10] Y. Zhang and X. Xu, “Robust stability of neural network control systems with interval matrix uncertainties,” Automatica , vol. 177, p. 112289, 2025. [11] Y. Zhang, J. Coulson, and X. Xu, “Data-driven stability analysis of neural network control systems,” IEEE Control Syst. Lett. , vol. 10, pp. 1339–1344, 2026. [12] M. Everett, G. Habibi, C. Sun, and J. P. How, “Reachability analysis of neural feedback loops,” IEEE Access , vol. 9, pp. 163 938–163 953, 2021. 16 
+
+[13] S. Jafarpour, A. Harapanahalli, and S. Coogan, “Efficient interaction-aware interval analysis of neural network feedback loops,” IEEE Trans. Autom. Control , vol. 69, no. 12, pp. 8706–8721, 2024. [14] Y. Zhang, H. Zhang, and X. Xu, “Reachability analysis of neural network control systems with tunable accuracy and efficiency,” IEEE Control Syst. Lett. , vol. 8, pp. 1697–1702, 2024. [15] H. Yin, P. Seiler, and M. Arcak, “Stability analysis using quadratic constraints for systems with neural network controllers,” IEEE Trans. Autom. Control , vol. 67, no. 4, pp. 1980–1987, Apr. 2022. [16] S. Prajna, A. Jadbabaie, and G. J. Pappas, “A framework for worst-case and stochastic safety verification using barrier certificates,” IEEE Trans. Autom. Control , vol. 52, no. 8, pp. 1415–1428, 2007. [17] F. Blanchini, “Set invariance in control,” Automatica , vol. 35, no. 11, pp. 1747–1767, 1999. [18] J. B. Rawlings, D. Q. Mayne, and M. M. Diehl, Model Predictive Con-trol: Theory, Computation, and Design , 2nd ed. Madison, Wisconsin, USA: Nob Hill Publishing, LLC, 2017. [19] A. D. Ames, X. Xu, J. W. Grizzle, and P. Tabuada, “Control barrier function based quadratic programs for safety critical systems,” IEEE Trans. Autom. Control , vol. 62, no. 8, pp. 3861–3876, 2016. [20] G. Bitsoris, “On the positive invariance of polyhedral sets for discrete-time systems,” Syst. Control Lett. , vol. 11, no. 3, pp. 243–248, 1988. [21] Z. Wang, R. M. Jungers, and C. J. Ong, “Computation of invariant sets via immersion for discrete-time nonlinear systems,” Automatica , vol. 147, 2023, Art. no. 110686. [22] B. Xue and N. Zhan, “Robust invariant sets computation for discrete-time perturbed nonlinear systems,” IEEE Trans. Autom. Control , vol. 67, no. 2, pp. 1053–1060, Feb. 2022. [23] S. V. Rakovic, P. Grieder, M. Kvasnica, D. Q. Mayne, and M. Morari, “Computation of invariant sets for piecewise affine discrete time systems subject to bounded disturbances,” in Proc. 43rd IEEE Conf. Decis. Control , vol. 2, 2004, pp. 1418–1423. [24] G. Mont´ ufar, R. Pascanu, K. Cho, and Y. Bengio, “On the number of linear regions of deep neural networks,” in Adv. Neural Inf. Process. Syst. , vol. 27, 2014, pp. 2924–2932. [25] B. Karg and S. Lucia, “Stability and feasibility of neural network-based controllers via output range analysis,” in Proc. 59th IEEE Conf. Decis. Control , 2020, pp. 4947–4954. [26] M. Althoff, G. Frehse, and A. Girard, “Set propagation techniques for reachability analysis,” Annu. Rev. Control Robot. Auton. Syst. , vol. 4, pp. 369–395, 2021. [27] R. M. Freund and J. B. Orlin, “On the complexity of four polyhedral set containment problems,” Math. Program. , vol. 33, no. 2, pp. 139–145, 1985. [28] S. Sadraddini and R. Tedrake, “Linear encodings for polytope contain-ment problems,” in Proc. 58th IEEE Conf. Decis. Control , 2019, pp. 4367–4372. [29] A. Kulmburg and M. Althoff, “On the co-NP-completeness of the zonotope containment problem,” Eur. J. Control , vol. 62, pp. 84–91, 2021. [30] A. Kulmburg, L. Sch¨ afer, and M. Althoff, “Approximability of the containment problem for zonotopes and ellipsotopes,” IEEE Trans. on Autom. Control , vol. 70, no. 12, pp. 8104–8119, 2025. [31] L. Yang, H. Zhang, J.-B. Jeannin, and N. Ozay, “Efficient backward reachability using the Minkowski difference of constrained zonotopes,” 
+
+IEEE Trans. Comput.-Aided Design Integr. Circuits Syst. , vol. 41, no. 11, pp. 3969–3980, Nov. 2022. [32] V. Raghuraman and J. P. Koeln, “Set operations and order reductions for constrained zonotopes,” Automatica , vol. 139, 2022, Art. no. 110204. [33] E. Balas, “Disjunctive programming: Properties of the convex hull of feasible points,” Discrete Appl. Math. , vol. 89, no. 1–3, pp. 3–44, 1998. [34] T. J. Bird, H. C. Pangborn, N. Jain, and J. P. Koeln, “Hybrid zonotopes: A new set representation for reachability analysis of mixed logical dynamical systems,” Automatica , vol. 154, 2023, Art. no. 111107. [35] J. J. Glunt, J. A. Robbins, J. A. Siefert, D. Silvestre, and H. C. Pang-born, “Sharp hybrid zonotopes: Set operations and the reformulation-linearization technique,” IEEE Control Syst. Lett. , vol. 9, pp. 1802–1807, 2025. [36] J. K. Scott, D. M. Raimondo, G. R. Marseglia, and R. D. Braatz, “Constrained zonotopes: A new tool for set-based estimation and fault detection,” Automatica , vol. 69, pp. 126–136, 2016. [37] Y. Zhang and X. Xu, “Safety verification of neural feedback systems based on constrained zonotopes,” in Proc. 61st IEEE Conf. Decis. Control . IEEE, 2022, pp. 2737–2744. [38] H. Zhang, A. J. Winn, Y. Zhang, and X. Xu, “Goal-reaching control synthesis for neural network control systems via backward reachability,” 
+
+IEEE Control Syst. Lett. , vol. 9, pp. 2771–2776, 2025. [39] H. Zhang and X. Xu, “Safe control synthesis for neural network control systems via constrained zonotopes,” IEEE Control Syst. Lett. , vol. 9, pp. 3071–3076, 2025. [40] F. Rego and D. Silvestre, “A novel and efficient order reduction for both constrained convex generators and constrained zonotopes,” IEEE Trans. Autom. Control , vol. 70, no. 6, pp. 4016–4023, Jun. 2025. [41] A. P. Vinod, A. Weiss, and S. Di Cairano, “Projection-free computation of robust controllable sets with constrained zonotopes,” Automatica , vol. 175, p. 112211, 2025. [42] J. A. Siefert, T. J. Bird, J. P. Koeln, N. Jain, and H. C. Pangborn, “Robust successor and precursor sets of hybrid systems using hybrid zonotopes,” 
+
+IEEE Control Syst. Lett. , vol. 7, pp. 355–360, 2022. [43] J. A. Siefert, T. J. Bird, A. F. Thompson, J. J. Glunt, J. P. Koeln, N. Jain, and H. C. Pangborn, “Reachability analysis using hybrid zonotopes and functional decomposition,” IEEE Trans. Autom. Control , vol. 70, no. 7, pp. 4671–4686, 2025. [44] Y. Zhang and X. Xu, “Reachability analysis and safety verification of neural feedback systems via hybrid zonotopes,” in American Control Conference . IEEE, 2023, pp. 1915–1921. [45] ——, “Efficient reachability analysis for convolutional neural networks using hybrid zonotopes,” in American Control Conference . IEEE, 2025, pp. 1321–1326. [46] Y. Zhang, H. Zhang, and X. Xu, “Backward reachability analysis of neural feedback systems using hybrid zonotopes,” IEEE Control Syst. Lett. , vol. 7, pp. 2779–2784, 2023. [47] H. Zhang, Y. Zhang, and X. Xu, “Hybrid zonotope-based backward reachability analysis for neural feedback systems with nonlinear plant models,” in American Control Conference . IEEE, 2024, pp. 4155–4161. [48] Y. Zhang and X. Xu, “Forward and backward reachability analysis of closed-loop recurrent neural networks via hybrid zonotopes,” in 
+
+American Control Conference . IEEE, 2026, pp. 3751–3756. [49] A. Schrijver, Theory of Linear and Integer Programming . Chichester, U.K.: John Wiley & Sons, 1986. [50] G. Cornu´ ejols, “Valid inequalities for mixed integer linear programs,” 
+
+Math. Program. , vol. 112, no. 1, pp. 3–44, 2008. [51] Gurobi Optimization, LLC, “Gurobi Optimizer Reference Manual,” 2026.

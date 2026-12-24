@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-25 ~ 2026-12-24</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-24</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 6 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 7 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>0</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>6</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>2</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>5</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-24 11:54:55 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-24 23:46:47 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,9 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>本周期筛选出6篇数据驱动控制方向论文，全部为速读（精读0篇），其中3篇评分8.0。最值得关注的是在线输入设计与数据驱动预测控制，后者在分布式马尔可夫跳变系统和自动驾驶场景均有高分论文。普通读者可先从自动驾驶数据驱动预测控制这篇入手，理解其核心思想，再回看输入设计一文。</p>
+<p>今日完成7篇控制方向论文梳理，精读2篇、速读5篇，聚焦智能执行器与机械臂控制。</p>
+<p>最值得看的是两篇8.0分精读：气动人工肌肉的输入输出Koopman建模与预测控制，以及六自由度机械臂的事件触发自适应神经动态面跟踪控制。</p>
+<p>普通读者可优先关注这两篇的建模与控制框架，再按兴趣浏览无线系统协同设计、硬盘控制器数据驱动优化和神经网络控制系统验证等速读内容。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -78,12 +80,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">0 篇</strong>
+    <strong class="dpr-home-dashboard-count">2 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p class="dpr-home-dashboard-empty">今日暂无推荐。</p>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Input-Output Koopman Modeling and Predictive Control of a Pneumatic Artificial Muscle">Input-Output Koopman Modeling and Predictive Control of a Pneumatic Artificial Muscle</span></li><li><span class="dpr-home-dashboard-paper-title" title="Event-Triggered Adaptive Neural Dynamic Surface Control with Butterworth Filtering for Six-DOF Manipulator Tracking">Event-Triggered Adaptive Neural Dynamic Surface Control with Butterworth Filtering for Six-DOF Manipulator Tracking</span></li></ul>
   </div>
-
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">switched-ets <strong>2</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -91,12 +93,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">6 篇</strong>
+    <strong class="dpr-home-dashboard-count">5 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Beyond Full Row Rank: Online Input Design for Data-driven Control">Beyond Full Row Rank: Online Input Design for Data-driven Control</span></li><li><span class="dpr-home-dashboard-paper-title" title="Data-Driven Model Predictive Control for Distributed Markov Jump Systems with Unknown Time-Varying Transition Probabilities">Data-Driven Model Predictive Control for Distributed Markov Jump Systems with Unknown Time-Varying Transition Probabilities</span></li><li><span class="dpr-home-dashboard-paper-title" title="Data-Driven Predictive Control for Autonomous Driving">Data-Driven Predictive Control for Autonomous Driving</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Communication and Control Co-Design for Nonlinear Control-Non-Affine Wireless Systems with Limited Resources">Communication and Control Co-Design for Nonlinear Control-Non-Affine Wireless Systems with Limited Resources</span></li><li><span class="dpr-home-dashboard-paper-title" title="Data-Driven Model-Free Robust Performance Refinement of Dual-Stage Hard Disk Drive Controllers">Data-Driven Model-Free Robust Performance Refinement of Dual-Stage Hard Disk Drive Controllers</span></li><li><span class="dpr-home-dashboard-paper-title" title="Verifying Invariance of ReLU Neural Network Control Systems via Constrained Zonotopes">Verifying Invariance of ReLU Neural Network Control Systems via Constrained Zonotopes</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">switched-ets <strong>6</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">switched-ets <strong>5</strong></span></div>
 </section>
 </div>
 

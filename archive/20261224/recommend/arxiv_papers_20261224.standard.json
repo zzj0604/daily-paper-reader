@@ -1,0 +1,314 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-24T23:45:51.857027+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 2,
+    "deep_cap": 6,
+    "deep_selected": 2,
+    "quick_candidates": 5,
+    "quick_skim_target": 11,
+    "quick_selected": 5
+  },
+  "deep_dive": [
+    {
+      "id": "2612.33201v1",
+      "source": "arxiv",
+      "title": "Input-Output Koopman Modeling and Predictive Control of a Pneumatic Artificial Muscle",
+      "abstract": "Pneumatic artificial muscles (PAMs) offer high power-to-weight ratios and intrinsic compliance, but their nonlinear and hysteretic dynamics complicate accurate displacement control. This paper develops a data-driven predictive control approach using only valve-command and displacement measurements, without requiring an explicit physical model or additional sensing. We learn linear and bilinear Koopman models with neural-network observables from input-output histories and use them for Koopman-based predictive control (KPC). Experiments on a PAM test bench show that the bilinear model achieves lower prediction errors than the linear model. Compared with a proportional-integral (PI) controller, linear KPC reduces the root-mean-square tracking error by 51%, while bilinear KPC achieves a reduction of 68%. Both KPC schemes produce smoother control inputs, reducing input total variation by approximately 40%.",
+      "authors": [
+        "Johannes Heeg",
+        "Tomislav Bazina",
+        "Ervin Kamenar"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY",
+        "cs.RO"
+      ],
+      "published": "2026-12-20T12:39:10+00:00",
+      "link": "https://arxiv.org/pdf/2612.33201v1",
+      "tags": [
+        "keyword:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "data-driven predictive control learned from input-output histories without explicit physical model",
+      "llm_evidence_cn": "仅用输入输出历史数据的无模型数据驱动预测控制",
+      "llm_evidence": "仅用输入输出历史数据的无模型数据驱动预测控制",
+      "canonical_evidence": "仅用输入输出历史数据的无模型数据驱动预测控制",
+      "llm_tldr_en": "Learns linear and bilinear Koopman models with neural-network observables from valve-command and displacement data alone, then applies Koopman predictive control to a pneumatic artificial muscle without an explicit physical model.",
+      "llm_tldr_cn": "针对气动人工肌肉非线性与迟滞动态难以精确建模的问题，该文仅利用阀门指令与位移测量数据，学习含神经网络观测量的线性与双线性Koopman模型并用于预测控制，无需显式物理模型。实验表明双线性模型预测误差更低，线性Koopman预测控制相比PI控制器显著降低跟踪误差。",
+      "llm_tldr": "针对气动人工肌肉非线性与迟滞动态难以精确建模的问题，该文仅利用阀门指令与位移测量数据，学习含神经网络观测量的线性与双线性Koopman模型并用于预测控制，无需显式物理模型。实验表明双线性模型预测误差更低，线性Koopman预测控制相比PI控制器显著降低跟踪误差。",
+      "llm_title_zh": "气动人工肌肉的输入输出Koopman建模与预测控制",
+      "llm_motivation_cn": "气动人工肌肉非线性迟滞明显，依赖显式物理模型或额外传感的传统控制难以准确实现位移跟踪。",
+      "llm_method_cn": "从输入输出历史数据学习带神经网络观测量的线性与双线性Koopman模型，并据此构造Koopman预测控制器。",
+      "llm_result_cn": "双线性模型预测误差低于线性模型，线性Koopman预测控制的均方根跟踪误差优于PI控制器。",
+      "llm_conclusion_cn": "验证了无显式模型条件下数据驱动Koopman预测控制的可行性与优越性。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.39577v1",
+      "source": "arxiv",
+      "title": "Event-Triggered Adaptive Neural Dynamic Surface Control with Butterworth Filtering for Six-DOF Manipulator Tracking",
+      "abstract": "This paper proposes an event-triggered adaptive neural dynamic surface control scheme with a second-order Butterworth filter (ET-BF-ANDSC) for trajectory tracking of a six-DOF manipulator under dynamic uncertainties and external disturbances. An adaptive radial basis function neural network (RBFNN) approximates the lumped uncertainty, while the Butterworth filter reduces the amplitude of high-frequency components in the virtual velocity command, avoiding direct differentiation of the original command. The torque command is held between updates, which are triggered when the difference between the candidate and held commands reaches a prescribed threshold. Lyapunov analysis yields sufficient conditions for uniform ultimate boundedness (UUB) and a positive lower bound on inter-event times. In comparative simulations, event-triggered updating reduces the number of torque-command updates by 52.9%, with both schemes yielding an all-joint position RMSE of 0.07467 rad over the disturbed interval. Compared with first-order filtering, Butterworth filtering yields stronger high-frequency attenuation and up to 4.25% lower normalized RMS torque rate, with greater phase lag.",
+      "authors": [
+        "Khac Long Nguyen",
+        "An Nguyen Huu",
+        "Nhat Dan Nguyen",
+        "Thuy Vo Thi Cam",
+        "Hai Le Xuan"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "eess.SY"
+      ],
+      "published": "2026-12-23T17:32:24+00:00",
+      "link": "https://arxiv.org/pdf/2612.39577v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "event-triggered adaptive control for manipulator under uncertainties",
+      "llm_evidence_cn": "面向不确定机械臂的事件触发自适应控制",
+      "llm_evidence": "面向不确定机械臂的事件触发自适应控制",
+      "canonical_evidence": "面向不确定机械臂的事件触发自适应控制",
+      "llm_tldr_en": "This paper addresses six-DOF manipulator tracking under uncertainties via event-triggered adaptive neural dynamic surface control with Butterworth filtering; Lyapunov analysis provides uniform ultimate boundedness guarantees.",
+      "llm_tldr_cn": "针对六自由度机械臂在动态不确定性和外部扰动下的轨迹跟踪问题，现有控制方法对高频指令和连续更新较为敏感。论文提出带二阶巴特沃斯滤波的事件触发自适应神经动态面控制方案，用RBF神经网络逼近集总不确定性，并在候选与保持控制量之差超过阈值时更新力矩。李雅普诺夫分析给出系统一致最终有界的充分条件，表明该方案可在保证跟踪性能的同时降低更新频率，为资源受限机械臂控制提供了可行途径。",
+      "llm_tldr": "针对六自由度机械臂在动态不确定性和外部扰动下的轨迹跟踪问题，现有控制方法对高频指令和连续更新较为敏感。论文提出带二阶巴特沃斯滤波的事件触发自适应神经动态面控制方案，用RBF神经网络逼近集总不确定性，并在候选与保持控制量之差超过阈值时更新力矩。李雅普诺夫分析给出系统一致最终有界的充分条件，表明该方案可在保证跟踪性能的同时降低更新频率，为资源受限机械臂控制提供了可行途径。",
+      "llm_title_zh": "基于巴特沃斯滤波的六自由度机械臂事件触发自适应神经动态面控制",
+      "llm_motivation_cn": "六自由度机械臂在动态不确定性与外部扰动下进行轨迹跟踪时，连续控制更新和高频虚拟指令会加重执行负担。",
+      "llm_method_cn": "提出带巴特沃斯滤波的事件触发自适应神经动态面控制，利用RBF神经网络逼近不确定性并按阈值更新力矩。",
+      "llm_result_cn": "李雅普诺夫分析给出系统一致最终有界的充分条件，并降低控制更新频率。",
+      "llm_conclusion_cn": "该方案在保证机械臂跟踪性能的同时缓解资源约束，为事件触发控制应用提供依据。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "event-triggered control schemes for networked and resource-constrained systems",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.34456v1",
+      "source": "arxiv",
+      "title": "Communication and Control Co-Design for Nonlinear Control-Non-Affine Wireless Systems with Limited Resources",
+      "abstract": "Maintaining control performance in wireless networked control systems (WNCS) with nonlinear and control-non-affine dynamics, where system behavior is nonlinear with respect to both states and control actions, poses a significant challenge, particularly under limited communication resources. Such systems are increasingly deployed in connected, autonomous, and remotely operated vehicles, where reliable control must be maintained despite constrained wireless communication. This paper proposes a joint communication and control solution consisting of: i) a deep Koopman model capable of learning and mapping complex nonlinear dynamics into linear representations in an embedding space, predicting missing states, and planning control actions over a future time horizon; and ii) a scheduling algorithm that schedules sensor-controller communication based on Lyapunov optimization, which dynamically allocates communication resources based on control performance and resource availability. Control actions are computed within this embedding space using a linear quadratic regulator (LQR) to minimize the control objective. The proposed model is evaluated under varying conditions and its performance is compared against five baseline models; a model that assumes systems are control-affine, a model that assumes identical control actions in the embedding and original spaces, an age-of-information (AoI)-based scheduler integrated with Koopman model, a neural network (NN)-based model that utilizes model predictive control (MPC) actions, and an event-triggered scheduling approach combined with critic NN-based nonlinear control. The evaluation results indicate that the proposed model outperforms all baselines by achieving lower communication and control costs.",
+      "authors": [
+        "Rasika Vijithasena",
+        "Rafaela Scaciota",
+        "Mehdi Bennis",
+        "Sumudu Samarakoon"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-21T10:13:23+00:00",
+      "link": "https://arxiv.org/pdf/2612.34456v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "resource-limited networked control co-design with event-based communication and learned dynamics",
+      "llm_evidence_cn": "资源受限网络化控制的通信控制协同设计与事件触发",
+      "llm_evidence": "资源受限网络化控制的通信控制协同设计与事件触发",
+      "canonical_evidence": "资源受限网络化控制的通信控制协同设计与事件触发",
+      "llm_tldr_en": "Proposes a joint communication and control co-design for nonlinear control-non-affine wireless networked systems, using a deep Koopman model for dynamics learning, missing-state prediction and resource-aware planning.",
+      "llm_tldr_cn": "针对无线网络化控制系统在通信资源受限下非线性控制非仿射动态难以维持性能的问题，该文提出通信与控制协同设计方案，利用深度Koopman模型把复杂非线性动态映射为嵌入空间线性表示，实现缺失状态预测与资源感知规划，从而在受限通信下保持闭环控制性能，适用于联网自主与远程操控载具。",
+      "llm_tldr": "针对无线网络化控制系统在通信资源受限下非线性控制非仿射动态难以维持性能的问题，该文提出通信与控制协同设计方案，利用深度Koopman模型把复杂非线性动态映射为嵌入空间线性表示，实现缺失状态预测与资源感知规划，从而在受限通信下保持闭环控制性能，适用于联网自主与远程操控载具。",
+      "llm_title_zh": "资源受限下非线性控制非仿射无线系统的通信与控制协同设计",
+      "llm_motivation_cn": "无线网络化控制系统动态非线性且通信资源有限，可靠控制性能难以维持。",
+      "llm_method_cn": "构建深度Koopman模型学习非线性动态并预测缺失状态，联合设计通信与控制策略。",
+      "llm_result_cn": "在受限无线通信条件下实现了对非线性控制非仿射系统的性能保持与资源协同。",
+      "llm_conclusion_cn": "为联网自主与远程操控系统的通信控制一体化设计提供了可行方案。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "event-triggered control schemes for networked and resource-constrained systems",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.29361v1",
+      "source": "arxiv",
+      "title": "Verifying Invariance of ReLU Neural Network Control Systems via Constrained Zonotopes",
+      "abstract": "Forward invariance ensures that trajectories starting in a prescribed set remain in that set for all future time. Verifying this property for neural network control systems (NNCSs) is challenging due to the nonlinear closed-loop dynamics induced by neural network controllers. This paper develops an optimization-based approach for verifying forward invariance of constrained zonotopes (CZs) for discrete-time linear plants controlled by ReLU feedforward neural networks. Using an exact hybrid zonotope (HZ) representation of the one-step forward reachable set, forward invariance is equivalent to containment of its convex hull in the prescribed CZ. We derive an exact mixed-integer linear programming (MILP) formulation for CZ containment and sufficient linear programming (LP) conditions based on MILP relaxations and global affine mappings between CZ factor spaces. These conditions operate directly on CZ representations without conversion to other set representations. We also establish conditions under which the affine-mapping LP test is necessary and sufficient. Furthermore, we develop a lift-and-project construction of a nested hierarchy of CZ overapproximations of the convex hull of an HZ, which becomes exact at the final level. Combining these results yields a sound, complete, and finitely terminating algorithm for forward invariance verification. Numerical examples evaluate the conservatism and computational costs of the proposed containment conditions, illustrate the progressive tightening of the convex-hull approximations, and demonstrate forward invariance verification for an NNCS.",
+      "authors": [
+        "Hang Zhang",
+        "Xiangru Xu"
+      ],
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "eess.SY"
+      ],
+      "published": "2026-12-17T18:41:34+00:00",
+      "link": "https://arxiv.org/pdf/2612.29361v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "uses constrained and hybrid zonotopes for set-based invariance verification",
+      "llm_evidence_cn": "使用约束与混合zonotope进行集合不变性验证",
+      "llm_evidence": "使用约束与混合zonotope进行集合不变性验证",
+      "canonical_evidence": "使用约束与混合zonotope进行集合不变性验证",
+      "llm_tldr_en": "This paper verifies forward invariance of constrained zonotopes for linear plants with ReLU neural controllers. It uses exact hybrid zonotope reachable sets and an MILP containment test, making nonlinear closed-loop safety verification tractable.",
+      "llm_tldr_cn": "针对神经网络控制器使闭环动力学非线性、前向不变性难以验证的问题，本文提出基于约束zonotope的优化验证方法。利用混合zonotope精确表示一步前向可达集，将前向不变性等价转化为可达集凸包在给定约束zonotope内的包含关系，并给出精确混合整数线性规划公式。通过求解该优化问题完成包含性判定，从而把复杂非线性闭环不变性检验转化为可处理的集合论计算。",
+      "llm_tldr": "针对神经网络控制器使闭环动力学非线性、前向不变性难以验证的问题，本文提出基于约束zonotope的优化验证方法。利用混合zonotope精确表示一步前向可达集，将前向不变性等价转化为可达集凸包在给定约束zonotope内的包含关系，并给出精确混合整数线性规划公式。通过求解该优化问题完成包含性判定，从而把复杂非线性闭环不变性检验转化为可处理的集合论计算。",
+      "llm_title_zh": "通过约束zonotope验证ReLU神经网络控制系统的前向不变性",
+      "llm_motivation_cn": "神经网络控制器使闭环系统非线性，传统方法难以验证其前向不变性，需要可计算的集合验证工具。",
+      "llm_method_cn": "提出基于约束zonotope的优化方法，用混合zonotope精确刻画一步前向可达集，并建立混合整数线性规划包含判定。",
+      "llm_result_cn": "将前向不变性等价转化为可达集凸包在指定约束zonotope内的包含问题，并得到精确MILP求解公式。",
+      "llm_conclusion_cn": "为离散时间线性对象与ReLU网络控制器的安全不变性验证提供了可扩展的集合论途径。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "zonotope-based state estimation with bounded disturbances",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.37382v1",
+      "source": "arxiv",
+      "title": "Data-Driven Model-Free Robust Performance Refinement of Dual-Stage Hard Disk Drive Controllers",
+      "abstract": "This letter presents an algorithm for dual-stage hard disk drive (HDD) controller refinement using a data-driven, model-free zeroth-order framework. Specifically, the closed-loop sensitivity is iterated upon to approach and meet prescribed performance requirements through modification of the controller modes. Robust stability to actuator uncertainty is primarily enforced by a novel phase constraint on the factorized controller-plant system, while staying within feasible HDD actuator limits. This refinement framework is tested using a benchmark dual-stage HDD data set in four distinct control refinement scenarios, where each test is performed 100 times in parallel to address the framework's stochasticity. Over all scenarios, an average of 13.75% of these parallel trials achieved target convergence prior to reaching the prescribed terminal computation limits, which is indicative of the algorithm's ability to locate feasible refined controller design candidates. The results demonstrate that all successfully refined controllers meet their prescribed modified sensitivities, respectfully, and that the algorithm can adequately reallocate control effort with tuning as needed.",
+      "authors": [
+        "Erik A. Lehner",
+        "Ryan J. Caverly",
+        "Bin Huang",
+        "Raye Sosseh"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY",
+        "math.OC"
+      ],
+      "published": "2026-12-22T16:15:31+00:00",
+      "link": "https://arxiv.org/pdf/2612.37382v1",
+      "tags": [
+        "keyword:switched-ets"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "data-driven model-free controller refinement using closed-loop data",
+      "llm_evidence_cn": "利用闭环数据的无模型控制器优化",
+      "llm_evidence": "利用闭环数据的无模型控制器优化",
+      "canonical_evidence": "利用闭环数据的无模型控制器优化",
+      "llm_tldr_en": "This letter proposes a data-driven model-free zeroth-order algorithm for refining dual-stage hard disk drive controllers, using closed-loop sensitivity and a phase constraint to enforce robust stability under actuator uncertainty.",
+      "llm_tldr_cn": "双级硬盘驱动器控制器在满足性能指标和抵抗执行器不确定性方面需要精细整定，传统模型方法受建模误差限制。论文提出数据驱动、无模型的零阶控制器优化框架，通过迭代闭环灵敏度并修改控制器模态逼近给定性能要求，同时以因子化控制器-对象系统的相位约束保证鲁棒稳定性。基于基准双级HDD数据集的四类场景各重复百次并行测试显示，该框架在可行执行器限制内取得良好性能，为无模型控制器优化提供了可复用方案。",
+      "llm_tldr": "双级硬盘驱动器控制器在满足性能指标和抵抗执行器不确定性方面需要精细整定，传统模型方法受建模误差限制。论文提出数据驱动、无模型的零阶控制器优化框架，通过迭代闭环灵敏度并修改控制器模态逼近给定性能要求，同时以因子化控制器-对象系统的相位约束保证鲁棒稳定性。基于基准双级HDD数据集的四类场景各重复百次并行测试显示，该框架在可行执行器限制内取得良好性能，为无模型控制器优化提供了可复用方案。",
+      "llm_title_zh": "双级硬盘驱动器控制器的数据驱动无模型鲁棒性能优化",
+      "llm_motivation_cn": "双级硬盘驱动器控制器整定受建模误差和执行器不确定性制约，需要无模型的数据驱动优化方法。",
+      "llm_method_cn": "提出零阶数据驱动无模型框架，迭代闭环灵敏度并利用相位约束保证执行器不确定性下的鲁棒稳定性。",
+      "llm_result_cn": "在基准双级HDD数据集的四类场景中重复测试，框架在可行执行器限制内达到预设性能要求。",
+      "llm_conclusion_cn": "该方法无需显式模型即可优化控制器性能，为数据驱动鲁棒控制器整定提供了实用途径。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.36407v1",
+      "source": "arxiv",
+      "title": "Data-Driven Policy Gradient Learning for Continuous-Time Stochastic Control under Recursive Utility",
+      "abstract": "This paper develops a model-free reinforcement learning (RL) algorithm for continuous-time stochastic control with recursive utility objective. Unlike the classical additive setting, the objective is given by the initial value of a backward stochastic differential equation (BSDE) whose driver depends on unobservable utility processes. Using the stochastic maximum principle (SMP), we derive a policy-gradient formula that factorizes the Hamiltonian gradient into a marginal utility process and a Markovian normalized gradient. The former is learned by minimizing a penalized dual objective derived from the dual representation of recursive utility, while the latter is estimated through minimizing a weighted $L^2$ approximation error using an SMP-based perturbation target. These two learning procedures form the inner loops of a policy-gradient algorithm, with an outer loop for policy optimization. We establish the convergence of the algorithm and derive quantitative error estimates that separately characterize the contributions from the two inner loops, numerical differentiation, and Monte Carlo samplings. We further develop a variant based on the unpenalized dual representation to accommodate settings in which the initial utility is unobservable. Finally, numerical experiments demonstrate the effectiveness of the proposed approach.",
+      "authors": [
+        "Lijun Bo",
+        "Yijie Huang",
+        "Jingfei Wang"
+      ],
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC",
+        "cs.LG"
+      ],
+      "published": "2026-12-22T06:52:40+00:00",
+      "link": "https://arxiv.org/pdf/2612.36407v1",
+      "tags": [
+        "keyword:switched-ets"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "model-free policy gradient learning for stochastic control",
+      "llm_evidence_cn": "随机控制的无模型策略梯度学习",
+      "llm_evidence": "随机控制的无模型策略梯度学习",
+      "canonical_evidence": "随机控制的无模型策略梯度学习",
+      "llm_tldr_en": "This paper develops a model-free reinforcement learning algorithm for continuous-time stochastic control with recursive utility, deriving a policy-gradient formula via the stochastic maximum principle and learning utility and gradient components.",
+      "llm_tldr_cn": "连续时间随机控制中的递归效用目标由倒向随机微分方程初值给出，其驱动依赖不可观测的效用过程，传统加性效用方法难以直接处理。论文基于随机最大值原理推导策略梯度公式，将哈密顿梯度分解为边际效用过程和马尔可夫归一化梯度，并分别通过惩罚对偶目标和加权L2近似误差进行学习。该工作建立了数据驱动无模型策略梯度学习框架，为递归效用下的连续时间随机控制提供了可计算的理论与方法基础。",
+      "llm_tldr": "连续时间随机控制中的递归效用目标由倒向随机微分方程初值给出，其驱动依赖不可观测的效用过程，传统加性效用方法难以直接处理。论文基于随机最大值原理推导策略梯度公式，将哈密顿梯度分解为边际效用过程和马尔可夫归一化梯度，并分别通过惩罚对偶目标和加权L2近似误差进行学习。该工作建立了数据驱动无模型策略梯度学习框架，为递归效用下的连续时间随机控制提供了可计算的理论与方法基础。",
+      "llm_title_zh": "递归效用下连续时间随机控制的数据驱动策略梯度学习",
+      "llm_motivation_cn": "递归效用下的连续时间随机控制目标依赖不可观测效用过程，传统加性效用方法难以直接应用。",
+      "llm_method_cn": "基于随机最大值原理推导策略梯度，分解为边际效用过程与马尔可夫归一化梯度，并用对偶目标和加权L2误差学习。",
+      "llm_result_cn": "构建了无模型强化学习算法，可分别学习效用相关过程与策略梯度中的梯度项。",
+      "llm_conclusion_cn": "该框架为递归效用连续时间随机控制提供了数据驱动的策略优化途径。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.38898v1",
+      "source": "arxiv",
+      "title": "An Efficient Policy Iteration Method for Output Regulation via the Internal Model Principle",
+      "abstract": "The data-driven output regulation problem via the internal model principle has been studied by both policy-iteration and value-iteration methods within the integral reinforcement learning framework. Nevertheless, this framework makes use of Kronecker products to derive vectorized data equations, which may lead to restrictive rank conditions and high computational cost. Motivated by the Sylvester-transpose formulation for the continuous-time linear quadratic regulator problem, this paper proposes a Sylvester-transpose policy-iteration formulation for data-driven output regulation. Compared with the existing policy-iteration algorithm, the proposed formulation weakens the rank condition and improves computational efficiency. A numerical example is used to illustrate the advantages of the proposed approach.",
+      "authors": [
+        "Yuzhi Zhu",
+        "Liquan Lin",
+        "Jie Huang"
+      ],
+      "primary_category": "math.OC",
+      "categories": [
+        "math.OC"
+      ],
+      "published": "2026-12-23T11:43:04+00:00",
+      "link": "https://arxiv.org/pdf/2612.38898v1",
+      "tags": [
+        "keyword:switched-ets"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "data-driven output regulation design from measured data",
+      "llm_evidence_cn": "基于测量数据的数据驱动输出调节设计",
+      "llm_evidence": "基于测量数据的数据驱动输出调节设计",
+      "canonical_evidence": "基于测量数据的数据驱动输出调节设计",
+      "llm_tldr_en": "Proposes a Sylvester-transpose policy-iteration formulation for data-driven output regulation via the internal model principle, weakening rank conditions and cutting computational cost relative to Kronecker-based schemes.",
+      "llm_tldr_cn": "针对现有数据驱动输出调节方法依赖Kronecker积向量化数据方程、导致秩条件苛刻且计算代价高的问题，本文提出基于Sylvester转置形式的策略迭代方法。该方法利用内模原理构造数据方程，避免了高维向量化运算并放宽了可解性秩条件。数值算例验证了其在保证输出调节性能的同时显著提升计算效率。该工作拓展了无模型条件下最优调节控制的数据驱动求解途径。",
+      "llm_tldr": "针对现有数据驱动输出调节方法依赖Kronecker积向量化数据方程、导致秩条件苛刻且计算代价高的问题，本文提出基于Sylvester转置形式的策略迭代方法。该方法利用内模原理构造数据方程，避免了高维向量化运算并放宽了可解性秩条件。数值算例验证了其在保证输出调节性能的同时显著提升计算效率。该工作拓展了无模型条件下最优调节控制的数据驱动求解途径。",
+      "llm_title_zh": "基于内模原理的输出调节高效策略迭代方法",
+      "llm_motivation_cn": "针对现有数据驱动输出调节中Kronecker积形式带来秩条件苛刻与计算开销大的问题。",
+      "llm_method_cn": "提出基于Sylvester转置形式的数据驱动策略迭代算法，用于内模原理下的输出调节。",
+      "llm_result_cn": "相比现有策略迭代算法放宽了秩条件并提高了计算效率，数值算例验证了有效性。",
+      "llm_conclusion_cn": "为无模型数据驱动输出调节提供了一种计算更高效且可解性更强的实现方案。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

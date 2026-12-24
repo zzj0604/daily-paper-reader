@@ -1,0 +1,299 @@
+Title: Input-Output Koopman Modeling and Predictive Control of a Pneumatic Artificial Muscle
+
+URL Source: https://arxiv.org/pdf/2612.33201v1
+
+Published Time: Tue, 22 Dec 2026 04:10:02 GMT
+
+Number of Pages: 6
+
+Markdown Content:
+# Input–Output Koopman Modeling and Predictive Control of a Pneumatic Artificial Muscle 
+
+Johannes Heeg 1, Tomislav Bazina 2, and Ervin Kamenar 2
+
+Abstract — Pneumatic artificial muscles (PAMs) offer high power-to-weight ratios and intrinsic compliance, but their nonlinear and hysteretic dynamics complicate accurate dis-placement control. This paper develops a data-driven predictive control approach using only valve-command and displacement measurements, without requiring an explicit physical model or additional sensing. We learn linear and bilinear Koopman models with neural-network observables from input–output histories and use them for Koopman-based predictive con-trol (KPC). Experiments on a PAM test bench show that the bilinear model achieves lower prediction errors than the linear model. Compared with a proportional-integral (PI) controller, linear KPC reduces the root-mean-square tracking error by 51 %, while bilinear KPC achieves a reduction of 68 %. Both KPC schemes produce smoother control inputs, reducing input total variation by approximately 40 %. 
+
+I. I NTRODUCTION 
+
+Pneumatic artificial muscles (PAMs) offer high power-to-weight ratios and intrinsic compliance, making them attrac-tive actuators for human–robot interaction and rehabilitation robotics [1], [2]. PAMs produce motion by contracting when pressurized. In the McKibben design, this contraction results from a braided sheath constraining the expansion of an elastic inner tube. This mechanism creates a nonlinear relationship between pressure, contraction, and force, while friction introduces hysteresis, making accurate modeling and displacement control challenging [3], [4]. To address these challenges, various control strategies have been proposed. For example, proportional-integral-derivative (PID) and linear-quadratic-integral (LQI) controllers can be augmented with feedforward control and creep compensa-tion to improve tracking performance [5]. Andrikopoulos et al. [6] develop a switching model predictive control (MPC) scheme based on piecewise-affine models that distinguish inflation and deflation. Their approach requires structured identification experiments, pressure sensing, and online ve-locity estimation. Brown and Xie [7] demonstrate favor-able tracking performance compared with PID and iterative  
+
+> 1Johannes Heeg is with the Optimization-based Control Group, TU Ilmenau, Ilmenau, Germany
+
+johannes.heeg@tu-ilmenau.de . 
+
+> 2T. Bazina and E. Kamenar are with the University of Rijeka, Fac-ulty of Engineering, Rijeka, Croatia
+
+tbazina@riteh.uniri.hr, ekamenar@uniri.hr .Johannes Heeg gratefully acknowledges support from the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) within the research unit ALeSCo – Active Le arning in Systems and Co ntrol, project ID 535860958. The work of T. Bazina and E. Kamenar is supported by the Croatian Science Foundation under grant UIP-2025-02-1541 and by the University of Rijeka, Croatia, through project uniri-iz-25-116, financed by the European Union—NextGenerationEU. 
+
+learning control using MPC with a simplified mass–spring– damper model, but identify its parameters for the individual motion conditions. These results highlight the potential of MPC for accurate PAM tracking, together with its ability to account for actuator constraints. However, obtaining suitable predictors can require systematic experiments for system identification, additional state information, or motion-specific parameter fitting. We seek a predictive control approach that achieves accurate PAM displacement tracking while respecting actuator constraints, using only valve-command and displacement data for modeling and control. In par-ticular, the predictor should capture the relevant dynamics without requiring an explicit physical model or additional sensor measurements, while retaining a structure suitable for efficient online optimization. Koopman-based modeling offers a framework for learning structured predictors of nonlinear dynamics from data [8], [9]. The Koopman operator describes nonlinear autonomous dynamics through the linear evolution of observable func-tions [10], [11]. Extensions incorporate control inputs into data-driven Koopman modeling [12]. A common finite-dimensional approximation is a linear Koopman model with an additive input term [13]. However, this structure can introduce a bias when modeling nonlinear controlled sys-tems [14]. Bilinear models offer more flexibility by allowing for state-dependent input effects [15], [16]. By using delay embeddings, Koopman models can be learned from input– output data; see [17] and the references therein. Constructing a finite-dimensional Koopman model re-quires choosing a set of observables, which influences both prediction accuracy and model complexity. Neural networks enable these observables to be learned directly from data [18], [19], potentially yielding compact, accurate models [20], [21]. Guo et al. [22] extend joint learning of observables and Koopman operators to controlled nonlinear systems by treating control inputs as parameters of the oper-ator. For partially observed systems, Otto et al. [23] identify bilinear latent dynamics using expectation maximization, implicitly learning the observables from input–output data. The structure of Koopman predictors also facilitates their use in MPC. Korda and Mezi´ c [24] formulate MPC with lin-ear Koopman predictors, retaining the computational advan-tages of linear MPC. For bilinear predictors, Folkestad and Burdick [25] exploit the model structure within sequential quadratic programming and demonstrate improved tracking compared with linear Koopman MPC on a simulated planar quadrotor. Kanai and Yamakita [26] combine a time-varying linear predictor constructed from previously predicted states arXiv:2612.33201v1 [eess.SY] 20 Dec 2026 Pneumatic artificial muscle Pressure regulator Displacement sensor air supply motion Delay embedding           
+
+> 𝑦 !"# , … , 𝑦 !,𝑢 !"# , … , 𝑢 !"$ ,
+> Koopman-based predictive control
+> min (
+> %&! !'("$
+> 𝑟 %'$ − + 𝑦 %'$|! *+ 𝛽 u %|! − 𝑢 %"$|! *
+> 𝑧 %'$|! = 𝐾 𝑧 %|! , 𝑢 %|! ,+𝑦 %|! = 𝐶𝑧 %|!
+> Neural network lifting
+> 𝛹 +4𝑥 !
+> 𝑢 !𝑦 !
+> 4𝑥 !𝑧 !
+
+Fig. 1: Controlling a pneumatic artificial muscle (PAM) with Koopman-based predictive control (KPC). with prediction-error correction to reduce computational cost. Beyond computational efficiency, recent work estab-lishes asymptotic stability under suitable approximation-error bounds [27] and develops robust tube MPC that explicitly accounts for bilinear Koopman model mismatch [28]. This work develops and experimentally evaluates an input– output Koopman-based predictive control approach for PAM displacement tracking, summarized in Figure 1. We learn linear and bilinear Koopman models with neural-network observables from valve-command and displacement histories, without requiring an explicit physical model or additional sensor measurements. We compare the prediction accuracy of both model structures and the closed-loop tracking per-formance of the resulting controllers, which enforce voltage constraints and penalize input variation. Experiments on a PAM test bench further compare tracking error and control smoothness against a proportional-integral (PI) baseline. The remainder of this paper is organized as follows. Section II presents the input–output Koopman modeling approach and predictive controller. Section III describes the experimental setup and evaluates model accuracy and reference tracking. Section IV concludes the paper. 
+
+Notation : We denote the real numbers and nonnegative integers by R and N0, respectively. For integers a ≤ b, we define [a : b] := {a, a + 1 , . . . , b }. The notation (xk)k∈I
+
+denotes a sequence indexed by an integer index set I. The subscript i|k indicates a prediction or plan for time step i
+
+computed at time step k. We use ˆy for predicted outputs and an overbar for nominal quantities. II. M ETHODS 
+
+We first formulate the displacement-control problem and de-scribe the input–output Koopman modeling approach. Then, we present Koopman-based predictive control (KPC), an MPC scheme using the Koopman models. 
+
+A. Problem Statement 
+
+We consider displacement control of a PAM actuated through a proportional pressure regulator. At time step k, the control input uk ∈ R is the voltage command supplied to the regulator, and the measured output yk ∈ R is the axial displacement of the PAM. We represent the dynamics by the discrete-time system 
+
+xk+1 = f (xk, u k), yk = g(xk),
+
+where xk ∈ Rn denotes the state. An explicit physical model is unavailable, and model identification and control rely only on valve-command voltages and measured displacements. Given a displacement reference (rk)k∈N0 , our objective is to achieve accurate tracking while limiting changes in the valve-command voltage and satisfying the input constraints 
+
+u ≤ uk ≤ u. To this end, we seek an input–output predictor learned from recorded data and a predictive controller that uses this predictor. 
+
+B. Input–Output Koopman Modeling 
+
+To learn a mathematical model from data, we make use of Koopman operator theory. For a fixed input u, the Koopman operator Ku acts on observable functions ψ : Rn → R, or observables for short, through the identity 
+
+(Kuψ)( x) := ψ(f (x, u )) .
+
+This identity defines the Koopman operator as a linear operator acting on the infinite-dimensional space of observ-ables [29]. For modeling and control purposes, the action of the Koopman operator can be approximated from data over a finite-dimensional subspace of observables, defined as the span of a set of observables {ψ1, . . . , ψ N }.The lifting maps the state to zk := Ψ( xk), where Ψ( x) := [ψ1(x), . . . , ψ N (x)] ⊤. We choose the observables to admit linear output reconstruction yk = Cz k, with C ∈ R1×N ,and consider two structured approximations of the controlled lifted dynamics. These differ in how the input enters the lifted dynamics. A popular choice is the linear Koopman model 
+
+zk+1 ≈ Klin (zk, u k) := Az k + Bu k, (1) where A ∈ RN ×N and B ∈ RN ×1 are the model matrices. To allow for state-dependent input effects, we also consider the bilinear Koopman model 
+
+zk+1 ≈ Kbil (zk, u k) := ( A0 + ukA1) zk, (2) where A0, A 1 ∈ RN ×N are the model matrices. Motivated by delay embedding results for forced sys-tems [30, Theorem 3.4], we use a finite input–output history as a state surrogate ˜x. At time step k, the delay embedding consists of the h + 1 most recent output measurements and the h preceding inputs: 
+
+˜xk := ( yk−h, . . . , y k, u k−h, . . . , u k−1) ∈ R2h+1 .
+
+Henceforth, we consider observables ψ1(˜ x), . . . , ψ N (˜ x) de-fined on the delay embedding space and a corresponding lifting. Moreover, we fix ψ1(˜ xk) = 1 (preserved by the dynamics) to allow for offsets and ψ2(˜ xk) = yk (up to scaling) to obtain the output reconstruction matrix C =[0 , 1, 0, . . . , 0] .To learn a compact lifting, we parameterize the trainable part of the lifting by a neural network and learn its parameters jointly with the model matrices. The training procedure described below is based on [31]. Let Ψθ : R2h+1 → RN be the resulting lifting function, with θ denoting the neural network parameters, and let 𝑦 𝑘+𝑆|𝑘           
+
+> ^
+> 𝑢 0𝑢 𝑘−ℎ −1 𝑢 𝑘−1 𝑢 𝑘 𝑢 𝜏−1
+> 𝑦 0𝑦 𝑘−ℎ 𝑦 𝑘−1 𝑦 𝑘 𝑦 𝑘+1 𝑦 𝑘+𝑆 𝑦 𝜏
+> 𝑢 𝑘+𝑆−1
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+··· 
+
+> 𝑢 𝑘−ℎ
+> 𝑦 𝑘−ℎ −1
+
+𝐾 𝛹 𝜃  𝐾 𝑧 𝑘|𝑘  𝑧 𝑘+1|𝑘  𝑧 𝑘+𝑆|𝑘 
+
+𝐶  𝐶  
+
+> 𝑦 𝑘+1|𝑘
+> ^Loss
+
+Fig. 2: Illustration of Koopman model training for one input–output sequence. The learned lifting Ψθ maps the input–output history (the delay embedding ˜xk) to the initial lifted state zk|k. The Koopman model K propagates this state over S steps using recorded control inputs. Predicted outputs ˆyk+i|k = Cz k+i|k are compared with measured outputs yk+i, i ∈ [1 : S],to compute the mean squared prediction loss used to jointly optimize the neural network parameters and model matrices. an input–output trajectory (u0, . . . , u τ −1), (y0, . . . , y τ ) be given. We extract all M = τ −h−S +1 prediction sequences of length S with starting times k ∈ [h : τ − S]. Each model is initialized from the history ˜xk and predicts the subsequent 
+
+S outputs. We jointly optimize the lifting parameters θ and the model matrices by minimizing the mean squared output prediction loss: 
+
+min 1
+
+M S  
+
+> τ−S
+
+∑︂ 
+
+> k=hS
+
+∑︂ 
+
+> i=1
+
+(yk+i − ˆyk+i|k)2
+
+s.t. ∀ k ∈ [h : τ − S], i ∈ [1 : S] : 
+
+zk|k = Ψ θ (˜ xk),zk+i|k = K(zk+i−1|k, u k+i−1),
+
+ˆyk+i|k = Cz k+i|k.
+
+Here, K denotes either the linear model Klin or the bilinear model Kbil . The optimized model matrices are (A, B ) and 
+
+(A0, A 1), respectively. The training objective reflects the intended use of the model for multistep output prediction. Consistency between predicted lifted states and lifted mea-surement histories is not enforced explicitly, but enters the objective only through its effect on the predicted outputs. We solve this problem using gradient-based optimization. The procedure for one sequence is illustrated in Figure 2. 
+
+C. Koopman-Based Predictive Control 
+
+We use an MPC scheme based on the learned Koopman predictor, termed Koopman-based predictive control (KPC). At every time step k, KPC optimizes the input sequence 
+
+(uk+i−1|k)i∈[1: H] over a prediction horizon of H steps, given the delay embedding ˜xk and the reference segment 
+
+(rk+i)i∈[1: H]:
+
+min 
+
+> H
+
+∑︂ 
+
+> i=1
+
+[︂ 
+
+(rk+i − ˆyk+i|k)2 + β(uk+i−1|k − uk+i−2|k)2]︂ 
+
+s.t. ∀i ∈ [1 : H] : 
+
+uk−1|k = uk−1, zk|k = Ψ θ (˜ xk),zk+i|k = K(zk+i−1|k, u k+i−1|k),
+
+ˆyk+i|k = Cz k+i|k, u ≤ uk+i−1|k ≤ u. 
+
+(3) Here, uk−1 denotes the previously applied input, and β > 0
+
+weights the input-change penalty. The first optimized input is applied as uk := uk|k. At the next time step, the history is updated with the new measurement and applied input, and the optimization is repeated. The structure of (3) depends on the chosen predictor. With the linear Koopman model, it is a convex quadratic program (QP) [24]. With the bilinear model, the products of lifted states and inputs generally make the problem noncon-vex. At each control update at time step k, we approximately solve the bilinear MPC problem by successive linearization, yielding a sequence of convex QPs as follows. To construct the local QP at iteration j, we roll out the bilinear model from zk|k using a nominal input sequence 
+
+(¯ u(j)
+
+> k+i−1|k
+
+)i∈[1: H], obtaining the nominal state sequence 
+
+(¯ z(j)
+
+> k+i|k
+
+)i∈[0: H]. Linearizing with respect to both the lifted state and the input, as in [25], gives 
+
+zk+i|k =(︂ A0 + ¯ u(j)
+
+> k+i−1|k
+
+A1)︂ zk+i−1|k
+
++ A1 ¯z(j)
+
+> k+i−1|k
+
+(︂ uk+i−1|k − ¯u(j)
+
+> k+i−1|k
+
+)︂ ,
+
+for i ∈ [1 : H]. Substituting these affine dynamics into (3) yields a QP with the original cost and voltage bounds. We additionally constrain the inputs to remain close to the nominal sequence: 
+
+|uk+i−1|k − ¯u(j)
+
+> k+i−1|k
+
+| ≤ δ, i ∈ [1 : H],
+
+where δ > 0 is the input trust-region radius. The optimized inputs become the nominal sequence for the next iteration, and the bilinear model is rolled out and linearized again. We perform up to a prescribed number of iterations, initializing subsequent control updates by shifting the previously optimized input sequence. For both the linear controller and the local bilinear QPs, the lifted states are eliminated through the affine prediction equations, leaving only the planned inputs as optimization variables. III. E XPERIMENTAL RESULTS 
+
+We first describe the experimental setup and data collection and then compare the prediction performance of the linear Fig. 3: Experimental setup for PAM displacement control, showing the PAM mounted in a guided carriage, the displace-ment sensor, the proportional pressure regulator, the power supply, and the NI myRIO interface. and bilinear Koopman models. Afterwards, we evaluate the resulting KPC schemes for tracking a displacement reference on the real PAM. The reported results are based on individual training and tracking runs. 
+
+A. Experimental Setup 
+
+The experimental setup, shown in Figure 3, is based on the PAM test bench described in [5]. The PAM itself is a Festo DMSP-10-250 RM-CM with a nominal length of 250 mm and a diameter of 10 mm. For efficient operation, contrac-tions of up to 22.5 mm are recommended. A guided carriage constrains the moving end to maintain axial alignment during contraction and elongation. Displacement is measured using a Burster 8713-100 potentiometric sensor with a measuring range of 100 mm and a resolution of 0.01 mm. A Festo VPPE proportional pressure regulator accepts a 0–10 V analog command and provides an output pressure of 0.06–6 bar. Sensor acquisition and valve actuation are handled by an NI myRIO-1900. A LabVIEW virtual instrument on the host PC relays measurement data and control commands between the myRIO and a Python control application running on a second PC via UDP. Before each control update, the Python runtime applies a median filter to up to five displacement-sensor voltage samples received within the preceding 5 ms. The filtered voltage is converted to displacement using an affine calibration. The linear KPC quadratic program is formulated in CVXPY [32], [33] and solved using CLARA-BEL [34]. For bilinear KPC, the local quadratic programs are assembled directly and solved through CLARABEL’s native Python interface. 
+
+B. Model Identification 
+
+To train the Koopman models, we collect 15 min of data from the PAM with varying control inputs. The collection procedure alternates every 10 s between random steps and frequency-swept sinusoids, as depicted in Figure 4. Step voltages and holding times are sampled uniformly from 0– 7.2 V and 0.1–5 s, respectively. Sinusoidal amplitudes are sampled uniformly from 0.2–3.6 V, and frequencies vary linearly between two randomly selected endpoints in the 0246         
+
+> u [V]
+> Random steps Sine 0.0 2.5 5.0 7.5 10.0 12.5 15.0 17.5 20.0
+> Time (s)
+> 0510 15
+> y [mm]
+
+Fig. 4: First 20 s of collected training data. Random input steps and sine waves alternate for 15 min. range 0.1–2 Hz. Offsets are chosen to keep the voltage within the admissible range. We use data sampled at 50 Hz, matching the modeling and control frequency. The first 70 % of the data are used for training and the remaining 30 % for evaluation. Input voltage and output displacement are independently min–max scaled using extrema computed from the training data, mapping their training ranges to [0 , 1] . The same transformations are applied to the evaluation data without clipping. Predictions are transformed back to physical units for evaluation. We use a delay history with h = 10 and compute the loss over prediction sequences of length S = 50 . The history encoder is a multilayer perceptron with two hidden layers of width 64 and tanh activations, followed by a linear output layer producing ten learned coordinates. Together with the constant and measured-output coordinates, this gives a lifted-state dimension of N = 12 .Training is implemented in JAX [35] using automatic dif-ferentiation and just-in-time compilation. We use Adam [36] with a fixed learning rate of 10 −3, β1 = 0 .9, β2 = 0 .999 ,and ϵ = 10 −8. Training windows are shuffled each epoch and grouped into minibatches of 64, and gradients are clipped to a global norm of 5. Training runs for 200 epochs on a MacBook Pro with an Apple M4 Max chip and takes 47.2 s for the linear and 64.7 s for the bilinear Koopman model. We evaluate prediction accuracy over a horizon of H steps using Mv = 13 401 initial delay embeddings from measured input–output histories. Starting from each embedding, we propagate the model over H steps using recorded inputs. The trajectory root-mean-square error (RMSE) for prediction horizon H is 
+
+RMSE = 
+
+⌜⃓⃓ ⎷ 1
+
+MvH 
+
+> h+Mv−1
+
+∑︂ 
+
+> k=hH
+
+∑︂ 
+
+> i=1
+
+(yk+i − ˆyk+i|k)2.
+
+Here, yk+i denotes the measured output from the evaluation data corresponding to the ith prediction from the initial delay embedding ˜xk. The same initial delay embeddings are used for H ∈ { 1, 30 , 100 }, with results reported in Table I. For single-step prediction ( H = 1 ), the error of the bilinear TABLE I: Prediction accuracy and training time of Koopman models.                
+
+> Koopman model Trajectory RMSE [mm] Training [s]
+> H= 1 H= 30 H= 100
+> Linear 0.156 0.920 1.281 47.2 Bilinear 0.106 0.435 0.599 64.7
+
+model is around 30 % lower than for the linear one. For longer prediction horizons of H = 30 (0.6 s) and H = 100 
+
+(2 s), this reduction increases to around 50 %. The bilinear model achieves lower prediction RMSE across all evaluated horizons. 
+
+C. Reference Tracking 
+
+For accurate and smooth tracking, we choose β = 50 in the KPC cost function (3) and use a horizon of H = 30 . The input bounds are u = 0 V and u = 7 .2 V . For bilinear KPC, we use an input trust-region radius of δ = 0 .5 V and perform at most three successive linearization iterations per control update, with early termination upon numerical convergence of the input sequence. Both KPC schemes ran on a laptop with an Intel Core i7-1185G7 CPU, with solving times below 10 ms. We compare the linear and bilinear KPC schemes with a PI controller using a proportional gain of Kp = 0 .65 V /mm 
+
+and an integral gain of Ki = 2 .0 V /(mm s) . The gains were selected from step-tracking experiments between 10 mm and 12 mm. Several candidates performed similarly; the chosen gains combined low RMSE with favorable overshoot, settling time, and input variation. All controllers operate at 50 Hz and use the same voltage bounds. The PI controller includes anti-windup through conditional integration [37]. We evaluate the tracking performance on a randomly generated reference in terms of accuracy, measured by the RMSE, and control smoothness, measured by the input total variation (TV) over the sequence (uk)k∈[0: l−1] :
+
+TV = 
+
+> l−1
+
+∑︂ 
+
+> k=1
+
+|uk − uk−1|.
+
+The 60 s reference is a B-spline of degree 3 generated by sampling 60 control points uniformly at random between 0 mm and 25 mm. To reduce the influence of different initial states and startup transients, we exclude the first 5 s of each run when computing RMSE and TV. Table II summarizes the metrics computed over the re-maining approximately 55 s, while Figure 5 shows the interval from 5 s to 15 s. The PI controller lags behind the reference and, hence, achieves the highest RMSE of 0.653 mm. At the same time, large input fluctuations that are clearly visible in Figure 5 cause the highest TV. Both KPC schemes yield comparable TV values, consistent with their shared objective function. Compared with PI, linear and bilinear KPC reduce the tracking RMSE by factors of approximately two and three, respectively. Bilinear KPC 10 15 20     
+
+> y [mm]
+> −1 01
+> e [mm]
+> 6810 12 14
+> Time [s]
+> 246
+> u [V]
+> Reference PI Linear KPC Bilinear KPC
+
+Fig. 5: Displacement tracking from 5 s to 15 s for PI, linear KPC, and bilinear KPC. Top: measured displacement y and reference r. Middle: tracking error e = r −y. Bottom: valve-command voltage u.TABLE II: Reference tracking evaluation.         
+
+> Controller RMSE [mm] TV [V] PI 0.653 128.3 Linear KPC 0.317 75.4 Bilinear KPC 0.208 76.8
+
+further reduces RMSE by approximately 34 % relative to linear KPC. The reduced tracking lag of the KPC schemes suggests that reference preview and model-based prediction help anticipate changes in the desired displacement. The additional improvement with bilinear KPC is consistent with its more accurate predictions. IV. C ONCLUSION 
+
+This paper presented a data-driven Koopman-based predic-tive control (KPC) approach for PAM displacement tracking using valve-command and displacement measurements. Ex-periments showed that the bilinear Koopman model achieved lower prediction errors than the linear model. Both resulting controllers improved tracking accuracy and reduced input variation compared with a PI controller, with bilinear KPC achieving the lowest tracking error. These results suggest that neural-network-based Koopman modeling is suitable for learning predictive models for con-trol of a PAM from input–output data. Future work will investigate whether more expressive Koopman models can further improve prediction and control performance, and whether online adaptation can account for modeling errors and changing operating conditions. ACKNOWLEDGMENT 
+
+The authors used OpenAI Codex to assist with manuscript writing and editing, code development, and figure prepara-tion. All AI-assisted content was reviewed and verified by the authors, who take full responsibility for the final manuscript. REFERENCES [1] F. Daerden and D. Lefeber, “Pneumatic artificial muscles: Actuators for robotics and automation,” European Journal of Mechanical and Environmental Engineering , vol. 47, no. 1, pp. 11–21, 2002. [2] Q. Liu, J. Zuo, C. Zhu, and S. Q. Xie, “Design and control of soft rehabilitation robots actuated by pneumatic muscles: State of the art,” 
+
+Future Generation Computer Systems , vol. 113, pp. 620–634, Dec. 2020. [3] B. Tondu, “Modelling of the McKibben artificial muscle: A review,” 
+
+Journal of Intelligent Material Systems and Structures , vol. 23, no. 3, pp. 225–253, Feb. 2012. [4] D. A. Haggerty, M. J. Banks, E. Kamenar, A. B. Cao, P. C. Curtis, I. Mezi´ c, and E. W. Hawkes, “Control of soft robots with inertial dynamics,” Science Robotics , vol. 8, no. 81, p. eadd6864, 2023. [5] T. Bazina, L. Kopajti´ c, E. Kamenar, and G. Gregov, “Data-driven po-sition control of a McKibben pneumatic artificial muscle: Simulation and experimental validation of PID and LQI controllers,” Actuators ,vol. 15, no. 9, p. 484, Sep. 2026. [6] G. Andrikopoulos, G. Nikolakopoulos, and S. Manesis, “Pneumatic artificial muscles: A switching model predictive control approach,” 
+
+Control Engineering Practice , vol. 21, no. 12, pp. 1653–1664, Dec. 2013. [7] D. F. Brown and S. Q. Xie, “Model predictive control with optimal modelling for pneumatic artificial muscle in rehabilitation robotics: Confirmation of validity though preliminary testing,” Biomimetics ,vol. 10, no. 4, p. 208, Apr. 2025. [8] R. Str¨ asser, K. Worthmann, I. Mezi´ c, J. Berberich, M. Schaller, and F. Allg¨ ower, “An overview of Koopman-based control: From error bounds to closed-loop guarantees,” Annual Reviews in Control , vol. 61, p. 101035, 2026. [9] I. Mezi´ c, J. Cort´ es, K. Worthmann, M. Lazar, and A. Lederer, “Koopman operator theory: Fundamentals, control, and applications,” in Proceedings of the 65th IEEE Conference on Decision and Control ,2026, preprint arXiv:2607.01819. [10] I. Mezi´ c, “Spectral properties of dynamical systems, model reduction and decompositions,” Nonlinear Dynamics , vol. 41, no. 1–3, pp. 309– 325, Aug. 2005. [11] C. W. Rowley, I. Mezi´ c, S. Bagheri, P. Schlatter, and D. S. Henningson, “Spectral analysis of nonlinear flows,” Journal of Fluid Mechanics ,vol. 641, pp. 115–127, Dec. 2009. [12] M. O. Williams, M. S. Hemati, S. T. M. Dawson, I. G. Kevrekidis, and C. W. Rowley, “Extending data-driven Koopman analysis to actuated systems,” IFAC-PapersOnLine , vol. 49, no. 18, pp. 704–709, Jan. 2016. [13] J. L. Proctor, S. L. Brunton, and J. N. Kutz, “Dynamic mode decomposition with control,” SIAM Journal on Applied Dynamical Systems , vol. 15, no. 1, pp. 142–161, Jan. 2016. [14] J. Heeg and K. Worthmann, “Limitations of LTI Koopman modeling for nonlinear control systems,” IEEE Control Systems Letters , vol. 10, pp. 1279–1284, 2026. [15] A. Surana, “Koopman operator based observer synthesis for control-affine nonlinear systems,” in 2016 IEEE 55th Conference on Decision and Control (CDC) , Dec. 2016, pp. 6492–6499. [16] D. Bruder, X. Fu, and R. Vasudevan, “Advantages of bilinear Koopman realizations for the modeling and control of systems with unknown dynamics,” IEEE Robotics and Automation Letters , vol. 6, no. 3, pp. 4369–4376, 2021. [17] R. Str¨ asser, J. Berberich, M. Schaller, K. Worthmann, and F. Allg¨ ower, “Koopman meets input-output data: Data-driven output-feedback control of nonlinear systems with closed-loop guarantees,” 2026, arXiv:2606.07758. [18] N. Takeishi, Y. Kawahara, and T. Yairi, “Learning Koopman invariant subspaces for dynamic mode decomposition,” in Advances in Neural Information Processing Systems , vol. 30. Curran Associates, Inc., 2017, pp. 1130–1140. [19] B. Lusch, J. N. Kutz, and S. L. Brunton, “Deep learning for universal linear embeddings of nonlinear dynamics,” Nature Communications ,vol. 9, no. 1, p. 4950, Nov. 2018. [20] Q. Li, F. Dietrich, E. M. Bollt, and I. G. Kevrekidis, “Extended dynamic mode decomposition with dictionary learning: A data-driven adaptive spectral decomposition of the Koopman operator,” Chaos: An Interdisciplinary Journal of Nonlinear Science , vol. 27, no. 10, p. 103111, Oct. 2017. [21] E. Yeung, S. Kundu, and N. Hodas, “Learning deep neural network representations for Koopman operators of nonlinear dynamical sys-tems,” in 2019 American Control Conference (ACC) , Jul. 2019, pp. 4832–4839. [22] Y. Guo, M. Korda, I. G. Kevrekidis, and Q. Li, “Learning parametric Koopman decompositions for prediction and control,” SIAM Journal on Applied Dynamical Systems , vol. 24, no. 1, pp. 744–781, Mar. 2025. [23] S. Otto, S. Peitz, and C. Rowley, “Learning bilinear models of actuated Koopman generators from partially observed trajectories,” 
+
+SIAM Journal on Applied Dynamical Systems , vol. 23, no. 1, pp. 885– 923, Mar. 2024. [24] M. Korda and I. Mezi´ c, “Linear predictors for nonlinear dynamical systems: Koopman operator meets model predictive control,” Auto-matica , vol. 93, pp. 149–160, Jul. 2018. [25] C. Folkestad and J. W. Burdick, “Koopman NMPC: Koopman-based learning and nonlinear model predictive control of control-affine systems,” in 2021 IEEE International Conference on Robotics and Automation (ICRA) , May 2021, pp. 7350–7356. [26] M. Kanai and M. Yamakita, “Linear model predictive control with lifted bilinear models by Koopman-based approach,” SICE Journal of Control, Measurement, and System Integration , vol. 15, no. 2, pp. 162–171, Aug. 2022. [27] I. Schimperna, K. Worthmann, M. Schaller, L. Bold, and L. Magni, “Data-driven model predictive control: Asymptotic stability despite approximation errors exemplified in the Koopman framework,” Auto-matica , vol. 193, p. 113203, Nov. 2026. [28] T. de Jong and M. Lazar, “Tube MPC for bilinear Koopman models using robust control contraction metrics,” Jul. 2026, arXiv:2607.29538. [29] M. Haseli, I. Mezi´ c, and J. Cort´ es, “Two roads to Koopman operator theory for control: Infinite input sequences and operator families,” 2025, arXiv:2510.15166. [30] J. Stark, “Delay embeddings for forced systems. I. Deterministic forcing,” Journal of Nonlinear Science , vol. 9, no. 3, pp. 255–332, Jun. 1999. [31] G. I. Beintema, M. Schoukens, and R. T´ oth, “Deep subspace encoders for nonlinear system identification,” Automatica , vol. 156, p. 111210, Oct. 2023. [32] S. Diamond and S. Boyd, “CVXPY: A Python-embedded modeling language for convex optimization,” Journal of Machine Learning Research , vol. 17, no. 83, pp. 1–5, 2016. [33] A. Agrawal, R. Verschueren, S. Diamond, and S. Boyd, “A rewriting system for convex optimization problems,” Journal of Control and Decision , vol. 5, no. 1, pp. 42–60, 2018. [34] P. J. Goulart and Y. Chen, “Clarabel: An interior-point solver for conic programs with quadratic objectives,” 2024, arXiv:2405.12762. [35] J. Bradbury, R. Frostig, P. Hawkins, M. J. Johnson, Y. Katariya, C. Leary, D. Maclaurin, G. Necula, A. Paszke, J. VanderPlas, S. Wanderman-Milne, and Q. Zhang, “JAX: Composable transformations of Python+NumPy programs,” 2018. [Online]. Available: http://github.com/jax-ml/jax [36] D. P. Kingma and J. Ba, “Adam: A method for stochastic optimiza-tion,” in Proceedings of the 3rd International Conference on Learning Representations (ICLR) , 2015. [37] K. J. ˚ Astr¨ om and L. Rundqwist, “Integrator windup and how to avoid it,” in 1989 American Control Conference , Jun. 1989, pp. 1693–1698.
