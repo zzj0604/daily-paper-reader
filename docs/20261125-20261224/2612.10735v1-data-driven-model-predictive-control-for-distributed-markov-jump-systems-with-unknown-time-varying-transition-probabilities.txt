@@ -1,0 +1,1084 @@
+Title: Data-Driven Model Predictive Control for Distributed Markov Jump Systems with Unknown Time-Varying Transition Probabilities
+
+URL Source: https://arxiv.org/pdf/2612.10735v1
+
+Published Time: Fri, 11 Dec 2026 17:25:52 GMT
+
+Number of Pages: 9
+
+Markdown Content:
+# Data-Driven Model Predictive Control for Distributed Markov Jump Systems with Unknown Time-Varying Transition Probabilities 
+
+Masaki Yanai, Kenji Fujimoto and Ichiro Maruta 
+
+Abstract — This paper proposes a data-driven model pre-dictive control (MPC) method for distributed Markov jump systems with unknown piecewise-constant transition probability matrices. The transition probabilities are estimated online using recent mode-transition data, and a mode-dependent state-feedback controller is designed through a linear matrix inequality (LMI) optimization problem based on the estimated uncertainty polytope. To account for a temporary mismatch be-tween the estimated uncertainty polytope and the true transition probability matrix after switching, an average dwell time (ADT) condition is imposed to limit the average switching frequency. This condition ensures that the Lyapunov function decreases sufficiently outside the mismatch periods to compensate for its possible increase during those periods. Under this condition, the online MPC problem is proved to be probabilistically recursively feasible, and the closed-loop system is shown to be stochastically stable. A finite upper bound on the weighted cost function is also derived, and numerical examples demonstrate the effectiveness of the proposed method. 
+
+I. Introduction Distributed networked control systems consist of multiple interacting subsystems whose local controllers use infor-mation received from neighboring subsystems through a network [1], [2]. Representative applications include mobile robot networks [3], unmanned vehicle formations [4], and satellite constellations [5]. In such systems, the network structure is not always fixed. Packet losses, obstacles, limited communication ranges, and wireless interference may cause communication links to fail or reconnect [6]. The resulting topology variations affect the information available to each local controller, potentially degrading closed-loop stability and control performance. To address these issues, model predictive control (MPC) has attracted considerable attention. MPC is an effective control framework that can explicitly account for system constraints within an online optimization problem [7]. By repeatedly solving the optimization problem based on the current state, MPC can adapt the control law to the current condition. These features make MPC suitable for distributed networked control systems with time-varying interconnec-tions. For networked control systems with switching topologies, average dwell time (ADT)-based methods have been devel-oped to guarantee stability under switching signals satisfying                       
+
+> This work was not supported by any organization M. Yanai, K. Fujimoto, and I. Maruta are with Graduate School of Aeronautics and Astronautics, Graduate School of Engineering, Kyoto University, Kyoto-shi, Kyoto, 615-8540, Japan
+
+yanai.masaki.25t@st.kyoto-u.ac.jp, fujimoto.kenji.7s@kyoto-u.ac.jp, maruta@kuaero.kyoto-u.ac.jp 
+
+a prescribed ADT condition [8], [9]. These methods repre-sent topology changes using exogenous switching signals. The ADT condition specifies a sufficient lower bound on the average dwell time, thereby limiting the number of switches over a given time interval and guaranteeing closed-loop stability. Therefore, the controllers must be robust against all switching sequences satisfying the ADT condition. This requirement may restrict the feasible set of controller gains and lead to conservative control performance. In many practical networked control systems, however, topology changes occur stochastically. When the conditional probability distribution of the next network structure depends only on the current structure, Markov jump systems provide a natural framework for modeling stochastic variations [10]. In this framework, each network structure is represented as a mode, and the transitions among the modes are character-ized by a transition probability (TP) matrix. Many existing controller-design methods for Markov jump systems assume that the TP matrix is known or that its uncertainty is time-invariant [11], [12], [13]. In practical applications, however, the transition probabilities are often unknown and may vary with the operating environment. When environmental conditions remain approximately unchanged over a certain period and undergo occasional changes, these variations can be reasonably represented by a piecewise-constant TP matrix [14]. Previous work by the first author and coauthors [15] modeled changes in the network structure using an exogenous switching signal and proposed an event-triggered distributed control method under an ADT condition. However, the prob-abilistic transition mechanism among the network topologies was not explicitly considered. In this paper, we propose a data-driven MPC method for networked control systems with unknown piecewise-constant TP matrices. Unlike the framework in [15], the topology-switching process is modeled as a Markov chain. The transi-tion probabilities are estimated online from observed mode-transition data, and the estimates are used to construct an un-certainty polytope. At each time, mode-dependent distributed state-feedback gains are calculated by solving a linear matrix inequality (LMI) optimization problem over the vertices of the uncertainty polytope. Immediately after a change in the active TP matrix, the observation window may contain data generated under both the previous and current TP matrices because it still includes mode-transition data collected before the change. Consequently, the estimated uncertainty polytope may temporarily fail to contain the active TP matrix, and the online optimization problem may become infeasible. To arXiv:2612.10735v1 [eess.SY] 7 Dec 2026 address this issue, we derive a sufficient condition on the ADT of the TP matrix switching signal for stochastic stability of the closed-loop system. The condition provides a lower bound on the ADT such that the expected decrease in the Lyapunov function outside the mismatch period compensates for its possible increase during the mismatch period. Under this condition, the closed-loop system is shown to be stochas-tically stable, and the proposed method is probabilistically recursively feasible. In addition, a finite upper bound on the weighted cost function is derived. The remainder of this paper is organized as follows. First, the problem setting and the data-driven construction of the uncertainty polytope are introduced. Next, the MPC problem is formulated, and the LMI-based controller design is derived. Then, stochastic stability, probabilistic recursive feasibility, and the boundedness of the weighted cost function are analyzed. Finally, numerical examples are presented to demonstrate the effectiveness of the proposed method. 
+
+Notation: Denote by R the set of real numbers. Denote by 
+
+𝐼 𝑛 and 0 𝑚 ×𝑛 the 𝑛 ×𝑛 identity matrix and the 𝑚 ×𝑛 zero matrix, respectively. Instead of 𝐼 𝑛 and 0 𝑚 ×𝑛 , the symbols 𝐼 and 0 are sometimes used, respectively. For a matrix 𝑀 , denote by 𝑀 ⊤
+
+the transpose of 𝑀 . Denote by 𝑀 ≻ 0 (𝑀 ⪰ 0) that 𝑀 is positive definite (positive semidefinite). Denote by 𝜆 max (𝑀 )
+
+and 𝜆 min (𝑀 ) the maximum and minimum eigenvalues of a matrix 𝑀 , respectively. For matrices 𝑀 ≻ 0 and 𝑁 ≻ 0, denote by 𝜆 max (𝑀, 𝑁 ) the maximum generalized eigenvalue of the matrix pair (𝑀, 𝑁 ). For a vector 𝑥 , denote by ∥𝑥 ∥
+
+the Euclidean norm of 𝑥 . For a vector 𝑥 and a matrix 𝑀 ,define ∥𝑥 ∥2 
+
+> 𝑀
+
+:= 𝑥 ⊤ 𝑀𝑥 . Denote by E[·] the expectation and by 
+
+P(·) the probability of an event. For matrices/vectors/scalars 
+
+𝐴 1, 𝐴 2, . . . , 𝐴 𝑛 , denote by block-diag {𝐴 1, 𝐴 2, . . . , 𝐴 𝑛 } the block diagonal matrix. The symmetric matrix 
+
+𝐴 𝐵 ⊤
+
+𝐵 𝐶 
+
+
+
+is denoted by 
+
+𝐴 ∗
+
+𝐵 𝐶 
+
+
+
+.
+
+II. Problem Setting We consider a distributed networked control system with switching topologies. The basic interconnection structure fol-lows the framework in [8]. In the existing framework, changes in the network structure are represented by an exogenous switching signal, whereas the probabilistic transition mech-anism among network structures is not explicitly modeled. To capture stochastic topology variations, the probability distribution of the network structure at the next time is modeled as depending only on the current network mode. The network mode 𝑟 𝑡 ∈ M = {1, 2, . . . , 𝑀 } evolves according to a Markov chain, and the resulting networked control system is represented as a Markov jump system. The associated TP matrix is assumed to be unknown and piecewise-constant. The network structure is represented by a directed graph 
+
+G( 𝑟 𝑡 ) = (S , E ( 𝑟 𝑡 )) , where S = {1, 2, . . . , 𝑁 } is the set of subsystem nodes and E ( 𝑟 𝑡 ) ⊆ S × S is the set of directed links representing information transmission. Each subsystem is equipped with a local controller that calculates its control input. At each time, a supervisory controller determines the feedback gains used by the local controllers, as described in the next section. The local plant is given by 
+
+𝑥 𝑖,𝑡 +1 = 𝐴 𝑖𝑖 𝑥 𝑖,𝑡 +∑︁ 
+
+> 𝑗 ≠𝑖
+
+𝑐 𝑖 𝑗 (𝑟 𝑡 ) 𝐴 𝑖 𝑗 𝑥 𝑗,𝑡 + 𝐵 𝑖 𝑢 𝑖,𝑡 ,
+
+where 𝑥 𝑖,𝑡 ∈ R𝑛 𝑖 is the state of local plant 𝑃 𝑖 , and 𝑢 𝑖,𝑡 ∈ R𝑚 𝑖 
+
+is its control input. The coefficient matrices 𝐴 𝑖𝑖 ∈ R𝑛 𝑖 ×𝑛 𝑖 ,
+
+𝐴 𝑖 𝑗 ∈ R𝑛 𝑖 ×𝑛 𝑗 , and 𝐵 𝑖 ∈ R𝑛 𝑖 ×𝑚 𝑖 are given in advance. The variable 𝑐 𝑖 𝑗 (𝑟 𝑡 ) = 1 if the interconnection from subsystem 𝑗 
+
+to subsystem 𝑖 is active under the mode 𝑟 𝑡 , and 𝑐 𝑖 𝑗 (𝑟 𝑡 ) = 0otherwise. When 𝑟 𝑡 = 𝑝 , the entire system is given by 
+
+𝑥 𝑡 +1 = 𝐴 ( 𝑝 )𝑥 𝑡 + 𝐵𝑢 𝑡 , (1) where 𝑥 𝑡 = [𝑥 ⊤ 
+
+> 1,𝑡
+
+, 𝑥 ⊤ 
+
+> 2,𝑡
+
+, . . . , 𝑥 ⊤ 
+
+> 𝑁 ,𝑡
+
+]⊤ ∈ R𝑛 (𝑛 = Í𝑁 𝑖 =1 𝑛 𝑖 ), 𝑢 𝑡 =
+
+[𝑢 ⊤ 
+
+> 1,𝑡
+
+, 𝑢 ⊤ 
+
+> 2,𝑡
+
+, . . . , 𝑢 ⊤ 
+
+> 𝑁 ,𝑡
+
+]⊤ ∈ R𝑚 (𝑚 = Í𝑁 𝑖 =1 𝑚 𝑖 ), 𝐵 =
+
+block-diag (𝐵 1, 𝐵 2, . . . , 𝐵 𝑁 ), and                                     
+
+> 𝐴 (𝑝 )=
+> 
+> 𝐴 11 𝑐 12 (𝑝 )𝐴 12 · · · 𝑐 1𝑁 (𝑝 )𝐴 1𝑁
+> 𝑐 21 (𝑝 )𝐴 21 𝐴 22 · · · 𝑐 2𝑁 (𝑝 )𝐴 2𝑁
+> ....... . ....𝑐 𝑁 1(𝑝 )𝐴 𝑁 1𝑐 𝑁 2(𝑝 )𝐴 𝑁 2· · · 𝐴 𝑁 𝑁
+> 
+> .
+
+Let 𝜋 𝑝𝑞,𝑡 denote the transition probability from mode 𝑝 at time 𝑡 to mode 𝑞 at time 𝑡 + 1. Then, the TP matrix Π𝑡 =
+
+[𝜋 𝑝𝑞,𝑡 ] ∈ R𝑀 ×𝑀 satisfies 
+
+𝜋 𝑝𝑞,𝑡 ≥ 0,
+
+> 𝑀
+
+∑︁ 
+
+> 𝑞 =1
+
+𝜋 𝑝𝑞,𝑡 = 1 (∀ 𝑝 ∈ M) .
+
+Based on [14], we assume that the true TP matrix Π𝑡 is unknown and piecewise-constant. Its switching is represented by an unknown piecewise-constant signal 𝜎 𝑡 , whose value changes whenever Π𝑡 changes. The network mode 𝑟 𝑡 is observable, whereas neither Π𝑡 nor 𝜎 𝑡 is directly observable by the controller. Stochastic stability of the closed-loop system and the ADT of the TP matrix switching signal 𝜎 𝑡 are defined as follows. 
+
+Definition 1: ([16]) For any initial condition 𝑥 0 ∈ R𝑛 , initial mode 𝑟 0 ∈ M , and initial value 𝜎 0, the closed-loop system is stochastically stable if 
+
+E
+
+" ∞∑︁ 
+
+> 𝑡 =0
+
+∥𝑥 𝑡 ∥2 𝑥 0, 𝑟 0, 𝜎 0
+
+#
+
+< ∞
+
+holds. 
+
+Definition 2: ([9]) For the TP matrix switching signal 𝜎 𝑡 
+
+and any 𝑡 𝑏 > 𝑡 𝑎 ≥ 0, let 𝑁 𝜎 (𝑡 𝑎 , 𝑡 𝑏 ) denote the number of switches of 𝜎 𝑡 over the interval [𝑡 𝑎 , 𝑡 𝑏 ]. The scalars 𝑁 0 and 
+
+𝜏 𝜎 are called the chatter bound and average dwell time (ADT), respectively, if 𝑁 𝜎 (𝑡 𝑎 , 𝑡 𝑏 ) ≤ 𝑁 0 +( 𝑡 𝑏 −𝑡 𝑎 )/ 𝜏 𝜎 holds for 𝜏 𝜎 > 0and 𝑁 0 ≥ 0. For simplicity, we set 𝑁 0 = 0 throughout this paper. In networked systems such as mobile robot networks, the transition probabilities of the communication modes may vary with changes in the operating environment. In the applications considered in this paper, these environmental variations are assumed to occur on a slower time scale than individual mode transitions and communication observations. Accordingly, the TP matrix is modeled as a piecewise-constant matrix whose switching signal satisfies an ADT condition. Since the true TP matrix Π𝑡 is unknown, its transition probabilities are estimated online at each time 𝑡 from the most recent 𝑁 s mode transitions obtained from the observed network mode sequence 
+
+𝑟 𝑡 − 𝑁 s , . . . , 𝑟 𝑡 . This sequence defines a sliding observation window that is updated by one sampling step at each time. The observation window length 𝑁 s is selected by considering the trade-off between estimation accuracy and adaptation speed. Immediately after a TP matrix switch, the sliding observation window may contain data generated under both the previous and current TP matrices for at most 𝑁 s sampling steps. The effect of this temporary mismatch is explicitly accounted for in the ADT-based stability analysis in Section IV-A. III. Data-Driven MPC Design First, the transition probabilities are estimated online from recent mode transition data. Next, an uncertainty polytope of the TP matrix is constructed. Finally, the estimated uncertainty polytope is incorporated into an LMI optimization problem. 
+
+A. Online Construction of Uncertainty Polytope 
+
+Within the observation window of length 𝑁 s, let 𝑁 𝑝𝑞 denote the number of observed transitions from mode 𝑝 to mode 𝑞 .Then, 𝑁 𝑝 and the empirical estimate ˆ 𝜋 𝑝𝑞 are given by ˆ𝜋 𝑝𝑞 = 𝑁 𝑝𝑞 
+
+𝑁 𝑝 
+
+, 𝑁 𝑝 =
+
+> 𝑀
+
+∑︁ 
+
+> 𝑞 =1
+
+𝑁 𝑝𝑞 .
+
+By the Markov property, the destinations observed at succes-sive transitions from mode 𝑝 are conditionally independent given the occurrence of mode 𝑝 . Therefore, each transition from mode 𝑝 to mode 𝑞 can be modeled as a Bernoulli trial with parameter 𝜋 𝑝𝑞,𝑡 . Hoeffding’s inequality [17] can be directly applied to the empirical estimate ˆ 𝜋 𝑝𝑞 obtained from the finite sample size 𝑁 𝑝 :
+
+P   ˆ𝜋 𝑝𝑞 − 𝜋 𝑝𝑞,𝑡 ≥ 𝛿 𝑝 
+
+ ≤ 2 exp 
+
+
+
+−2𝑁 𝑝 𝛿 2
+
+> 𝑝
+
+
+
+.
+
+Then, for an allowable failure probability 𝛽 ∈ (0, 1) and confidence level 1 − 𝛽 , the true transition probability satisfies 
+
+P  𝜋 𝑝𝑞,𝑡 ∈  ˆ𝜋 𝑝𝑞 − 𝛿 𝑝 , ˆ𝜋 𝑝𝑞 + 𝛿 𝑝 
+
+  ≥ 1 − 𝛽, 
+
+where 𝛿 𝑝 =√︃ ln (2/𝛽 ) 
+
+> 2𝑁 𝑝
+
+is an upper bound on the estimation error. Immediately after a TP matrix switch, the observation window may contain transition data generated under both the previous and current TP matrices for at most 𝑁 s steps, resulting in a temporary mismatch between the estimated uncertainty polytope and the active TP matrix. The effect of this temporary mismatch is explicitly accounted for in the ADT-based stability analysis in Section IV-A. Based on the above discussion, the uncertainty polytope 
+
+P𝑡 of the TP matrix is constructed under the probability constraints Í𝑀 𝑞 =1 𝜋 𝑝𝑞 = 1 for each row. Let L := {1, 2, . . . , 𝐿 }
+
+be the index set of the vertices of the polytope P𝑡 . For each 
+
+𝑙 ∈ L , the corresponding vertex TP matrix is defined as 
+
+Π(𝑙 ) =
+
+
+
+𝜋 (𝑙 ) 
+
+> 11
+
+𝜋 (𝑙 ) 
+
+> 12
+
+. . . 𝜋 (𝑙 )
+
+> 1𝑀
+
+𝜋 (𝑙 ) 
+
+> 21
+
+𝜋 (𝑙 ) 
+
+> 22
+
+. . . 𝜋 (𝑙 )
+
+> 2𝑀
+
+... ... . . . ...𝜋 (𝑙 ) 
+
+> 𝑀 1
+
+𝜋 (𝑙 ) 
+
+> 𝑀 2
+
+. . . 𝜋 (𝑙 )
+
+> 𝑀 𝑀
+
+
+
+.
+
+When the true TP matrix satisfies Π𝑡 ∈ P𝑡 , it can be represented as a convex combination of these 𝐿 vertices: 
+
+Π𝑡 =
+
+> 𝐿
+
+∑︁ 
+
+> 𝑙 =1
+
+𝜆 (𝑙 ) Π(𝑙 ) ,
+
+> 𝐿
+
+∑︁ 
+
+> 𝑙 =1
+
+𝜆 (𝑙 ) = 1, 𝜆 (𝑙 ) ≥ 0,
+
+where 𝜆 (𝑙 ) is an unknown weighting coefficient that cannot be observed online. In the LMI design described in Subsection III-C, the stability conditions are imposed at all vertices of the polytope by using this convexity. As a result, the stability of the closed-loop system is guaranteed for any TP matrix in the estimated uncertainty polytope P𝑡 , regardless of the unknown weights 𝜆 (𝑙 ) . Let Pmax denote a predefined maximum uncertainty polytope such that P𝑡 ⊆ P max for all 𝑡 ≥ 0. 
+
+Remark 1: When 𝑁 𝑝 = 0 for some mode 𝑝 , the empirical transition probabilities associated with that mode are unde-fined. In this case, the maximum uncertainty polytope Pmax is used until 𝑁 𝑝 > 0 holds for every 𝑝 ∈ M .
+
+B. Mode-Dependent Controller and Lyapunov Conditions 
+
+For the system in (1), assume that the current mode 𝑟 𝑡 is observable online and available for control. In contrast, the switching signal 𝜎 𝑡 , which determines the active piecewise-constant TP matrix, is not directly observable because the true TP matrix is unknown. Therefore, the controller depends on the observable mode 𝑟 𝑡 = 𝑝 , but not on the unobservable TP matrix switching signal 𝜎 𝑡 . For each subsystem 𝑖 , consider the mode-dependent local state-feedback controller 
+
+𝑢 𝑖,𝑡 = 𝐾 𝑖𝑖 ( 𝑝 )𝑥 𝑖,𝑡 +∑︁ 
+
+> 𝑗 ≠𝑖
+
+𝑐 𝑖 𝑗 ( 𝑝 )𝐾 𝑖 𝑗 ( 𝑝 )𝑥 𝑗,𝑡 .
+
+Then, the control input of the entire system is given by 
+
+𝑢 𝑡 = 𝐾 ( 𝑝 )𝑥 𝑡 , (2) where the state-feedback gain matrix 𝐾 ( 𝑝 ) is defined as 
+
+𝐾 ( 𝑝 ) = [K 𝑖 𝑗 ( 𝑝 )] 𝑁 𝑖, 𝑗 =1,
+
+K𝑖 𝑗 ( 𝑝 ) =
+
+(
+
+𝐾 𝑖𝑖 ( 𝑝 ), 𝑖 = 𝑗, 𝑐 𝑖 𝑗 ( 𝑝 )𝐾 𝑖 𝑗 ( 𝑝 ), 𝑖 ≠ 𝑗 . 
+
+At the current time 𝑡 , let 𝑘 ≥ 0 denote the prediction step from 
+
+𝑡 . Following [8], we introduce the following expected weighted cost function to evaluate the closed-loop performance under stochastic mode transitions: 
+
+𝐽 𝑡 = E
+
+" ∞∑︁ 
+
+> 𝑘 =0
+
+(1 − 𝛼 )𝑘  𝑥 ⊤ 
+
+> 𝑡 +𝑘
+
+𝑄𝑥 𝑡 +𝑘 + 𝑢 ⊤ 
+
+> 𝑡 +𝑘
+
+𝑅𝑢 𝑡 +𝑘 
+
+#
+
+, (3) where 𝑄 ≻ 0 and 𝑅 ≻ 0 are weighting matrices and 0 < 𝛼 < 1is a given constant. For each mode 𝑝 ∈ M and each vertex 𝑙 ∈ L of the uncertainty polytope, the quadratic Lyapunov function 
+
+𝑉 (𝑥 𝑡 , 𝑝, 𝑙 ) is defined as 𝑉 (𝑥 𝑡 , 𝑝, 𝑙 ) := 𝑥 ⊤ 
+
+> 𝑡
+
+𝑃 ( 𝑝, 𝑙 )𝑥 𝑡 , where 
+
+𝑃 ( 𝑝, 𝑙 ) := block-diag {𝑃 1 ( 𝑝, 𝑙 ), 𝑃 2 ( 𝑝, 𝑙 ), . . . , 𝑃 𝑁 ( 𝑝, 𝑙 )} and 
+
+𝑃 ( 𝑝, 𝑙 ) ≻ 0. Using the Lyapunov function defined above, the following Lyapunov inequalities are imposed at each time to derive an upper bound on the weighted cost function (3). The problem of minimizing the upper bound 𝛾 of the cost function 𝐽 𝑡 is given as follows. 
+
+Problem 1: Find 𝑃 ( 𝑝, 𝑙 ) ≻ 0 and 𝛾 > 0 minimizing 𝛾 
+
+under the following conditions: 
+
+> 𝑀
+
+∑︁ 
+
+> 𝑞 =1
+
+𝜋 (𝑙 )
+
+> 𝑝𝑞
+
+𝑉 (𝑥 𝑡 +1, 𝑞, 𝑙 ) − ( 1−𝛼 )𝑉 (𝑥 𝑡 , 𝑝, 𝑙 )+ 𝑥 ⊤ 
+
+> 𝑡
+
+𝑄𝑥 𝑡 + 𝑢 ⊤ 
+
+> 𝑡
+
+𝑅𝑢 𝑡 < 0,
+
+(4) 
+
+𝑉 (𝑥 𝑡 , 𝑝, 𝑙 ) < 𝜇𝑉 (𝑥 𝑡 , 𝑝, 𝑙 ′), (5) 
+
+𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ) < 𝛾, (6) for all 𝑝 ∈ M and 𝑙, 𝑙 ′ ∈ L .The inequality (4) relates the expected one-step decrease of the Lyapunov function to the stage cost. Although (4) is a one-step condition, recursively applying it and summing the resulting inequalities over time yields an upper bound on the weighted stage cost. Based on the result in [8], if (4), (5), and (6) hold, then the weighted cost function (3) satisfies 
+
+𝐽 𝑡 ≤ 𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ) ≤ 𝛾. 
+
+Therefore, 𝛾 serves as a performance index associated with the weighted cost. After a TP matrix switch, however, the estimated uncertainty polytope may temporarily mismatch the true TP matrix because the observation window requires time to adapt to the new TP matrix. Consequently, the expected decrease condition (4) may temporarily fail to hold for the true TP matrix, and the next state may violate the state-dependent condition (6). 
+
+C. LMI-Based Design of Mode-Dependent Controllers 
+
+In this subsection, Problem 1 is reduced to the following LMI optimization problem. 
+
+Problem 2: Find block-diagonal matrices 𝑋 ( 𝑝, 𝑙 ) ∈ R𝑛 ×𝑛 ,matrices 𝑌 ( 𝑝 ) ∈ R𝑚 ×𝑛 and 𝐺 ( 𝑝 ) ∈ R𝑛 ×𝑛 , and a scalar 𝛾 > 0minimizing 𝛾 subject to 
+
+
+
+Υ( 𝑝, 𝑙 ) ∗ · · · ∗ ∗ ∗
+
+Φ(𝑙 ) 
+
+> 𝑝 1
+
+𝑋 (1, 𝑙 ) 0 0 0
+
+... . . . ... ...
+
+Φ(𝑙 ) 
+
+> 𝑝𝑀
+
+0 · · · 𝑋 (𝑀, 𝑙 ) 0 0
+
+𝑄 1/2𝐺 ( 𝑝 ) 0 · · · 0 𝛾𝐼 0
+
+𝑅 1/2𝑌 ( 𝑝 ) 0 · · · 0 0 𝛾𝐼 
+
+
+
+≻ 0,
+
+(7) 
+
+𝜇𝑋 ( 𝑝, 𝑙 ) − 𝑋 ( 𝑝, 𝑙 ′) ≻ 0, (8) 
+
+ 1 ∗
+
+𝑥 𝑡 𝑋 ( 𝑝, 𝑙 )
+
+
+
+≻ 0, (9) for all 𝑝 ∈ M and 𝑙, 𝑙 ′ ∈ L , where 
+
+𝐺 ( 𝑝 ) := block-diag {𝐺 1 ( 𝑝 ), 𝐺 2 ( 𝑝 ), . . . , 𝐺 𝑁 ( 𝑝 )} ,
+
+Υ( 𝑝, 𝑙 ) := (1 − 𝛼 )  𝐺 ( 𝑝 ) + 𝐺 ⊤ ( 𝑝 ) − 𝑋 ( 𝑝, 𝑙 ) ,
+
+Φ(𝑙 ) 
+
+> 𝑝𝑞
+
+:=√︃ 𝜋 (𝑙 ) 
+
+> 𝑝𝑞
+
+( 𝐴 ( 𝑝 )𝐺 ( 𝑝 ) + 𝐵𝑌 ( 𝑝 )) .
+
+Theorem 1: If Problem 2 is feasible, so is Problem 1. In Problem 2, the state-feedback gain 𝐾 ( 𝑝 ) for mode 𝑝 is calculated as 𝐾 ( 𝑝 ) := 𝑌 ( 𝑝 )𝐺 −1 ( 𝑝 ).
+
+Proof: By defining 𝑋 ( 𝑝, 𝑙 ) = 𝛾𝑃 −1 ( 𝑝, 𝑙 ) and dividing both sides of (4) by 𝛾 , we can obtain 
+
+(1 − 𝛼 ) 𝑋 −1 ( 𝑝, 𝑙 ) − 𝐴 ⊤ 
+
+> 𝑐𝑙
+
+( 𝑝 ) ©«
+
+> 𝑀
+
+∑︁ 
+
+> 𝑞 =1
+
+𝜋 (𝑙 ) 
+
+> 𝑝𝑞
+
+𝑋 −1 (𝑞, 𝑙 )ª®¬
+
+𝐴 𝑐𝑙 ( 𝑝 )− 1
+
+𝛾 𝑄 − 1
+
+𝛾 𝐾 ⊤ ( 𝑝 )𝑅𝐾 ( 𝑝 ) ≻ 0,
+
+where 𝐴 𝑐𝑙 ( 𝑝 ) = 𝐴 ( 𝑝 ) + 𝐵𝐾 ( 𝑝 ). Applying the Schur comple-ment [18] yields 
+
+
+
+(1 − 𝛼 ) 𝑋 −1 ( 𝑝, 𝑙 ) ∗ · · · ∗ ∗ ∗√︃ 
+
+𝜋 (𝑙 ) 
+
+> 𝑝 1
+
+𝐴 𝑐𝑙 ( 𝑝 ) 𝑋 (1, 𝑙 ) 0 0 0
+
+... . . . ... ...√︃ 
+
+𝜋 (𝑙 ) 
+
+> 𝑝𝑀
+
+𝐴 𝑐𝑙 ( 𝑝 ) 0 𝑋 (𝑀, 𝑙 ) 0 0
+
+𝑄 1/2 0 · · · 0 𝛾𝐼 0
+
+𝑅 1/2𝐾 ( 𝑝 ) 0 · · · 0 0 𝛾𝐼 
+
+
+
+≻ 0.
+
+Based on [19], we use a nonsingular matrix 𝐺 ( 𝑝 ) defined above. Pre- and post-multiplying the above matrix inequality by block-diag {𝐺 ( 𝑝 ), 𝐼, . . . , 𝐼, 𝐼, 𝐼 }, and defining 𝑌 ( 𝑝 ) =
+
+𝐾 ( 𝑝 )𝐺 ( 𝑝 ), we can obtain 
+
+
+
+(1 − 𝛼 )Ψ( 𝑝, 𝑙 ) ∗ · · · ∗ ∗ ∗
+
+Φ(𝑙 ) 
+
+> 𝑝 1
+
+𝑋 (1, 𝑙 ) 0 0 0
+
+... . . . ... ...
+
+Φ(𝑙 ) 
+
+> 𝑝𝑀
+
+0 · · · 𝑋 (𝑀, 𝑙 ) 0 0
+
+𝑄 1/2𝐺 ( 𝑝 ) 0 · · · 0 𝛾𝐼 0
+
+𝑅 1/2𝑌 ( 𝑝 ) 0 · · · 0 0 𝛾𝐼 
+
+
+
+≻ 0,
+
+where Ψ( 𝑝, 𝑙 ) := 𝐺 ⊤ ( 𝑝 ) 𝑋 −1 ( 𝑝, 𝑙 )𝐺 ( 𝑝 ). Since 𝑋 ( 𝑝, 𝑙 ) ≻ 0, for any nonsingular matrix 𝐺 ( 𝑝 ), we have 
+
+(𝑋 ( 𝑝, 𝑙 ) − 𝐺 ( 𝑝 )) ⊤ 𝑋 −1 ( 𝑝, 𝑙 ) ( 𝑋 ( 𝑝, 𝑙 ) − 𝐺 ( 𝑝 )) ⪰ 0.
+
+This inequality can be rewritten as 
+
+𝐺 ⊤ ( 𝑝 ) 𝑋 −1 ( 𝑝, 𝑙 )𝐺 ( 𝑝 ) ⪰ 𝐺 ( 𝑝 ) + 𝐺 ⊤ ( 𝑝 ) − 𝑋 ( 𝑝, 𝑙 ).
+
+Therefore, we can obtain (7). The constraint (5) can be directly transformed into (8). Moreover, applying the Schur complement to (6) yields (9). 
+
+Remark 2: Following [8], the matrices 𝑋 ( 𝑝, 𝑙 ) and 𝐺 ( 𝑝 )
+
+are restricted to be block diagonal, and 𝑌 ( 𝑝 ) is constrained to have the same structure as the state-feedback gain 𝐾 ( 𝑝 ) in (2). Thus, the obtained gain preserves the information structure imposed on the state-feedback controller. IV. Stability Analysis and Probabilistic Recursive Feasibility In this section, an ADT condition for stochastic stability of the closed-loop system is derived. Next, the probabilistic recursive feasibility of Problem 2 is discussed. Finally, the boundedness of the weighted cost function 𝐽 𝑡 is proved. 
+
+A. Stochastic Stability and Probabilistic Recursive Feasibil-ity 
+
+In deterministic MPC, recursive feasibility is typically proved by constructing a feasible solution at 𝑡 + 1 from the solution obtained at the current time 𝑡 . For the Markov jump system considered in this paper, however, the decrease of the Lyapunov function is guaranteed only in expectation with respect to the next mode transition, as shown in (4). Therefore, depending on the realized mode transition, the next state may temporarily leave the feasible region described by (6). To quantify this possible temporary increase of the Lyapunov function, we introduce a robust feasible solution: 
+
+Vsafe := (𝛾 safe , 𝑋 safe ( 𝑝, 𝑙 ), 𝑌 safe ( 𝑝 ), 𝐺 safe ( 𝑝 )) , (10) which is precomputed for a bounded maximum uncertainty polytope Pmax . The base solution is chosen as either a feasible solution to Problem 2 or the safe solution (10). The Lyapunov matrices and state-feedback gains associated with the base solution are denoted by 𝑃 base ( 𝑝, 𝑙 ) and 𝐾 base ( 𝑝 ), respectively. Let Padm and Kadm denote the sets of all Lyapunov matrices and state-feedback gains, respectively, obtained from feasible solutions to Problem 2 or included in the safe solution (10). To ensure that the possible increase in the Lyapunov function is uniformly bounded, we introduce the following compactness assumption. 
+
+Assumption 1: The sets Padm and Kadm are compact. Under Assumption 1, the following lemma provides an upper bound on the possible one-step increase in the Lyapunov function. 
+
+Lemma 1: There exists a constant 𝜂 ≥ 1 such that 
+
+𝑉 base (𝑥 𝑡 +1, 𝑞, 𝑙 ′) ≤ 𝜂𝑉 base (𝑥 𝑡 , 𝑝, 𝑙 ), (11) for all 𝑝, 𝑞 ∈ M and 𝑙, 𝑙 ′ ∈ L, where 𝑉 base (𝑥 𝑡 , 𝑝, 𝑙 ) :=
+
+𝑥 ⊤ 
+
+> 𝑡
+
+𝑃 base ( 𝑝, 𝑙 )𝑥 𝑡 . The constant 𝜂 is defined by 
+
+𝜂 := max     
+
+> 𝑝,𝑞 ∈ M , 𝑙,𝑙 ′∈ L
+> 𝑃 base ∈Padm , 𝐾 base ∈Kadm
+
+max 
+
+n
+
+1,𝜆 max 
+
+ 𝐴 ⊤ 
+
+> base
+
+( 𝑝 )𝑃 base (𝑞, 𝑙 ′) 𝐴 base ( 𝑝 ), 𝑃 base ( 𝑝, 𝑙 )o
+
+,
+
+(12) where 𝐴 base ( 𝑝 ) := 𝐴 ( 𝑝 ) + 𝐵𝐾 base ( 𝑝 ).
+
+Proof: For a transition from mode 𝑝 to mode 𝑞 , the ratio of the Lyapunov functions is given by 
+
+𝑉 base (𝑥 𝑡 +1, 𝑞, 𝑙 ′)
+
+𝑉 base (𝑥 𝑡 , 𝑝, 𝑙 ) = 𝑥 ⊤ 
+
+> 𝑡
+
+𝐴 ⊤ 
+
+> base
+
+( 𝑝 )𝑃 base (𝑞, 𝑙 ′) 𝐴 base ( 𝑝 )𝑥 𝑡 
+
+𝑥 ⊤ 
+
+> 𝑡
+
+𝑃 base ( 𝑝, 𝑙 )𝑥 𝑡 
+
+.
+
+(13) For 𝑥 𝑡 ≠ 0, (13) is a generalized Rayleigh quotient and does not exceed the corresponding maximum generalized eigenvalue. Consequently, by the definition of 𝜂 in (12), the ratio in (13) is bounded above by 𝜂 , which proves (11). Using this lemma, we can obtain the following sufficient condition for stochastic stability. 
+
+Theorem 2: Under Assumption 1, assume that Problem 2 is feasible at the initial time 𝑡 = 0 and that the safe solution (10) is available. The closed-loop system is stochastically stable if the ADT 𝜏 𝜎 of the unknown switching signal 𝜎 𝑡 satisfies 
+
+𝜏 𝜎 > 𝜏 ∗ 
+
+> 𝜎
+
+:= 𝑁 s − 𝑁 s ln 𝜂 
+
+ln (1 − 𝛼 ) . (14) 
+
+Proof: Whenever Problem 2 is feasible, the resulting online solution is applied. Otherwise, the safe solution Vsafe 
+
+is applied. For each TP matrix switch, the mismatch period contains at most 𝑁 s sampling steps. Therefore, the total number of sampling steps belonging to mismatch periods over 
+
+[0, 𝑡 ] is bounded above by 𝑁 s 𝑁 𝜎 (0, 𝑡 ). During the mismatch periods, Lemma 1 bounds the possible one-step increase in the Lyapunov function by 𝜂 . On the other hand, outside the mismatch periods, (4) guarantees the expected decrease with rate (1 − 𝛼 ) at each time. Hence, for any vertices 𝑙 and 𝑙 ′, the expected Lyapunov function is bounded as 
+
+E [𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ′)] ≤ 𝜂 𝑁 s 𝑁 𝜎 (0,𝑡 )
+
+× ( 1 − 𝛼 )𝑡 − 𝑁 s 𝑁 𝜎 (0,𝑡 )𝑉 (𝑥 0, 𝑟 0, 𝑙 ). (15) By Definition 2, the number of switches satisfies 𝑁 𝜎 (0, 𝑡 ) ≤  
+
+> 𝑡 𝜏 𝜎
+
+. Substituting this inequality into (15) yields            
+
+> E[𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ′)] ≤  𝜂 𝑁 s/𝜏 𝜎 (1−𝛼 )1−𝑁 s/𝜏 𝜎 𝑡 𝑉 (𝑥 0, 𝑟 0, 𝑙 ).
+
+The closed-loop system is stochastically stable if 
+
+𝑁 s ln 𝜂 𝜏 𝜎 
+
++
+
+
+
+1 − 𝑁 s
+
+𝜏 𝜎 
+
+
+
+ln (1 − 𝛼 ) < 0.
+
+Solving this inequality for 𝜏 𝜎 yields (14). Finally, we analyze the feasibility of the online MPC problem. For the current state 𝑥 𝑡 and the estimated uncertainty polytope P𝑡 , let F ( 𝑥 𝑡 , P𝑡 ) denote the feasible set of Problem 2. In this paper, the property lim  
+
+> 𝑡 →∞
+
+P (F ( 𝑥 𝑡 , P𝑡 ) = ∅) = 0 (16) is referred to as probabilistic recursive feasibility. 
+
+Corollary 1: Suppose that the conditions of Theorem 2 hold. Assume further that P𝑡 ⊆ P max holds for all 𝑡 ≥ 0. Then, the online MPC problem satisfies probabilistic recursive feasibility (16). 
+
+Proof: We evaluate the probability that Problem 2 becomes infeasible. For the safe solution Vsafe , define the corresponding Lyapunov function 𝑉 safe as 
+
+𝑉 safe (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ) := 𝑥 ⊤ 
+
+> 𝑡
+
+𝑃 safe (𝑟 𝑡 , 𝑙 )𝑥 𝑡 ,
+
+where 𝑃 safe (𝑟 𝑡 , 𝑙 ) is the Lyapunov matrix associated with Vsafe .Since the estimated uncertainty polytope satisfies P𝑡 ⊆ P max ,the safe solution Vsafe is constructed for Pmax and therefore also satisfies (7) and (8) for P𝑡 . As a result, the feasibility of Vsafe at time 𝑡 is determined only by the state-dependent constraint (9). The maximum Lyapunov function over the vertices is given by 
+
+𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) := max  
+
+> 𝑙 ∈ L
+
+𝑉 safe (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ).
+
+The state-dependent constraint (9) for the safe solution is equivalent to 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) < 𝛾 safe . If this constraint holds, the safe solution Vsafe is feasible at time 𝑡 . Hence, infeasibility of Problem 2 requires 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) ≥ 𝛾 safe , which yields 
+
+P (F ( 𝑥 𝑡 , P𝑡 ) = ∅) ≤ P  𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) ≥ 𝛾 safe 
+
+ ,
+
+where 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) is nonnegative. Applying Markov’s in-equality, we can obtain 
+
+P (F ( 𝑥 𝑡 , P𝑡 ) = ∅) ≤ P  𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) ≥ 𝛾 safe 
+
+
+
+≤ E 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 )
+
+𝛾 safe 
+
+. (17) The mode set and the vertex set are finite, and there exists a constant ¯ 𝑝 safe > 0 such that 
+
+𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) ≤ ¯𝑝 safe ∥𝑥 𝑡 ∥2,
+
+where ¯𝑝 safe := max 𝑝 ∈ M , 𝑙 ∈ L 𝜆 max (𝑃 safe ( 𝑝, 𝑙 )) . From the stochastic stability shown above and Definition 1, we can obtain lim  
+
+> 𝑡 →∞
+
+E 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 ) = 0.
+
+Using (17), it follows that 0 ≤ P (F ( 𝑥 𝑡 , P𝑡 ) = ∅) ≤ E 𝑉 max safe (𝑥 𝑡 , 𝑟 𝑡 )
+
+𝛾 safe 
+
+.
+
+The right-hand side converges to zero as 𝑡 → ∞. Thus, the online MPC problem satisfies probabilistic recursive feasibility (16). 
+
+B. Boundedness of the Weighted Cost 
+
+Based on the stochastic stability result obtained in the previous subsection, we analyze the boundedness of the weighted cost function. A finite upper bound on the initial weighted cost 𝐽 0 is given by the following theorem. 
+
+Theorem 3: Suppose that the ADT condition (14) holds and that Assumption 1 holds. Then, the following upper bound holds: 
+
+𝐽 0 ≤ 𝜆 max (𝑄 ) + ¯𝐾 2𝜆 max (𝑅 )
+
+𝑝 {1 − ( 1 − 𝛼 )𝜌 } 𝛾 0 < ∞, (18) where 
+
+𝜌 := 𝜂 𝑁 s/𝜏 𝜎 (1 − 𝛼 )1− 𝑁 s/𝜏 𝜎 ,𝑝 := min 
+
+> 𝑃 ∈Padm
+
+𝜆 min (𝑃 ), ¯𝐾 := max  
+
+> 𝐾 ∈Kadm
+
+∥𝐾 ∥,
+
+and 𝛾 0 is the initial performance index. 
+
+Proof: Define the weighted cost function over the interval 
+
+[0, 𝑇 − 1] as 
+
+𝐽 𝑇 := E
+
+"𝑇 −1∑︁ 
+
+> 𝑡 =0
+
+(1 − 𝛼 )𝑡 ℓ(𝑥 𝑡 , 𝑢 𝑡 )
+
+#
+
+,
+
+where ℓ(𝑥 𝑡 , 𝑢 𝑡 ) = 𝑥 ⊤ 
+
+> 𝑡
+
+𝑄𝑥 𝑡 + 𝑢 ⊤ 
+
+> 𝑡
+
+𝑅𝑢 𝑡 . Since 𝑄 ≻ 0 and 
+
+𝑅 ≻ 0, each stage cost ℓ(𝑥 𝑡 , 𝑢 𝑡 ) is nonnegative. Hence, 
+
+𝐽 𝑇 is monotonically nondecreasing with respect to 𝑇 . From Theorem 2, the expected Lyapunov function satisfies 
+
+E[𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ′)] ≤ 𝜌 𝑡 𝑉 (𝑥 0, 𝑟 0, 𝑙 ), (19) for all 𝑙, 𝑙 ′ ∈ L . Under the ADT condition, we have 0 < 𝜌 < 1. Using the definition of ¯𝐾 , the state-feedback gain 𝐾 (𝑟 𝑡 )
+
+applied at time 𝑡 satisfies ∥𝐾 (𝑟 𝑡 )∥ ≤ ¯𝐾 . From 𝑢 𝑡 = 𝐾 (𝑟 𝑡 )𝑥 𝑡 ,we can obtain 
+
+ℓ(𝑥 𝑡 , 𝑢 𝑡 ) ≤ 
+
+
+
+𝜆 max (𝑄 ) + ¯𝐾 2𝜆 max (𝑅 )
+
+
+
+∥𝑥 𝑡 ∥2.
+
+Furthermore, by the definition of 𝑝 and the compactness assumption, we have 𝑝 > 0 and 𝜆 min (𝑃 (𝑟 𝑡 , 𝑙 )) ≥ 𝑝, ∀𝑙 ∈ L .Accordingly, the Lyapunov function satisfies 
+
+𝑉 (𝑥 𝑡 , 𝑟 𝑡 , 𝑙 ) = 𝑥 ⊤ 
+
+> 𝑡
+
+𝑃 (𝑟 𝑡 , 𝑙 )𝑥 𝑡 ≥ 𝑝 ∥𝑥 𝑡 ∥2.
+
+From the above inequalities and the bound (19), we can obtain 
+
+E [ℓ(𝑥 𝑡 , 𝑢 𝑡 )] ≤ 𝑐 ℓ 𝜌 𝑡 𝑉 (𝑥 0, 𝑟 0, 𝑙 ),
+
+where 
+
+𝑐 ℓ := 𝜆 max (𝑄 ) + ¯𝐾 2𝜆 max (𝑅 )
+
+𝑝 .
+
+Summing both sides over 𝑡 = 0, 1, . . . , 𝑇 − 1 gives 
+
+𝐽 𝑇 = 
+
+> 𝑇 −1
+
+∑︁ 
+
+> 𝑡 =0
+
+(1 − 𝛼 )𝑡 E[ℓ(𝑥 𝑡 , 𝑢 𝑡 )] ≤ 𝑐 ℓ𝑉 (𝑥 0, 𝑟 0, 𝑙 ) 
+
+> 𝑇 −1
+
+∑︁ 
+
+> 𝑡 =0
+
+(( 1 − 𝛼 )𝜌 )𝑡 
+
+≤ 𝑐 ℓ
+
+1 − ( 1 − 𝛼 )𝜌 𝑉 (𝑥 0, 𝑟 0, 𝑙 ).
+
+Taking the limit as 𝑇 → ∞ , the weighted cost is given by 
+
+𝐽 0 : = lim  
+
+> 𝑇 →∞
+
+𝐽 𝑇 = E
+
+" ∞∑︁ 
+
+> 𝑡 =0
+
+(1 − 𝛼 )𝑡 ℓ(𝑥 𝑡 , 𝑢 𝑡 )
+
+#
+
+< ∞.
+
+Finally, using (6) at 𝑡 = 0, we can obtain (18). V. Numerical Example 
+
+A. Stabilization Task 
+
+In this subsection, we present the simulation results to demonstrate the effectiveness of the proposed method. We consider a networked control system consisting of four het-erogeneous subsystems interconnected through a switching communication network. Such a system can represent, for example, a group of mobile robots connected through a wireless network. As the robots move through the operating environment, obstacles and wireless interference may cause packet losses and intermittent link disconnections, resulting in stochastic changes in the network topology. First, we describe the problem formulation. The system consists of four subsystems, i.e., 𝑁 = 4. The two network modes are represented by the directed graphs G( 1) and G( 2),whose adjacency matrices A ( 𝑝 ) := [𝑐 𝑖 𝑗 ( 𝑝 )] are given by 
+
+A ( 1) =
+
+
+
+0 1 1 01 0 0 10 1 0 11 0 1 0
+
+
+
+, A ( 2) =
+
+
+
+0 0 1 01 0 0 00 0 0 10 1 0 0
+
+
+
+.
+
+Mode 1 represents the nominal communication topology, whereas mode 2 represents a degraded topology in which some communication links are disconnected owing to packet losses. To model heterogeneous and unstable subsystem dynamics, the local system matrices are given by 
+
+𝐴 11 =
+
+ 1.25 0.15 
+
+−0.35 0.98 
+
+
+
+, 𝐴 22 =
+
+ 1.22 0.15 
+
+−0.50 0.97 
+
+
+
+,𝐴 33 =
+
+ 1.24 0.10 
+
+−0.40 0.95 
+
+
+
+, 𝐴 44 =
+
+ 1.29 0.15 
+
+−0.60 0.92 
+
+
+
+,
+
+and 
+
+𝐵 1 = 0.090 −0.095 ⊤ , 𝐵 2 = −0.087 0.101 ⊤ ,𝐵 3 = 0.084 −0.150 ⊤ , 𝐵 4 = −0.081 0.120 ⊤ .
+
+For 𝑖 ≠ 𝑗 , the interconnection matrices are given by 
+
+𝐴 𝑖 𝑗 =
+
+ 𝑎 𝑖 𝑗 0.02 + 0.005 ( 𝑗 − 1)
+
+0.015 (𝑖 − 𝑗 ) 𝑎 𝑖 𝑗 − 0.015 
+
+
+
+,
+
+where 𝑎 𝑖 𝑗 := 0.08 + 0.015 (𝑖 − 1) + 0.010 ( 𝑗 − 1).The parameters 𝑄 , 𝑅 , 𝜇 , and 𝛼 in Problem 1 are set to 
+
+𝑄 = 𝐼 8, 𝑅 = 100 𝐼 4, 𝜇 = 1.5, and 𝛼 = 0.005. The ADT and the observation window length are set to 𝜏 𝜎 = 2500 and 
+
+𝑁 s = 250, respectively. To evaluate the data-driven approach, the confidence parameter in Hoeffding’s inequality is set to 
+
+𝛽 = 0.05. The active TP matrix is changed every 2500 steps between Πnorm and Πstorm , which satisfies the ADT condition with 𝜏 𝜎 = 2500 and 𝑁 0 = 0, where 
+
+Πnorm =
+
+0.90 0.10 0.80 0.20 
+
+
+
+, Πstorm =
+
+0.30 0.70 0.25 0.75 
+
+
+
+.
+
+Neither the true TP matrix nor its switching instants are known to the controller in advance. The uncertainty polytope is constructed online using the observed mode-transition data. At each time, Problem 2 is solved using the estimated uncertainty polytope, and the mode-dependent feedback gains are calculated. Next, we present the computation results. To account for the stochastic variability inherent in Markov jump systems, twenty simulations are performed, and the results are averaged over these simulations. Each of the four initial states is used in five simulations, and an independently generated Markov mode sequence is used in each simulation. The initial states are given by 
+
+𝑥 (1) 
+
+> 0
+
+= 2, −2, 2, −2, 2, −2, 2, −2⊤ ,𝑥 (2) 
+
+> 0
+
+= 2, −1.5, 1.5, −2, 2.5, −1, 1, −2.5⊤ ,𝑥 (3) 
+
+> 0
+
+= 1.5, −2.5, 2.5, −1.5, 1.5, −2.5, 2.5, −1.5⊤ ,𝑥 (4) 
+
+> 0
+
+= 2.5, −1, 1, −2.5, 2, −1.5, 1.5, −2⊤ ,         
+
+> TABLE I Mean weighted cost over twenty simulations. Method Mean 𝐽 𝑇 Cost reduction [%] Proposed 256317.41 ⧸
+> Robust MPC 265074.92 3.30 Safe fixed 280055.31 8.48
+
+0 10 20 30 40 50 
+
+Time 
+
+−0.5 0.0 0.5 1.0 1.5 2.0   
+
+> [x1; t ]1
+> Proposed Robust MPC with Pmax
+> Safe fixed controller
+> Fig. 1. Mean time response of the first element of the state of subsystem 1 over twenty simulations.
+
+and the simulation time is set to 𝑇 = 10000. Let [𝑥 𝑖,𝑡 ]ℓ denote the ℓ-th element of the state 𝑥 𝑖,𝑡 of subsystem 𝑖 . Figures 1 and 2 show the mean time responses of [𝑥 1,𝑡 ]1 and [𝑥 1,𝑡 ]2,respectively, averaged over the twenty simulations for the three methods. From Figs.1 and 2, we see that the mean states converge to zero within approximately 40 steps. Therefore, only the first 50 steps are displayed for clarity. Figure 3 shows the true transition probability 𝜋 11 ,𝑡 and the mean estimate ˆ 𝜋 11 obtained from the twenty simulations. The shaded region indicates one standard deviation from the mean. From Fig.3, we see that the mean estimate temporarily deviates from the true value immediately after each TP matrix switch and subsequently approaches the transition probability. For comparison, we consider a robust MPC method using the maximum uncertainty polytope Pmax and a safe fixed controller. The robust MPC method solves the LMI opti-mization problem online using Pmax at each time. The safe fixed controller applies the mode-dependent feedback gains designed offline for Pmax . In contrast, the proposed method updates the uncertainty polytope online using the observed mode-transition data. The results averaged over the twenty simulations are shown in Table I. The cost reduction rates represent the reductions achieved by the proposed method relative to the comparison methods. The proposed method reduces the mean weighted cost by 3 .30% and 8 .48% compared with the robust MPC method and the safe fixed controller, respectively. These results show that the proposed method maintains closed-loop stability while improving control performance. 
+
+B. Sequential Reference Tracking Task 
+
+In addition to the stabilization problem considered in the previous subsection, we consider a sequential reference 0 10 20 30 40 50 
+
+Time 
+
+−1.5 −1.0 −0.5 0.0   
+
+> [x1; t ]2
+> Proposed Robust MPC with Pmax
+> Safe fixed controller Fig. 2. Mean time response of the second element of the state of subsystem 1 over twenty simulations.
+
+0 2500 5000 7500 10000 
+
+Time 
+
+0.0 0.2 0.4 0.6 0.8 1.0      
+
+> Transition probability
+> Estimated ^¼11
+> True ¼11
+> Fig. 3. True transition probability 𝜋 11 ,𝑡 and its mean estimate over twenty simulations.
+
+tracking task. The purpose of this example is to demonstrate the applicability of the proposed method to tracking problems. In this task, a sequence of four target states is prescribed independently of the system state and the control method. Let 
+
+𝑥 tar ,𝑡 denote the active target state. The active target is changed every 𝑇 ref sampling steps, and the target switching schedule is independent of the tracking error and common to all three control methods. The four target states are generated as equilibrium points of the nominal network mode, i.e., mode 1. Specifically, for a given nominal input 𝑢 nom , the corresponding target state is obtained from 
+
+𝑥 tar = 𝐴 (1)𝑥 tar + 𝐵𝑢 nom .
+
+The nominal inputs are selected as 
+
+𝑢 (1) 
+
+> nom
+
+= 0.15 1, −1, 1, −1⊤ , 𝑢 (2) 
+
+> nom
+
+= 0.15 −1, 1, −1, 1⊤ ,𝑢 (3) 
+
+> nom
+
+= 0.15 1, 1, −1, −1⊤ , 𝑢 (4) 
+
+> nom
+
+= 0.15 −1, −1, 1, 1⊤ .
+
+The target states are applied in the cyclic order 𝑥 (4) 
+
+> tar
+
+, 𝑥 (1) 
+
+> tar
+
+,
+
+𝑥 (2) 
+
+> tar
+
+, and 𝑥 (3) 
+
+> tar
+
+. To avoid a rapid change in the reference state, the reference used by the controller is linearly interpolated between two consecutive target states over 𝑇 tr sampling steps. The tracking error is defined as 𝑒 𝑡 = 𝑥 𝑡 − 𝑥 ref ,𝑡 . The control input is given by 𝑢 𝑡 = 𝑢 ff ,𝑡 + 𝐾 (𝑟 𝑡 )𝑒 𝑡 , where 𝑢 ff ,𝑡 is the feedforward input calculated as the least-squares solution 
+
+𝑢 ff ,𝑡 = 𝐵 †  𝑥 ref ,𝑡 +1 − 𝐴 (𝑟 𝑡 )𝑥 ref ,𝑡 
+
+ .
+
+This feedforward input minimizes the error in the reference dynamics, and the remaining tracking error is compensated for by the feedback input. The system matrices, network topolo-gies, TP matrices, confidence parameter, weighting matrices, and 𝜇 are identical to those used in the stabilization example, whereas 𝛼 is set to 0 .001. The ADT, observation window length, reference holding time, and reference transition time are set to 𝜏 𝜎 = 600, 𝑁 s = 200, 𝑇 ref = 200, and 𝑇 tr = 40, respectively. The tracking performance is evaluated using the weighted cost function 
+
+𝐽 𝑇 = 
+
+> 𝑇 −1
+
+∑︁ 
+
+> 𝑡 =0
+
+(1 − 𝛼 )𝑡 
+
+𝑒 ⊤ 
+
+> 𝑡
+
+𝑄𝑒 𝑡 + 𝑢 ⊤ 
+
+> fb ,𝑡
+
+𝑅𝑢 fb ,𝑡 
+
+
+
+,
+
+where 𝑢 fb ,𝑡 = 𝐾 (𝑟 𝑡 )𝑒 𝑡 .Next, we present the computation results. As in the sta-bilization example, twenty simulations are performed, and the results are averaged over these simulations. The proposed method is compared with the robust MPC using Pmax and the safe fixed controller. Each of the four initial states is used in five simulations, and an independently generated Markov mode sequence is used in each simulation. The initial states are given by 
+
+𝑥 (1) 
+
+> 0
+
+= 0, 0, 0, 0, 0, 0, 0, 0⊤ ,𝑥 (2) 
+
+> 0
+
+= 0.5, −0.5, −0.5, 0.5, 0.5, −0.5, −0.5, 0.5⊤ ,𝑥 (3) 
+
+> 0
+
+= −0.5, 0.5, 0.5, −0.5, −0.5, 0.5, 0.5, −0.5⊤ ,𝑥 (4) 
+
+> 0
+
+= 0.8, 0.3, −0.3, 0.8, 0.8, −0.3, −0.3, −0.8⊤ ,
+
+and the simulation time is set to 𝑇 = 1200. Figure 4 shows the mean time responses of [𝑥 1,𝑡 ]2 over the twenty simulations under the proposed method, the robust MPC using Pmax , and the safe fixed controller, together with the common reference signal. From Fig.4, we see that all three methods track the prescribed reference sequence under stochastic changes in the network mode. The three methods exhibit similar tracking responses, whereas the proposed method achieves the smallest cost. These results are shown in Table II. From this table, we see that the proposed method achieves the smallest mean weighted cost and mean total input norm, while maintaining a mean tracking error norm comparable to those of the other methods. The proposed method reduces the mean weighted cost by 3 .86% and 6 .35% compared with the robust MPC method and the safe fixed controller, respectively. This result shows the applicability of the proposed method to sequential reference tracking tasks. VI. Conclusion In this paper, we proposed a data-driven MPC method for distributed Markov jump systems with unknown piecewise-TABLE II Mean tracking performance over twenty simulations. Method Mean 𝐽 𝑇 Mean ∥𝑒 𝑡 ∥ Mean ∥𝑢 𝑡 ∥
+
+Proposed 31357.67 0.1056 0.4264 Robust MPC 32615.75 0.1102 0.4439 Safe fixed 33485.10 0.1018 0.4344 0 200 400 600 800 1000 1200 
+
+Time 
+
+−0.10 −0.05 0.00 0.05 0.10 
+
+> [x1; t ]2
+
+Proposed Robust MPC with Pmax 
+
+Safe fixed controller Reference [xref ; t ]2
+
+Fig. 4. Mean tracking response of [ 𝑥 1,𝑡 ]2 to the sequential reference over twenty simulations. 
+
+constant TP matrices. In the proposed method, transition prob-abilities are estimated online from observed mode-transition data, and the estimates are used to construct an uncertainty polytope for controller design. A sufficient LMI condition was derived for the mode-dependent controller design. Moreover, an ADT condition was derived to guarantee stochastic stability and probabilistic recursive feasibility, and a finite upper bound on the weighted cost function was established. Through two numerical examples, we demonstrated the effectiveness of the proposed method. In future work, we will extend the proposed framework to jointly estimate unknown disturbances and time-varying transition probabilities. Disturbance estimation can be incor-porated by combining the proposed method with an existing disturbance observer-based control method [20]. We will also consider input constraints and develop a fully distributed control framework without a supervisory controller. References 
+
+[1] X. Ge, F. Yang, and Q.-L. Han, “Distributed networked control systems: A brief overview,” Information Sciences , vol. 380, pp. 117–131, 2017. [2] R. D’Andrea and G. E. Dullerud, “Distributed control design for spatially interconnected systems,” IEEE Transactions on automatic control ,vol. 48, no. 9, pp. 1478–1495, 2003. [3] Y. Wu, Z. Zuo, Q. Han, Y. Wang, and H. Yang, “Formation control of wheeled mobile robots with multiple virtual leaders under commu-nication failures,” IEEE Transactions on Control Systems Technology ,vol. 31, no. 1, pp. 295–305, 2022. [4] Y. Liu and R. Bucknall, “A survey of formation control and motion planning of multiple unmanned vehicles,” Robotica , vol. 36, no. 7, pp. 1019–1047, 2018. [5] O. Kodheli, E. Lagunas, N. Maturo, S. K. Sharma, B. Shankar, J. F. M. Montoya, J. C. M. Duncan, D. Spano, S. Chatzinotas, S. Kisseleff et al. ,“Satellite communications in the new space era: A survey and future challenges,” IEEE Communications Surveys & Tutorials , vol. 23, no. 1, pp. 70–109, 2020. [6] D. Saccani, L. Fagiano, M. N. Zeilinger, and A. Carron, “Model predictive control for multi-agent systems under limited communication and time-varying network topology,” in 2023 62nd IEEE Conference on Decision and Control (CDC) . IEEE, 2023, pp. 3764–3769. [7] D. Q. Mayne, “Model predictive control: Recent developments and future promise,” Automatica , vol. 50, no. 12, pp. 2967–2986, 2014. [8] T. Shi, P. Shi, and H. Zhang, “Model predictive control of distributed networked control systems with quantization and switching topology,” 
+
+International Journal of Robust and Nonlinear Control , vol. 30, no. 12, pp. 4584–4599, 2020. [9] J. P. Hespanha and A. S. Morse, “Stability of switched systems with average dwell-time,” 38th IEEE Conference on Decision and Control ,pp. 2655–2660, 1999. [10] O. L. V. Do Costa, R. P. Marques, and M. D. Fragoso, Discrete-time Markov jump linear systems . Springer, 2005. [11] J. C. Geromel, A. P. Gonc ¸alves, and A. R. Fioravanti, “Dynamic output feedback control of discrete-time markov jump linear systems through linear matrix inequalities,” SIAM Journal on Control and Optimization ,vol. 48, no. 2, pp. 573–593, 2009. [12] A. R. Fioravanti, A. P. Gonc ¸alves, and J. C. Geromel, “Discrete-time 
+
+𝐻 ∞ output feedback for markov jump systems with uncertain transition probabilities,” International Journal of Robust and Nonlinear Control ,vol. 23, no. 8, pp. 894–902, 2013. [13] C. Wu, W. Li, S. Yuan, J. Cheng, and J. Cao, “Model predictive control of networked markov jump systems with exponential smoothing compensation,” Journal of the Franklin Institute , p. 108590, 2026. [14] L. Chen, Y. Leng, H. Guo, P. Shi, and L. Zhang, “ 𝐻 ∞ control of a class of discrete-time markov jump linear systems with piecewise-constant tps subject to average dwell time switching,” Journal of the Franklin Institute , vol. 349, no. 6, pp. 1989–2003, 2012. [15] M. YANAI, K. KOBAYASHI, and Y. YAMASHITA, “Event-triggered model predictive control of distributed network systems with switching topologies,” IEICE Transactions on Fundamentals of Electronics, Communications and Computer Sciences , 2025. [16] E.-K. Boukas, Stochastic switching systems: analysis and design .Springer, 2006. [17] W. Hoeffding, “Probability inequalities for sums of bounded random variables,” Journal of the American statistical association , vol. 58, no. 301, pp. 13–30, 1963. [18] S. Boyd, L. El Ghaoui, E. Feron, and V. Balakrishnan, Linear Matrix Inequalities in System and Control Theory . SIAM, 1994. [19] M. C. De Oliveira, J. Bernussou, and J. C. Geromel, “A new discrete-time robust stability condition,” Systems & control letters , vol. 37, no. 4, pp. 261–265, 1999. [20] J. Song, S. Zhou, Y. Niu, Z. Cao, and S. He, “Antidisturbance control for hidden markovian jump systems: Asynchronous disturbance observer approach,” IEEE Transactions on Automatic Control , vol. 68, no. 11, pp. 6982–6989, 2023.

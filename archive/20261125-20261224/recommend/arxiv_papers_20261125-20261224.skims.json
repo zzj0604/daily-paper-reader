@@ -1,0 +1,265 @@
+{
+  "mode": "skims",
+  "generated_at": "2026-12-24T11:54:43.542367+00:00",
+  "stats": {
+    "mode": "skims",
+    "forced_all_quick": true,
+    "min_score": 8.0,
+    "deep_divecandidates": 6,
+    "deep_cap": null,
+    "deep_selected": 0,
+    "quick_candidates": 6,
+    "quick_skim_target": null,
+    "quick_selected": 6
+  },
+  "deep_dive": [],
+  "quick_skim": [
+    {
+      "id": "2612.03118v1",
+      "source": "arxiv",
+      "title": "Beyond Full Row Rank: Online Input Design for Data-driven Control",
+      "abstract": "Full row rank of the (state, input) data matrix is an important condition in many data-driven control methods. For unknown linear systems subject to process disturbances, related studies often assume that data satisfying this condition have already been collected. This paper investigates how to obtain such data through online input design for the systems. In particular, the proposed algorithm provides a stronger guarantee than full row rank: without requiring the disturbance bound, it ensures that the smallest singular value of the data matrix reaches any prescribed lower bound in finitely many steps. Thus, for a sufficiently large lower bound, the input design yields data that ensure common quadratic stabilization of all consistent systems. Numerical results show the advantage of the proposed method in obtaining larger minimum singular values.",
+      "authors": [
+        "Yishu Wang",
+        "Jianquan Lu",
+        "Daniel W. C. Ho"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-02T04:19:52+00:00",
+      "link": "https://arxiv.org/pdf/2612.03118v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Online input design producing data matrices for model-free data-driven control",
+      "llm_evidence_cn": "在线输入设计生成数据矩阵，用于无模型数据驱动控制",
+      "llm_evidence": "在线输入设计生成数据矩阵，用于无模型数据驱动控制",
+      "canonical_evidence": "在线输入设计生成数据矩阵，用于无模型数据驱动控制",
+      "llm_tldr_en": "Proposes an online input design algorithm that guarantees the data matrix smallest singular value reaches any prescribed bound in finite steps without disturbance bounds, enabling common quadratic stabilization of all consistent systems.",
+      "llm_tldr_cn": "数据驱动控制方法普遍依赖数据矩阵满行秩，但现有研究多假设满足该条件的数据已预先获得。本文研究如何通过在线输入设计主动获取此类数据，且给出强于满行秩的保证：在不需要扰动界的前提下，使数据矩阵最小奇异值在有限步内达到任意给定下界。当该下界足够大时，所得数据可保证所有与数据一致的系统的公共二次镇定。数值结果验证了该设计的有效性。",
+      "llm_tldr": "数据驱动控制方法普遍依赖数据矩阵满行秩，但现有研究多假设满足该条件的数据已预先获得。本文研究如何通过在线输入设计主动获取此类数据，且给出强于满行秩的保证：在不需要扰动界的前提下，使数据矩阵最小奇异值在有限步内达到任意给定下界。当该下界足够大时，所得数据可保证所有与数据一致的系统的公共二次镇定。数值结果验证了该设计的有效性。",
+      "llm_title_zh": "超越满行秩：面向数据驱动控制的在线输入设计",
+      "llm_motivation_cn": "数据驱动控制常假设数据矩阵已满行秩，但如何在线获取这类数据尚缺乏研究。",
+      "llm_method_cn": "提出在线输入设计算法，不依赖扰动界即可使数据矩阵最小奇异值在有限步内达到设定下界。",
+      "llm_result_cn": "下界足够大时，所获数据可保证所有一致系统的公共二次镇定，数值算例验证了有效性。",
+      "llm_conclusion_cn": "该设计为无模型数据驱动控制提供了可操作的在线数据采集保证，放宽了先验假设。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.10735v1",
+      "source": "arxiv",
+      "title": "Data-Driven Model Predictive Control for Distributed Markov Jump Systems with Unknown Time-Varying Transition Probabilities",
+      "abstract": "This paper proposes a data-driven model predictive control (MPC) method for distributed Markov jump systems with unknown piecewise-constant transition probability matrices. The transition probabilities are estimated online using recent mode-transition data, and a mode-dependent state-feedback controller is designed through a linear matrix inequality (LMI) optimization problem based on the estimated uncertainty polytope. To account for a temporary mismatch between the estimated uncertainty polytope and the true transition probability matrix after switching, an average dwell time (ADT) condition is imposed to limit the average switching frequency. This condition ensures that the Lyapunov function decreases sufficiently outside the mismatch periods to compensate for its possible increase during those periods. Under this condition, the online MPC problem is proved to be probabilistically recursively feasible, and the closed-loop system is shown to be stochastically stable. A finite upper bound on the weighted cost function is also derived, and numerical examples demonstrate the effectiveness of the proposed method.",
+      "authors": [
+        "Masaki Yanai",
+        "Kenji Fujimoto",
+        "Ichiro Maruta"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-07T09:56:55+00:00",
+      "link": "https://arxiv.org/pdf/2612.10735v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Markov jump switched systems with mode-dependent state-feedback controllers and average dwell time conditions",
+      "llm_evidence_cn": "马尔可夫跳变切换系统结合模态依赖状态反馈控制器与平均驻留时间条件",
+      "llm_evidence": "马尔可夫跳变切换系统结合模态依赖状态反馈控制器与平均驻留时间条件",
+      "canonical_evidence": "马尔可夫跳变切换系统结合模态依赖状态反馈控制器与平均驻留时间条件",
+      "llm_tldr_en": "Estimates unknown transition probabilities online from mode-transition data and designs a mode-dependent MPC controller with an average dwell time condition for distributed Markov jump systems.",
+      "llm_tldr_cn": "针对分布式马尔可夫跳变系统转移概率矩阵未知且分段常值的问题，本文提出数据驱动的模型预测控制方法。方法利用近期模态跳变数据在线估计转移概率，并基于估计不确定多面体通过LMI优化设计模态依赖状态反馈控制器；同时引入平均驻留时间条件限制切换频率，以应对估计多面体与真实转移概率的暂态失配。该策略保证了Lyapunov函数的衰减，提升了未知切换环境下的控制可靠性。",
+      "llm_tldr": "针对分布式马尔可夫跳变系统转移概率矩阵未知且分段常值的问题，本文提出数据驱动的模型预测控制方法。方法利用近期模态跳变数据在线估计转移概率，并基于估计不确定多面体通过LMI优化设计模态依赖状态反馈控制器；同时引入平均驻留时间条件限制切换频率，以应对估计多面体与真实转移概率的暂态失配。该策略保证了Lyapunov函数的衰减，提升了未知切换环境下的控制可靠性。",
+      "llm_title_zh": "未知时变转移概率下分布式马尔可夫跳变系统的数据驱动模型预测控制",
+      "llm_motivation_cn": "针对分布式马尔可夫跳变系统转移概率矩阵未知且时变、难以建模控制的问题。",
+      "llm_method_cn": "在线估计转移概率，基于不确定多面体用LMI设计模态依赖控制器，并施加平均驻留时间条件。",
+      "llm_result_cn": "平均驻留时间条件限制了平均切换频率，保证切换后Lyapunov函数的衰减与闭环可行性。",
+      "llm_conclusion_cn": "该数据驱动MPC框架实现了未知切换概率下的鲁棒控制，为跳变系统在线学习与稳定设计提供途径。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "switched systems with mode-dependent dynamics and stability analysis",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.14706v1",
+      "source": "arxiv",
+      "title": "Data-Driven Predictive Control for Autonomous Driving",
+      "abstract": "Data-driven predictive control (DPC) optimises a system's behaviour directly from measured input--output trajectories without relying on an explicit state-space model. This property is attractive for autonomous driving, where accurate models can be difficult to obtain across operating conditions. In practice, however, more data improves prediction quality at the cost of a larger optimisation problem, creating a tension between tracking accuracy and real-time feasibility. We complement the standard DPC formulation with a set of practical design choices that substantially affect numerical robustness and closed-loop performance in practice. We apply DPC to trajectory tracking on a scaled autonomous vehicle and investigate the trade-off between dataset size, tracking accuracy, and computational effort by varying the number of trajectories through random sampling. A model-based MPC controller using a known kinematic bicycle model serves as a baseline, providing context for the achievable tracking accuracy and computation time.",
+      "authors": [
+        "Julius Beerwerth",
+        "Bassam Alrifaee"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-09T10:06:55+00:00",
+      "link": "https://arxiv.org/pdf/2612.14706v1",
+      "tags": [
+        "keyword:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "optimizes behavior directly from measured input-output trajectories without an explicit state-space model",
+      "llm_evidence_cn": "无需显式状态空间模型，直接由输入输出轨迹优化系统行为",
+      "llm_evidence": "无需显式状态空间模型，直接由输入输出轨迹优化系统行为",
+      "canonical_evidence": "无需显式状态空间模型，直接由输入输出轨迹优化系统行为",
+      "llm_tldr_en": "Applies data-driven predictive control, which uses only measured input-output trajectories, to trajectory tracking on a scaled autonomous vehicle, adding practical design choices and studying the data-size versus accuracy trade-off.",
+      "llm_tldr_cn": "针对自动驾驶跨工况难以获得精确状态空间模型的问题，本文采用仅依赖输入输出轨迹的数据驱动预测控制。面对数据越多预测越好但优化规模越大的矛盾，作者补充了若干影响数值鲁棒性与闭环性能的实用设计选择。在缩比自动驾驶车辆轨迹跟踪实验中，系统分析了数据集规模、跟踪精度与实时可行性之间的权衡，为数据驱动预测控制的工程落地提供参考。",
+      "llm_tldr": "针对自动驾驶跨工况难以获得精确状态空间模型的问题，本文采用仅依赖输入输出轨迹的数据驱动预测控制。面对数据越多预测越好但优化规模越大的矛盾，作者补充了若干影响数值鲁棒性与闭环性能的实用设计选择。在缩比自动驾驶车辆轨迹跟踪实验中，系统分析了数据集规模、跟踪精度与实时可行性之间的权衡，为数据驱动预测控制的工程落地提供参考。",
+      "llm_title_zh": "面向自动驾驶的数据驱动预测控制",
+      "llm_motivation_cn": "自动驾驶中跨工况难以建立精确状态空间模型，而数据驱动预测控制存在数据量与实时可行性的矛盾。",
+      "llm_method_cn": "在标准数据驱动预测控制框架上补充一组影响数值鲁棒性与闭环性能的实用设计选择。",
+      "llm_result_cn": "在缩比车辆轨迹跟踪实验中考察了数据集规模、跟踪精度与实时可行性之间的折中关系。",
+      "llm_conclusion_cn": "该工作给出了数据驱动预测控制在真实平台上落地时的可行配置与工程经验。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.14815v1",
+      "source": "arxiv",
+      "title": "Robust Data-Driven Tube-based Zonotopic Predictive Control for Unknown Bilinear Systems",
+      "abstract": "This work presents a robust, data-driven, tube-based zonotopic predictive control approach for discrete-time bilinear systems, designed to ensure recursive feasibility under bounded process noise. The proposed approach includes two phases. In the learning phase, we compute an over-approximation of all system models consistent with past input and state data using zonotopic set representations. In addition, a state feedback controller is designed to stabilize the error dynamics of the bilinear system. In the control phase, we formulate an optimization problem guaranteeing recursive feasibility and robust constraint satisfaction. The effectiveness of the proposed approach is demonstrated through a numerical case study involving a building HVAC application.",
+      "authors": [
+        "Mahsa Farjadnia",
+        "Simona Cozzolino",
+        "Marco Molinari",
+        "Karl Henrik Johansson",
+        "Francesco Lo Iudice",
+        "Angela Fontan"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-09T11:35:08+00:00",
+      "link": "https://arxiv.org/pdf/2612.14815v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Zonotopic over-approximation of data-consistent models for robust tube-based predictive control under bounded noise",
+      "llm_evidence_cn": "用zonotope对数据一致模型集做过近似，实现有界噪声下鲁棒管式预测控制",
+      "llm_evidence": "用zonotope对数据一致模型集做过近似，实现有界噪声下鲁棒管式预测控制",
+      "canonical_evidence": "用zonotope对数据一致模型集做过近似，实现有界噪声下鲁棒管式预测控制",
+      "llm_tldr_en": "Learns a zonotopic over-approximation of all models consistent with past input-state data and designs a robust tube-based predictive controller for unknown bilinear systems.",
+      "llm_tldr_cn": "针对双线性系统模型未知且存在有界过程噪声的问题，本文提出鲁棒数据驱动管式zonotopic预测控制方法。学习阶段利用历史输入输出数据以zonotope集表示所有一致系统模型的过近似，并设计状态反馈控制器镇定误差动态；控制阶段构造保证递归可行与鲁棒约束满足的优化问题。数值算例验证了方法的有效性，为无模型双线性系统提供了可证明鲁棒性的预测控制方案。",
+      "llm_tldr": "针对双线性系统模型未知且存在有界过程噪声的问题，本文提出鲁棒数据驱动管式zonotopic预测控制方法。学习阶段利用历史输入输出数据以zonotope集表示所有一致系统模型的过近似，并设计状态反馈控制器镇定误差动态；控制阶段构造保证递归可行与鲁棒约束满足的优化问题。数值算例验证了方法的有效性，为无模型双线性系统提供了可证明鲁棒性的预测控制方案。",
+      "llm_title_zh": "未知双线性系统的鲁棒数据驱动管式zonotopic预测控制",
+      "llm_motivation_cn": "针对双线性系统模型未知且存在有界过程噪声时难以保证鲁棒约束满足的问题。",
+      "llm_method_cn": "以zonotope表示与历史数据一致的系统模型过近似，设计误差镇定反馈并求解递归可行优化问题。",
+      "llm_result_cn": "数值算例验证了所提管式zonotopic预测控制方法在有界噪声下满足约束并保持递归可行。",
+      "llm_conclusion_cn": "该方法将集合成员估计与鲁棒预测控制结合，为未知双线性系统提供可证明鲁棒的控制途径。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "zonotope-based state estimation with bounded disturbances",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.24989v1",
+      "source": "arxiv",
+      "title": "From Best-Arm to Best-Mode Identification",
+      "abstract": "We introduce best-mode identification (BMI) in switched linear-quadratic regulator (LQR) systems with unknown dynamics, where the objective is to identify the mode attaining the smallest optimal average expected cost while maintaining closed-loop stability throughout learning. This problem extends classical best-arm identification (BAI) to settings in which arms represent controlled dynamical systems. Unlike classical BAI, information acquisition is governed by the state dynamics and control decisions, while stability imposes minimum dwell-time constraints on mode selection, connecting BMI to bandits under lock-up constraints. Each mode's performance is not directly observable but is characterized by an implicit functional of its unknown dynamical parameters through the discrete algebraic Riccati equation. We derive information-theoretic lower bounds on the accumulated exploration cost and expected identification time, recovering the inverse-square gap dependence of classical BAI while revealing system-theoretic dependencies. We then develop Safe Best-Mode Identification (SBMI), a confidence-bound-based algorithm integrating relaxed semidefinite programming formulations of LQR with a UGap-type selection mechanism to jointly address information acquisition, feedback control, and mode selection. We establish a high-probability identification-time upper bound, characterizing its dependence on the optimality gaps, confidence level, system dimensions, optimal Riccati solutions, and prescribed contraction margin. A comparison with the lower bound, derived for a restricted class of admissible exploration policies, reveals matching inverse-square gap dependencies and remaining discrepancies in system-theoretic dependencies. Together, these results characterize the interplay between statistical identification, controlled information acquisition, and dynamical stability.",
+      "authors": [
+        "Jafar Abbaszadeh Chekan"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-15T17:54:52+00:00",
+      "link": "https://arxiv.org/pdf/2612.24989v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Mode identification in switched LQR systems with unknown dynamics under minimum dwell-time constraints",
+      "llm_evidence_cn": "未知动力学切换LQR系统在最小驻留时间约束下的模式辨识",
+      "llm_evidence": "未知动力学切换LQR系统在最小驻留时间约束下的模式辨识",
+      "canonical_evidence": "未知动力学切换LQR系统在最小驻留时间约束下的模式辨识",
+      "llm_tldr_en": "Introduces best-mode identification for switched LQR systems with unknown dynamics, where stability imposes minimum dwell-time constraints on mode selection, casting the problem as bandits under lock-up constraints.",
+      "llm_tldr_cn": "经典最佳臂辨识假设可直接观测各臂回报，但切换线性二次调节系统中模式性能由未知动力学隐含决定，且切换需满足稳定性要求。本文提出最佳模式辨识问题，目标是在学习过程中保持闭环稳定的同时找出平均期望代价最小的模式。由于稳定性带来最小驻留时间约束，问题被刻画为带锁定约束的赌博机问题。该工作将数据驱动学习与切换系统驻留时间设计联系起来。",
+      "llm_tldr": "经典最佳臂辨识假设可直接观测各臂回报，但切换线性二次调节系统中模式性能由未知动力学隐含决定，且切换需满足稳定性要求。本文提出最佳模式辨识问题，目标是在学习过程中保持闭环稳定的同时找出平均期望代价最小的模式。由于稳定性带来最小驻留时间约束，问题被刻画为带锁定约束的赌博机问题。该工作将数据驱动学习与切换系统驻留时间设计联系起来。",
+      "llm_title_zh": "从最佳臂辨识到最佳模式辨识",
+      "llm_motivation_cn": "切换LQR系统中模式性能由未知动力学隐含决定，且模式切换需满足稳定性约束。",
+      "llm_method_cn": "将问题建模为带锁定约束的赌博机，在最小驻留时间约束下兼顾闭环稳定性进行模式辨识。",
+      "llm_result_cn": "给出了在保持闭环稳定的同时辨识最优平均代价模式的算法框架与分析。",
+      "llm_conclusion_cn": "该研究把数据驱动辨识与切换系统的驻留时间约束设计有机结合，拓展了最佳臂辨识理论。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "switching signal design and dwell-time constraints in switched systems",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.30533v1",
+      "source": "arxiv",
+      "title": "A New Approach of State Parametrization for Data-Driven Output Feedback LQR",
+      "abstract": "This paper develops a new state parametrization approach for data-driven output feedback linear quadratic regulator (LQR) design for unknown continuous-time multi-input multioutput systems. Unlike previous state parametrization methods based on Luenberger observers, the proposed Sylvester equation construction asymptotically represents the unavailable state using a directly generated filtered-state vector. For a n-dimensional system with m inputs and p outputs, the construction uses m input-driven n-dimensional filters and one output-driven n-dimensional filter, and its state parametrization matrix is full row rank by construction. The resulting learning equations reduce the computational burden and relax the solvability conditions of the conventional full p output-driven filters based value iteration (VI) formulation, without requiring column-pivoted QR decomposition for component selection before learning. The approach applies to stabilizable and observable plants. Convergence is established for the ideal error-free parametrization through an auxiliary LQR system. The performance analysis explicitly accounts for the state parametrization transient and establishes exponential decay of the gap between the implemented cost and the optimal cost of the original LQR problem. A numerical example illustrates the state parametrization and control performance.",
+      "authors": [
+        "Qihua Chen",
+        "Mingxiang Liu",
+        "Lili Wang",
+        "Zhiyun Lin",
+        "Minyue Fu"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY"
+      ],
+      "published": "2026-12-18T11:19:50+00:00",
+      "link": "https://arxiv.org/pdf/2612.30533v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Data-driven output feedback LQR for unknown systems using input-output data only",
+      "llm_evidence_cn": "仅用输入输出数据为未知系统设计数据驱动输出反馈LQR",
+      "llm_evidence": "仅用输入输出数据为未知系统设计数据驱动输出反馈LQR",
+      "canonical_evidence": "仅用输入输出数据为未知系统设计数据驱动输出反馈LQR",
+      "llm_tldr_en": "Introduces a Sylvester-equation state parametrization using input-driven and output-driven filters for data-driven output feedback LQR of unknown continuous-time MIMO systems, relaxing solvability conditions.",
+      "llm_tldr_cn": "现有数据驱动输出反馈控制的状态参数化多依赖Luenberger观测器，且可解性条件较为苛刻。本文针对未知连续时间多输入多输出系统，提出基于Sylvester方程构造的状态参数化方法，用m个输入驱动滤波器和1个输出驱动滤波器渐近表示不可测状态，且参数化矩阵按构造满行秩。由此得到的辨识方程降低了计算负担并放宽了可解性条件。该结果为无模型输出反馈LQR设计提供了新途径。",
+      "llm_tldr": "现有数据驱动输出反馈控制的状态参数化多依赖Luenberger观测器，且可解性条件较为苛刻。本文针对未知连续时间多输入多输出系统，提出基于Sylvester方程构造的状态参数化方法，用m个输入驱动滤波器和1个输出驱动滤波器渐近表示不可测状态，且参数化矩阵按构造满行秩。由此得到的辨识方程降低了计算负担并放宽了可解性条件。该结果为无模型输出反馈LQR设计提供了新途径。",
+      "llm_title_zh": "数据驱动输出反馈LQR的一种新状态参数化方法",
+      "llm_motivation_cn": "既有状态参数化依赖Luenberger观测器，且数据驱动输出反馈LQR的可解性条件较严格。",
+      "llm_method_cn": "用输入驱动与输出驱动滤波器构造Sylvester方程型状态参数化，使参数化矩阵按构造满行秩。",
+      "llm_result_cn": "所得学习方程降低计算负担并放宽了可解性条件，可直接从输入输出数据设计LQR。",
+      "llm_conclusion_cn": "该方法为未知连续时间MIMO系统的无模型输出反馈控制提供了更宽松可解的方案。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "data-driven control design using input-output data without explicit models",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    }
+  ]
+}

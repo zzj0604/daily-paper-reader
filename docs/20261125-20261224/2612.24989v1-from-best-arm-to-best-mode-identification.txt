@@ -1,0 +1,8171 @@
+Title: From Best-Arm to Best-Mode Identification
+
+URL Source: https://arxiv.org/pdf/2612.24989v1
+
+Published Time: Wed, 16 Dec 2026 18:31:25 GMT
+
+Number of Pages: 81
+
+Markdown Content:
+# From Best-Arm to Best-Mode Identification 
+
+Jafar Abbaszadeh Chekan jafar2@illinois.edu Coordinated Science Lab, UIUC 
+
+## Abstract 
+
+We introduce the problem of best-mode identification (BMI) in switched linear-quadratic regulator (LQR) systems with unknown dynamical parameters, where the objective is to identify the mode attaining the smallest optimal average expected cost while maintaining closed-loop stability throughout the learning process. This problem extends the classi-cal best-arm identification (BAI) framework to settings in which arms represent controlled dynamical systems. Unlike classical BAI, information acquisition is governed by the un-derlying state dynamics and the learner’s control decisions, while stability considerations impose minimum dwell-time constraints on mode selection, establishing a connection with bandits under lock-up constraints. Furthermore, the performance of each mode is not di-rectly observable but is characterized by an implicit functional of its unknown dynamical parameters through the discrete algebraic Riccati equation. We first derive information-theoretic lower bounds on the accumulated exploration cost and the expected identification time, recovering the inverse-square gap dependence familiar from classical BAI while re-vealing additional dependencies on the system-theoretic parameters. We then develop a confidence-bound-based algorithm, Safe Best-Mode Identification (SBMI), that integrates relaxed semidefinite programming formulations of LQR with a UGap-type selection mech-anism to jointly address information acquisition, feedback control, and mode selection. We establish a high-probability upper bound on the identification time, explicitly characterizing its dependence on the optimality gaps, confidence level, system dimensions, optimal Riccati solutions, and prescribed contraction margin. A comparison with the lower bound, derived for a restricted class of admissible exploration policies, reveals matching inverse-square gap dependencies and identifies remaining discrepancies in the system-theoretic dependencies. Together, these results characterize the interplay between statistical identification, controlled information acquisition, and dynamical stability. 
+
+## 1 Introduction 
+
+Significant progress has been made in recent years in the development of learning-based and data-driven control methods for linear and nonlinear systems with unknown parameters Boffi et al. (2021); Kakade et al. (2020); Chen & Hazan (2021); Dean et al. (2020); Cohen et al. (2018); Mania et al. (2019); Cohen et al. (2019). In comparison, learning and decision-making in switched systems —systems composed of multiple dynamical modes whose evolution is governed by a discrete switching signal—remain relatively less explored Zhu & Antsaklis (2015); Zhao & Hill (2008); Lin & Antsaklis (2009); Liberzon et al. (1999). In many applications, a decision maker may ultimately wish to identify the most desirable mode among the available alternatives. In this paper, we study this question in the linear-quadratic regulator (LQR) setting, where the dynamics of all available modes are initially unknown, while their corresponding stage-cost functions are known. We define the best mode as the mode achieving the smallest optimal long-run expected average cost, characterized through the corresponding discrete-time algebraic Riccati equation (DARE). The objective is to identify this mode with a prescribed confidence level while minimizing the identification time. A natural approach is to draw upon best-arm identification (BAI) algorithms from the 1arXiv:2612.24989v1 [eess.SY] 15 Dec 2026 multi-armed bandit literature Kalyanakrishnan et al. (2012); Gabillon et al. (2012); Garivier & Kaufmann (2016) by sequentially activating the available modes, collecting observations, and estimating their unknown dynamics. However, unlike classical BAI, where pulling an arm produces an observation from its associated reward distribution, activating a mode influences the evolution of the underlying system state. Since the state is not reset between mode activations, each exploration decision influences the observations collected under subsequent mode activations. Furthermore, once a mode is selected, the learner must operate and learn the corresponding dynamical system over a nontrivial interval of time, which we refer to as an epoch .The exploration decision therefore encompasses not only which mode to activate, but also how long to remain in that mode and how much excitation to inject while collecting information. These decisions give rise to a fundamental trade-off between information acquisition, identification time, and system stability. While longer exploration epochs may improve estimation accuracy, unnecessarily prolonged epochs may delay the exploration of other modes and increase the identification time. Conversely, switching too frequently between modes based solely on the exploration criteria of a bandit algorithm may facilitate information acquisition, but can also induce substantial state excursions or even destabilize the underlying system. Indeed, switching sufficiently rapidly among individually stable subsystems can nevertheless lead to instability Zhao & Hill (2008); Lin & Antsaklis (2009); Liberzon et al. (1999). Consequently, beyond statis-tical correctness and efficient information acquisition, the exploration process must also provide quantitative guarantees on the evolution and boundedness of the underlying system state. A further challenge concerns the construction of confidence bounds on the performance of individual modes. Unlike classical bandit prob-lems, where confidence bounds on arm values are typically constructed directly from observed rewards, our setting requires constructing confidence sets for the unknown dynamical parameters and propagating the associated uncertainty through the Riccati-based characterization of the optimal average cost. To capture this additional system-level requirement, we build upon the notion of ( α, β )-controllability, origi-nally introduced in Chekan et al. (2026), which provides a user-specified condition regulating the evolution of the expected squared state norm across successive learning epochs. We then develop a best-mode identifica-tion algorithm that adaptively allocates exploration time across modes, aiming to minimize the identification time while simultaneously enforcing the prescribed state-control requirement. The resulting framework thus couples two aspects of sequential decision-making that are largely separated in classical BAI: efficient sta-tistical discrimination among competing alternatives and control of the underlying dynamical state during information acquisition. As a motivating application, consider the problem of identifying an effective treatment strategy for a disease for which multiple therapies are available; see, e.g., Liang & Recht (2025); Joshi et al. (2025) for related intervention problems in healthcare. A patient’s physiological state may evolve according to different, and generally unknown, dynamics under different treatments. Accordingly, each treatment can be viewed as in-ducing a distinct dynamical mode, with its dosage or intensity representing the corresponding control input. The objective associated with each mode may capture both the effectiveness of the treatment in regulating the patient’s health state and the financial costs or treatment burden associated with its use. The best treat-ment is defined as the one that achieves the lowest long-run expected average cost under its corresponding optimal treatment administration policy. Identifying the best treatment with a prescribed confidence level requires learning the unknown treatment-dependent dynamics through sequential interaction. Crucially, the learner must determine not only which treatment to try next, but also how long to administer it before switching. Switching too rapidly may provide insufficient information about the patient’s response and, owing to the persistence of treatment effects, may induce undesirable physiological transients. Conversely, administering a treatment for longer than necessary may delay the exploration of alternative treatments and prolong the identification process. Best-treatment identification thus naturally involves a trade-off between information acquisition, identification time, and the safe evolution of the underlying physiological state. In our mathematical abstraction, the stage-cost functions are assumed to be known and prescribed by the decision maker, for example, through weights penalizing deviations from a desired physiological state and the intensity of treatment usage. The uncertainty instead lies in the treatment-dependent dynamics, which must be learned through sequential interaction. 21.1 Related Work 
+
+Best-arm identification. The literature on pure exploration in multi-armed bandits has extensively stud-ied best-arm identification (BAI) under both fixed-budget and fixed-confidence formulations. Successive Re-jects and subsequent approaches characterize the difficulty of fixed-budget identification through instance-dependent quantities associated with the suboptimality gaps Audibert & Bubeck (2010); Carpentier & Lo-catelli (2016); Barrier et al. (2023). For the fixed-confidence setting, information-theoretic lower bounds and asymptotically optimal sampling strategies have been developed in Kaufmann et al. (2016); Garivier & Kaufmann (2016). Of particular relevance to our algorithmic development is Unified Gap-based Exploration (UGapE) Gabillon et al. (2012), which provides a confidence-based sampling framework encompassing both identification settings. Our mode-selection strategy builds upon this gap-based exploration principle. Extensions of classical bandit models have also addressed temporal dependence and restrictions on arm switching. In particular, fixed-confidence BAI has been studied for Markovian and restless bandits Moulos (2019); Karthik et al. (2024), where individual arms are associated with underlying Markov processes. Arelated line of work on equilibrium bandits considers action-dependent dynamical systems and characterizes regret in terms of their convergence toward equilibria Chandak et al. (2023). Furthermore, Komiyama et al. (2013) studied bandits with lock-up periods during which switching between arms is prohibited. Our work differs from these studies in that each mode is associated with distinct controlled dynamics, and the terminal state of each mode actuation serves as the initial state of the subsequent mode actuation. Moreover, the value of each mode is characterized by the solution of its DARE. Rather than treating lock-up periods as externally imposed sampling constraints, we determine the dwell times endogenously from system-theoretic stability and state-control requirements. We accordingly extend gap-based exploration to accommodate these stability-induced restrictions on mode selection and develop identification-time guarantees that explicitly capture the interplay between statistical complexity and the underlying system dynamics. 
+
+Learning and adaptive control of LQR systems. A substantial body of work studies adaptive and online control of linear systems with unknown dynamics under quadratic costs Dean et al. (2018); Mania et al. (2019); Cohen et al. (2019); Simchowitz & Foster (2020); Cassel et al. (2020). These studies primarily investigate the exploration–exploitation trade-off arising from the simultaneous objectives of learning un-known dynamics and minimizing cumulative control regret. In particular, input perturbations have been employed to ensure sufficient excitation for system identification while controlling their impact on closed-loop performance Dean et al. (2018); Simchowitz & Foster (2020); Jedra & Proutiere (2022). Closer to the methodological development of the present work, Abbaszadeh Chekan & Langbort (2024) developed an anytime regret-guaranteed adaptive LQR framework that incorporates a dwell-time-based policy-update mechanism, establishes fully system-theoretic high-probability bounds on the state norm, and explicitly characterizes the trade-off between regret and state amplification. The present work builds upon these stability-aware learning and control techniques but considers a funda-mentally different learning objective. Rather than minimizing cumulative regret while controlling a single unknown dynamical system, we seek to minimize the time required to discriminate among competing dynami-cal modes based on their optimal long-run performance. This distinction allows us to employ non-diminishing input perturbations with covariance of order O(1) with respect to time, in contrast to the diminishing pertur-bation schedules employed in regret minimization. Such persistent excitation facilitates faster estimation of the unknown mode dynamics, provided that the prescribed state-control requirements are maintained. Fur-thermore, whereas the dwell-time mechanism in Abbaszadeh Chekan & Langbort (2024) governs transitions between successive control policies for a single dynamical system, the dwell-time requirements in the present framework govern transitions between distinct dynamical modes. Consequently, system identification and control design must be coordinated with the statistical requirements of best-mode identification. 
+
+Learning and control in switched systems. Learning-based control of unknown switched systems has been investigated from both stabilization and performance optimization perspectives. In particular, Wang et al. (2024) employed scenario optimization to design feedback controllers with probabilistic stability guaran-tees under arbitrary switching, while Sun & Jadbabaie (2024) developed a data-driven supervisory switching strategy for identifying an unknown linear system from a finite collection of known candidate models. Within 3the LQR setting, Sattar et al. (2021) and Sayedana et al. (2023) established regret guarantees for unknown Markov jump linear systems by combining system identification with certainty-equivalent control. In these studies, the switching process is governed by an underlying Markov chain rather than being a decision vari-able of the learning algorithm. For switched LQR systems under alternative switching mechanisms, Chekan & Langbort (2024b) developed an optimism-based framework for efficiently transferring control authority between different subsets of actuators, exploiting confidence-ellipsoid projection and weighted regularization to transfer learned information across modes while ensuring stability through minimum average dwell-time requirements. Subsequently, Chekan et al. (2026) studied externally driven switching, where the next mode is revealed online. By jointly learning mode-dependent dynamics, designing feedback controllers, and esti-mating dwell times required for ( α, β )-controllability, the authors established an expected regret bound of order O(|M| 1/4n3/4 
+
+> s
+
++ nm), where ns and nm denote the total number of switches and the number of ma-lignant switches, respectively. Closely related in spirit to the under study work, Li et al. (2023) integrated the adversarial bandit algorithm Exp3 with a stability certification mechanism to select among candidate control policies for an unknown nonlinear system, establishing finite-gain stability and sublinear policy re-gret. Their framework, however, concerns switching between predefined controllers rather than distinct dynamical modes. In contrast to these studies, the present work treats switching as a mechanism for pure exploration . To the best of our knowledge, fixed-confidence identification of the optimal LQR mode among modes with unknown dynamics, subject to prescribed state-control requirements during exploration, has not been addressed in this form. We establish both system-theoretic identification-time upper bounds and information-theoretic lower bounds, explicitly characterizing the dependence of identification complexity on optimality gaps and system-theoretic quantities. 
+
+1.2 Contributions 
+
+Our main contributions are fourfold: 1. Problem formulation. We introduce the best-mode identification (BMI) problem for switched LQR systems with unknown mode dynamics, extending the classical pure-exploration framework of best-arm identification (BAI) to settings in which arms represent distinct LQR modes, observations are generated through controlled state–input trajectories, and states are inherited across successive mode activations without resets. 2. Information-theoretic lower bound. We derive an instance-dependent lower bound on the expected identification time for a specified class of admissible exploration policies through trajectory-level change-of-measure arguments, revealing how optimality gaps, Riccati sensitivities, and system-theoretic stability parameters govern the fundamental complexity of best-mode identification. 3. Stability-constrained exploration. We develop a safe gap-based identification algorithm, termed 
+
+Safe Best-Mode Identification (SBMI), that integrates UGapE-inspired mode selection with system-theoretic dwell-time requirements through stability-induced lock-up periods, ensuring the prescribed (α, β )-controllability requirement across successive exploration epochs. 4. Identification-time upper bound. We establish a high-probability, instance-dependent upper bound on the identification time, accounting for persistent excitation, stability certification, gap-dependent exploration, and dwell-time overhead. The bound exhibits an inverse-quadratic depen-dence on the optimality gaps, with system-dependent coefficients determined by the optimal Riccati solutions, system dimensions, exploration intensity, and prescribed ( α, β )-controllability parameters. Under appropriate regularity conditions, its gap dependence matches that of the lower bound up to logarithmic factors. 
+
+1.3 Organization and Notations 
+
+The remainder of the paper is organized as follows. Section 2 presents the problem formulation. Section 3 in-vestigates the fundamental limits of the problem and establishes a lower bound on the expected identification time. Section 4 develops the theoretical foundations for algorithm design, including stability and mode-value 4confidence guarantees. Section 5 introduces the SBMI algorithm. Section 6 establishes its identification-time guarantees, discusses the resulting complexity, and compares the upper and lower bounds. Section 7 sum-marizes the main findings and discusses potential directions for future research. Supporting technical results and proofs for the lower-bound and algorithmic analyses are provided in Appendices A and C, respectively. 
+
+Notations: The trace norm of a matrix M is defined as ∥M ∥∗ = Tr( √M ⊤M ). ∥M ∥F =√︁ tr( M ⊤M ) is the Frobenius norm and ∥M ∥op is the spectral (operator) norm. Additionally, λ(M ) and λ(M ) denote the minimum and maximum eigenvalues of M , respectively. For a set S, |S| denotes its cardinality. We use 
+
+A • B to represent the element-wise dot product of matrices, defined as A • B = Tr( A⊤B). 
+
+## 2 Problem Formulation 
+
+Consider a finite set of LQR system modes defined by: 
+
+xt+1 = A⋆i xt + B⋆i ut + ωt+1 , (1) 
+
+ci,t = x⊤ 
+
+> t
+
+Qixt + u⊤ 
+
+> t
+
+Riut, (2) where i ∈ M and M is a finite index set representing all possible modes. The state and control input satisfy 
+
+xt ∈ Rdix and ut ∈ Rdiu , respectively. For notational simplicity, we assume throughout that all modes share a common state dimension dx, while the input dimension diu may depend on the active mode; the extension to mode-dependent state dimensions is straightforward. For each mode i ∈ M , the matrices A∗ 
+
+> i
+
+and B∗
+
+> i
+
+represent the true (but initially unknown) system dynamics. The matrices Qi and Ri are known, with Qi
+
+positive semi-definite and Ri positive definite, representing the state and control cost weights for mode i,respectively. Moreover, ωt+1 denotes the process noise, which is assumed to satisfy the following standard assumption Abbasi-Yadkori & Szepesvári (2011); Cohen et al. (2019); Lale et al. (2022): 
+
+Assumption 1. There exists a filtration Ft such that (1 .1) ωt+1 is a martingale difference, i.e., E[ωt+1 | F t] = 0 .
+
+(1 .2) E[ωt+1 ω⊤
+
+> t+1
+
+| F t] = σ2 
+
+> ω
+
+In =: W for some σ2 
+
+> ω
+
+> 0.
+
+Definition 1 (Strong stability) . Consider the dynamics in (1), suppressing the mode index i for notational convenience. The closed-loop matrix A⋆ + B⋆K is said to be ( κ, γ )-strongly stable for some κ > 0 and 0 < γ < 1 if there exist matrices H ≻ I and L such that 
+
+A⋆ + B⋆K = HLH −1,
+
+and the following conditions hold: 1. ∥L∥op ≤ 1 − γ and ∥K∥op ≤ κ;2. ∥H∥op ∥H−1∥op ≤ κ.Furthermore, a control gain K is said to be ( κ, γ )-strongly stabilizing for a plant ( A⋆, B ⋆) if A⋆ + B⋆K is (κ, γ )-strongly stable. Referring to Appendix B2 of Chekan & Langbort (2024a), any stabilizing policy K is indeed ( κ, γ )-strongly stabilizing for some values of κ and γ. In the context of switched systems, the above definition is extended to all modes, where subscripts are used to denote the mode index (e.g., κi, γi). 
+
+Definition 2 (Switching instants and dwell times) . Let {(sr , t r )}r≥0 denote the sequence of mode activa-tions, where t0 = 0, tr is the starting time of epoch r, and sr ∈ M is the corresponding activated mode. The switching signal σ(t) satisfies σ(t) = sr for tr ≤ t < t r+1 . We define dr := tr+1 − tr as the realized dwell time of epoch r and let t− 
+
+> r
+
+:= tr − 1, for r ≥ 1, denote the time instant immediately preceding the activation of mode sr . Accordingly, σ(t− 
+
+> r
+
+) = sr−1 and σ(tr ) = sr .For each mode i ∈ M , define the class of admissible stabilizing feedback policies as 
+
+S(Θ ∗ 
+
+> i
+
+) := {︂ Ki ∈ Rdiu×dx : Ki is ( κic, γ ic)-strongly stabilizing }︂ . (3) 5Definition 3 ((¯ α, ¯β)-controllability) . Let 0 < ¯α < 1 be a user-specified parameter and ¯β > 0. A sequence of mode activations {(sr , t r )}r≥0 under admissible control policies is called (¯ α, ¯β)-controllable if, for every pair of consecutive activation times tr and tr+1 , the conditional expected squared state norm satisfies 1
+
+E[︂ x⊤ 
+
+> tr+1
+
+xtr+1 | F t−
+
+> r
+
+]︂ ≤ ¯αE[︂ x⊤ 
+
+> tr
+
+xtr | F t−
+
+> r
+
+]︂ + ¯βσ 2 
+
+> ω
+
+. (4) 
+
+Lemma 4 (Chekan et al. (2026)) . Let Ki ∈ S (Θ ⋆i ) for every i ∈ M . We specify ¯β in Definition 3 as 
+
+¯β := α∗
+
+> 1
+
+α∗
+
+> 0
+
+(︁ 1 + ( κ∗ 
+
+> c
+
+)2)︁ (κ∗ 
+
+> c
+
+)6
+
+γ∗
+
+> c
+
+, (5) 
+
+where α∗ 
+
+> 0
+
+and α∗ 
+
+> 1
+
+satisfy α∗
+
+> 0
+
+I ⪯ Qi, R i ⪯ α∗
+
+> 1
+
+I for all i ∈ M , and 
+
+κ∗ 
+
+> c
+
+:= max  
+
+> i∈M
+
+κic, γ∗ 
+
+> c
+
+:= min  
+
+> i∈M
+
+γic.
+
+Proof. The proof follows the Lyapunov-based dwell-time analysis developed in Chekan et al. (2026), to which we refer the reader for the detailed derivations. This definition ensures that the expected squared state norm contracts, up to a noise-dependent additive term, between successive mode activations. For each mode i ∈ M , define the joint dynamical parameter matrix Θ ⋆i := [ A⋆i B⋆i ]⊤ ∈ R(dix+diu)×dix . When mode σ(t) = i is active at time t, the dynamics in (1) can equivalently be expressed as 
+
+xt+1 = Θ ⋆i
+
+> ⊤
+
+zt + ωt+1 , zt =(︃ xt
+
+ut)︃ , (6) This compact representation will be used throughout the paper for system identification, confidence-set construction, and controller synthesis. To characterize the optimal performance associated with each mode, we first recall the infinite-horizon LQR problem, temporarily omitting the mode index for notational simplicity. Consider the average expected cost associated with a control policy π, defined as 
+
+J(π) := lim sup  
+
+> T→∞
+
+1
+
+T Eπ[︄  
+
+> T−1
+
+∑︂ 
+
+> t=0
+
+(︁ 
+
+x⊤ 
+
+> t
+
+Qx t + v⊤ 
+
+> t
+
+Rv t)︁]︄ . (7) The optimal average expected cost is given by 
+
+J⋆(Θ ⋆; Q, R ) := inf  
+
+> π∈Π
+
+J(π), (8) where Π denotes the class of admissible control policies. Under the standard controllability and positive-definiteness assumptions, the optimal control policy admits a linear state-feedback representation characterized through the stabilizing solution P (Θ ⋆) of the discrete-time algebraic Riccati equation (DARE) Anderson & Moore (1990): 
+
+P (Θ ⋆) = Q + A⊤ 
+
+> ⋆
+
+P (Θ ⋆)A⋆ − A⋆⊤P (Θ ⋆)B⋆(︂ R + B⋆⊤P (Θ ⋆)B⋆)︂ −1
+
+B⋆⊤P (Θ ⋆)A⋆. (9) The corresponding optimal state-feedback policy is vt = K(Θ ⋆)xt, where 
+
+K(Θ ⋆) = −(︂ R + B⋆⊤P (Θ ⋆)B⋆)︂ −1
+
+B⋆⊤P (Θ ⋆)A∗. (10)   
+
+> 1Here, ¯ αis a user-defined parameter, while ¯βdepends on the specific policy class used for control design and on the cost function associated with each mode (see, Lemma 4).
+
+6For zero-mean process noise with covariance σ2 
+
+> ω
+
+I, the optimal average expected cost is given by 
+
+J⋆(Θ ⋆; Q, R ) = σ2 
+
+> ω
+
+Tr (︁ P (Θ ⋆))︁ . (11) Returning to the switched-system setting, let P (Θ ⋆i ) and K(Θ ⋆i ) denote the stabilizing Riccati solution and the corresponding optimal feedback gain associated with mode i ∈ M , respectively. Accordingly, the optimal average expected cost associated with mode i is 
+
+J⋆i := J⋆(Θ ⋆i ; Qi, R i) = σ2 
+
+> ω
+
+Tr (︁ P (Θ ⋆i ))︁ . (12) We define the best mode as the mode achieving the smallest optimal average expected cost, i.e., 
+
+i⋆ ∈ arg min  
+
+> i∈M
+
+J⋆i . (13) The objective of best-mode identification (BMI) is to design an algorithm that identifies i⋆ through se-quential interaction with the unknown dynamical modes while satisfying the prescribed (¯ α, ¯β)-controllability requirement specified in Definition 3. 
+
+Assumption 2. There exists a known constant ϑ > 0 such that ∥Θ⋆∥ ≤ ϑ.For subsequent analysis, we define 
+
+α0 := min {λmin (Q), λ min (R)}, α1 := max {λmax (Q), λ max (R)}.
+
+When referring to a specific mode i, we use the superscript i to denote the corresponding constants αi
+
+> 0
+
+, αi
+
+> 1
+
+,and ϑi.
+
+Mode rewards and optimality gaps. To express the BMI problem in a reward-maximization framework consistent with the bandit literature, we associate each mode i ∈ M with the reward 
+
+gi := −J⋆i . (14) Throughout the paper, we assume that |M| ≥ 2 and that the best mode i⋆ is unique. For the identification-time analysis, we define the optimality gap associated with each mode as ∆i := 
+
+⎧⎨⎩
+
+gi⋆ − max  
+
+> j∈M\{ i⋆}
+
+gj , i = i⋆,gi⋆ − gi, i̸ = i⋆.
+
+(15) In particular, the best mode is assigned the best-versus-second-best gap, ensuring that ∆ i > 0 for every 
+
+i ∈ M . These gaps are used exclusively in the performance analysis and are not required by the identification algorithm. The simple regret associated with recommending mode i is defined as 
+
+R(i) := gi⋆ − gi = J⋆i − J⋆i⋆ . (16) Accordingly, if the algorithm returns mode ˆ︁ i upon termination, its simple regret is R(ˆ︁ i). Since the mode dynamics are unknown, neither the optimal feedback policies in (10) nor the corresponding optimal average expected costs are directly available. The proposed framework must therefore simultaneously learn stabilizing feedback policies, construct confidence bounds on the optimal performance of individual modes, and determine the dwell times required to satisfy the prescribed (¯ α, ¯β)-controllability constraint. The following section develops the technical ingredients required to address these coupled learning and control tasks. 73 Fundamental Limits of Best-Mode Identification 
+
+In this section, we investigate the fundamental limits of best-mode identification under the prescribed sta-bility requirements. While information-theoretic lower bounds on the expected identification time are well established in the best-arm identification literature Kaufmann et al. (2016); Garivier & Kaufmann (2016), deriving analogous bounds for BMI poses additional challenges. In particular, the competing alternatives correspond to unknown dynamical systems whose performance is characterized implicitly through their cor-responding algebraic Riccati equations. Unlike classical BAI, where information acquisition is primarily governed by the number of observations collected from each arm, information acquisition in BMI depends on the state–input trajectories generated during mode actuations. These trajectories are influenced by the control policies and switching decisions, which must, in turn, respect the prescribed stability requirements. Consequently, characterizing the fundamental identification complexity requires understanding not only how much statistical information must be acquired to distinguish competing modes, but also how efficiently such information can be acquired under the imposed system-theoretic constraints. Our lower-bound analysis proceeds by first establishing an information-theoretic requirement for distin-guishing alternative BMI instances, translating this requirement into a lower bound on the exploration cost, and subsequently relating the accumulated exploration cost to the expected identification time through the prescribed (¯ α, ¯β)-controllability condition. 
+
+3.1 Information-Theoretic Characterization 
+
+Following the change-of-measure principle, we characterize the difficulty of identifying the best mode by constructing alternative BMI instances that are statistically difficult to distinguish from the true instance, yet have a different optimal mode. In contrast to classical bandit problems, where such alternatives are typically constructed by perturbing reward distributions, we construct alternative instances by perturbing the underlying dynamical parameters of individual modes. The resulting perturbations affect both the distribution of the observed trajectories and the optimal average cost of the perturbed mode. Let I denote the class of admissible BMI instances, and let I0 = (Θ ⋆
+
+> 1
+
+, . . . , Θ⋆M ) denote the true instance. We write P0 and E0 for the probability law and expectation under the true instance, respectively. Define the number of observations collected from mode i before the stopping time τ as 
+
+Ni(τ ) = ∑︂ 
+
+> t<τ
+
+1{It = i}, (17) where It denotes the mode actuated at time t. The corresponding unregularized information matrix is 
+
+Gi(τ ) = ∑︂ 
+
+> t<τ
+
+1{It = i}ztz⊤ 
+
+> t
+
+. (18) While Ni(τ ) measures the amount of time allocated to mode i, the matrix Gi(τ ) captures the directional information contained in the corresponding state–input observations. This distinction is essential in BMI, since allocating the same number of observations to a mode under different exploration policies may result in substantially different levels of statistical information. Let i⋆ be the optimal mode and fix a suboptimal mode i̸ = i⋆. For a deterministic matrix Di ∈ R(dx+diu)×n,define the alternative individual system Θ′ 
+
+> i
+
+= Θ ⋆i − Di.
+
+The corresponding alternative BMI instance is 
+
+Ii,D i = (Θ ⋆
+
+> 1
+
+, . . . , Θ⋆i−1, Θ⋆i − Di, Θ⋆i+1 , . . . , Θ⋆M ).
+
+All other dynamics, cost matrices, and the process-noise distribution remain unchanged. Write Pi,D i for the probability law induced by applying the same history-dependent algorithm to this alternative instance. 8The superscript τ denotes the law of the entire stopped experiment, including the recommendation and any internal randomization of the algorithm. The following lemma characterizes the statistical distinguishability of the true and alternative BMI instances in terms of the information matrix associated with the perturbed mode. 
+
+Lemma 5 (Trajectory-level KL divergence) . Suppose that the true and alternative instances have the same initial-state distribution and the same Gaussian process-noise. Suppose also that the same history-dependent decision rule is used under both instances. Under the standard absolute-continuity and integrability conditions for the stopped likelihood-ratio identity, 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ = 12σ2
+
+> w
+
+Tr (︁ D⊤ 
+
+> i
+
+E0[Gi(τ )] Di)︁ . (19) Lemma 5 shows that the statistical distinguishability of the two BMI instances is governed by the interaction between the parameter perturbation Di and the information matrix generated during actuations of mode 
+
+i. Although perturbing one mode may influence the state trajectory observed during subsequent mode activations, the conditional transition laws of all unperturbed modes remain unchanged. Consequently, only observations collected during actuations of the perturbed mode contribute directly to the trajectory-level KL divergence. To translate this characterization into a fundamental information requirement, we consider alternative instances in which the perturbation reverses the ordering of the optimal and suboptimal modes. 
+
+Lemma 6. Fix i̸ = i⋆. Suppose that Ii,D i ∈ I and that the perturbed individual system satisfies 
+
+J⋆(Θ ⋆i − Di; Qi, R i) < J ⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ ). (20) 
+
+Since all other modes remain unchanged, the unique optimal mode in the alternative instance is i, whereas in the true instance it is i⋆. Then every δ-correct identification algorithm over I, with 0 < δ < 1/2, satisfies 
+
+Tr (︁ D⊤ 
+
+> i
+
+E0[Gi(τ )] Di)︁ ≥ 2σ2 
+
+> w
+
+kl(1 − δ, δ ), (21) 
+
+where 
+
+kl( p, q ) = p log pq + (1 − p) log 1 − p
+
+1 − q
+
+denotes the binary relative entropy. 
+
+Lemma 6 establishes a necessary information requirement for distinguishing the true BMI instance from any admissible alternative with a different optimal mode. This requirement must be satisfied regardless of the particular exploration and control strategies employed by the identification algorithm. 
+
+3.2 Exploration-Cost Lower Bound and Perturbation Geometry 
+
+The trajectory-level information requirement established in Lemma 6 depends on the state–input information matrix generated throughout the identification process. Consequently, the statistical information acquired from a mode is determined not solely by its number of actuations, but also by the magnitude and directional properties of the corresponding regressors. Increasing the magnitude of the state or control input along informative directions may facilitate discrimination between alternative dynamical systems. However, such a strategy also incurs a larger quadratic exploration cost and must respect the prescribed stability requirements. This observation motivates characterizing the statistical information acquired during exploration in terms of the underlying quadratic cost. In particular, defining the stage-cost matrix 
+
+Ci =(︃ Qi 00 Ri)︃ ≻ 0,
+
+the following lemma establishes a lower bound on the expected exploration cost required to distinguish the true instance from an admissible alternative. 9Lemma 7. Fix a suboptimal mode i̸ = i⋆, and let Di be an admissible perturbation satisfying the cost-reversal condition (20). Then every δ-correct identification algorithm, with 0 < δ < 1/2, satisfies 
+
+Ci(τ ) ≥ 2σ2 
+
+> w
+
+kl(1 − δ, δ )
+
+∥C−1/2 
+
+> i
+
+Di∥2op 
+
+, (22) 
+
+where 
+
+Ci(τ ) := E0[︄∑︂  
+
+> t<τ :It=i
+
+z⊤ 
+
+> t
+
+Cizt]︄ 
+
+denotes the expected cumulative exploration cost incurred in mode i.
+
+Lemma 7 reveals that the smaller the weighted operator norm of an admissible cost-reversing perturbation Di,the stronger the resulting exploration-cost lower bound. This observation motivates the use of ∥C−1/2 
+
+> i
+
+Di∥op 
+
+as the geometry for constructing statistically difficult alternative systems. In particular, this geometry incorporates the stage-cost structure of each mode and arises from an upper bound on the trajectory-level KL divergence whose coefficient is independent of the exploration policy. Although the resulting geometry does not necessarily characterize the alternative instance minimizing the exact KL divergence under a particular exploration policy, it provides a common framework for constructing statistically difficult alternatives across the admissible policy class. 
+
+3.3 Construction of Statistically Difficult Alternative Systems 
+
+In classical BAI, the optimality gap plays a central role in characterizing the statistical difficulty of identifying the best arm. In BMI, however, the optimality gap alone does not characterize how difficult it is to construct a competing instance with a different optimal mode. Indeed, two modes with identical optimality gaps may require substantially different perturbations of their underlying dynamical parameters to become optimal. This distinction is governed, locally, by the sensitivity of their optimal average expected costs to perturbations in the system dynamics. We therefore seek a perturbation direction that produces a large reduction in the optimal average cost while remaining small in the weighted operator-norm geometry established in Lemma 7. Recall that our objective is to construct an admissible perturbation Di of the individual system Θ i satisfying the cost-reversal condition 
+
+J⋆(Θ ⋆i − Di; Qi, R i) < J ⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ ). (23) Denote the optimality gap by ∆i = J⋆(Θ ⋆i ; Qi, R i) − J⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ ) > 0,
+
+and define the gradient 
+
+H⋆i := ∇Θi J⋆(Θ i; Qi, R i)|Θi=Θ ⋆i
+
+.
+
+Under differentiability, a first-order Taylor expansion around Θ i yields 
+
+J⋆(Θ ⋆i − Di; Qi, R i) = J⋆(Θ ⋆i ; Qi, R i) − ⟨ H⋆i , D i⟩F
+
++ o(∥Di∥F ). (24) Neglecting the higher-order remainder, the linearized cost-reversal condition (23) becomes 
+
+⟨H⋆i , D i⟩F > ∆i. (25) The construction of an alternative instance therefore involves two competing objectives. On the one hand, Lemma 7 suggests minimizing the weighted operator norm ∥C−1/2 
+
+> i
+
+Di∥op to obtain a stronger exploration-cost lower bound. On the other hand, the perturbation must induce a sufficiently large reduction in the 10 optimal average cost to reverse the ordering of the modes, as required by (25). This motivates the normalized optimization problem max  
+
+> ∥C−1/2
+> iD∥op ≤1
+
+⟨H⋆i , D ⟩F , (26) whose solution identifies the perturbation direction that achieves the largest first-order cost reduction per unit of weighted operator-norm magnitude. The following lemma characterizes the solution of this optimization problem. 
+
+Lemma 8. Define the weighted sensitivity of mode i as 
+
+γi := ∥C1/2 
+
+> i
+
+H⋆i ∥∗. (27) 
+
+Then 
+
+max  
+
+> ∥C−1/2
+> iD∥op ≤1
+
+⟨H⋆i , D ⟩F = γi. (28) 
+
+Equivalently, 
+
+γi = sup  
+
+> D̸=0
+
+⟨H⋆i , D ⟩F
+
+∥C−1/2 
+
+> i
+
+D∥op 
+
+. (29) 
+
+Furthermore, suppose that γi > 0 and let 
+
+C1/2 
+
+> i
+
+H⋆i = UiΛiV ⊤
+
+> i
+
+be its compact singular value decomposition. Then the perturbation direction 
+
+Ei := C1/2 
+
+> i
+
+UiV ⊤ 
+
+> i
+
+(30) 
+
+attains the maximum in (26), with 
+
+∥C−1/2 
+
+> i
+
+Ei∥op = 1 , (31) 
+
+⟨H⋆i , E i⟩F = γi. (32) Lemma 8 reveals that γi characterizes the maximum first-order reduction in the optimal average cost per unit of weighted perturbation magnitude. From an identification perspective, a larger γi indicates that a smaller perturbation of the underlying dynamics can produce a given first-order reduction in the optimal average cost. Consequently, for a prescribed optimality gap, greater sensitivity may allow the construction of statistically less distinguishable alternative instances, thereby increasing the exploration requirement. The nuclear norm ∥C1/2 
+
+> i
+
+H⋆i ∥∗ thus arises naturally from the interaction between the statistical geometry induced by the trajectory-level KL divergence bound and the local sensitivity of the Riccati-based optimal average cost. In this sense, the difficulty of best-mode identification is governed not only by the separation between the optimal average costs of competing modes, but also by their sensitivity to uncertainty in the underlying system dynamics. The direction Ei provides a principled choice for constructing alternative instances of the form Θ′ 
+
+> i
+
+= Θ ⋆i − siEi, si > 0.
+
+Since ∥C−1/2 
+
+> i
+
+Ei∥op = 1, the weighted operator norm of the resulting perturbation is simply si. Moreover, its first-order contribution to the reduction in the optimal average cost is siγi. While this construction identifies an optimal first-order perturbation direction, the linearized cost-reversal condition does not, by itself, guarantee actual cost reversal for a finite perturbation. It therefore remains to determine a perturbation magnitude si that ensures actual cost reversal while preserving admissibility. 11 Although the preceding analysis identifies an optimal first-order cost-reduction direction, establishing actual cost reversal requires controlling the effect of higher-order terms. Rather than imposing a directional cost-decrease assumption along the perturbation segment, we evaluate the performance of the reference optimal feedback controller on the perturbed system. Since the optimal average cost of the perturbed system cannot exceed the cost achieved by this reference controller, its closed-loop Lyapunov equation provides a means of quantifying the finite cost reduction. The following lemma establishes an explicit Riccati-dependent bound on this reduction and characterizes a perturbation radius within which the reference feedback controller remains stabilizing. 
+
+Lemma 9. Suppose that Qi, R i ⪰ α0I, and let P (Θ ⋆i ) denote the stabilizing Riccati solution associated with mode i. Let Ei be the perturbation direction constructed in (30), with γi > 0.For every 
+
+0 ≤ s ≤ α0
+
+4∥P (Θ ⋆i )∥3/2op 
+
+, (33) 
+
+the perturbed system Θ∗ 
+
+> i
+
+− sE i is controllable and satisfies 
+
+J⋆(Θ ⋆i − sE i; Qi, R i) ≤ J⋆(Θ ⋆i ; Qi, R i) − γis
+
++ 256 nσ 2
+
+> w
+
+∥P (Θ ⋆i )∥5op 
+
+α30
+
+s2. (34) 
+
+The cost matrices and process-noise covariance remain unchanged throughout the perturbation. 
+
+Since the nominal pair ( Ai
+
+> ∗
+
+, B i
+
+> ∗
+
+) is controllable and the perturbed dynamics depend affinely on s, at least one maximal minor of the controllability matrix is a nonzero polynomial in s. Hence, controllability can fail only at finitely many values of s. By continuity of the optimal average cost, any perturbation inducing a strict reversal of the optimality ordering can be made arbitrarily slightly smaller to preserve controllability without destroying the reversal. Lemma 9 provides a quantitative characterization of the cost reduction achievable through finite directional perturbations. The linear term in (34) captures the first-order sensitivity of the optimal average cost, whereas the quadratic term bounds the higher-order effects of perturbing the system dynamics. In particular, both the stability radius and the quadratic correction depend explicitly on the operator norm of the optimal Riccati solution. This allows us to construct finite cost-reversing perturbations using system-theoretic quantities, without introducing an additional directional decrease parameter. 
+
+3.3.1 Construction of Cost-Reversing Alternatives 
+
+Having established a quantitative bound on the cost reduction, we now determine a sufficient perturbation magnitude for reversing the ordering of the optimal and suboptimal modes. Let Mdir denote the subset of M \ { i⋆} consisting of modes with γi > 0 satisfying ∆i ≤ α0γi
+
+8∥P (Θ ⋆i )∥3/2op 
+
+(35) and ∆i < α30γ2
+
+> i
+
+1024 nσ 2
+
+> w
+
+∥P (Θ ⋆i )∥5op 
+
+. (36) For inclusion in Mdir , the alternative instance obtained by replacing Θ i with Θ i − (2∆ i/γ i)Ei must also belong to the admissible instance class I. The cost matrices, process-noise distribution, and parameters of all other modes remain unchanged. Condition (35) ensures that the proposed perturbation lies within the stabilizing neighborhood established in Lemma 9, whereas condition (36) ensures that the higher-order correction does not prevent actual cost reversal. 12 Lemma 10. For every i ∈ M dir , define 
+
+Θ′ 
+
+> i
+
+= Θ ⋆i − siEi, (37) 
+
+where 
+
+si = 2∆ i
+
+γi
+
+. (38) 
+
+Then the resulting alternative BMI instance Ii,s iEi belongs to I and has mode i as its unique optimal mode, with 
+
+J⋆(Θ ′
+
+> i
+
+; Qi, R i) < J ⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ ). (39) 
+
+Moreover, the weighted magnitude of the perturbation satisfies 
+
+∥C−1/2 
+
+> i
+
+(Θ ⋆i − Θ′
+
+> i
+
+)∥op = 2∆ i
+
+γi
+
+. (40) Lemma 10 establishes a direct relationship between the optimality gap, the weighted sensitivity of the optimal average cost, and the magnitude of a cost-reversing perturbation. For a prescribed optimality gap, a greater weighted sensitivity permits the construction of a smaller perturbation, provided that the sufficient gap and admissibility conditions are satisfied. Consequently, modes whose optimal average costs are more sensitive to uncertainty in their dynamical parameters may require more exploration to distinguish them from the optimal mode. 
+
+Remark 11 . Conditions (35) and (36) are sufficient conditions for the particular directional construction considered here, rather than restrictions imposed on every BMI instance or every suboptimal mode. Although these conditions may be conservative, they provide explicit system-theoretic guarantees for constructing cost-reversing alternatives. The resulting lower bounds remain valid when Mdir is a proper subset of M \ { i⋆},although the bound becomes vacuous when this set is empty. Furthermore, the constructed perturbations need not minimize the exact trajectory-level KL divergence under a particular exploration policy. Instead, they provide an analytically tractable construction based on the cost-weighted perturbation geometry. 
+
+3.4 Fundamental Lower Bound on Exploration Cost 
+
+The preceding analysis provides an explicit construction of cost-reversing alternative BMI instances. Be-fore exploiting this construction, we characterize the exploration-cost requirement in terms of the smallest weighted perturbation magnitude capable of reversing the ordering of the optimal and suboptimal modes. For any suboptimal mode i, define its single-mode reversal radius, with inf ∅ = + ∞, by 
+
+di := inf {︁ ∥C−1/2 
+
+> i
+
+D∥op : Ii,D ∈ I, J⋆(Θ ⋆i − D; Qi, R i) < J ⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ )}︁ .
+
+The quantity di characterizes the proximity of the reference instance to an admissible alternative in which mode i becomes optimal, as measured in the cost-weighted perturbation geometry. For an algorithm that is admissible and δ-correct on the reference instance and all admissible cost-reversing alternatives, Lemma 7 implies that 
+
+Ci(τ ) ≥ 2σ2 
+
+> w
+
+kl(1 − δ, δ )
+
+d2
+
+> i
+
+. (41) This inequality follows by considering a sequence of admissible cost-reversing perturbations whose weighted magnitudes approach di.The right-hand side of (41) is interpreted as zero when di = + ∞ and as infinity when di = 0. Importantly, this characterization does not require differentiability of the optimal average cost or a particular construction of the perturbation direction. The directional construction established in Lemma 10 provides an explicit upper bound on the reversal radius for every i ∈ M dir :
+
+di ≤ 2∆ i
+
+γi
+
+.
+
+13 Consequently, the statistical difficulty of identifying the optimal mode can be characterized through the optimality gaps and the weighted sensitivities of the optimal average costs. 
+
+Theorem 12. Under the stopped-KL conditions, suppose that the same algorithm is admissible and δ-correct on the reference instance and the alternative instances specified by Lemma 10. Then, for 0 < δ < 1/2 and every i ∈ M dir ,
+
+Ci(τ ) ≥ σ2
+
+> w
+
+γ2
+
+> i
+
+2∆ 2
+
+> i
+
+kl(1 − δ, δ ). (42) 
+
+Consequently, the expected cumulative exploration cost satisfies 
+
+E0[︄∑︂ 
+
+> t<τ
+
+cIt (xt, u t)]︄ ≥ σ2
+
+> w
+
+2 kl(1 − δ, δ )∑︂ 
+
+> i∈M dir
+
+γ2
+
+> i
+
+∆2
+
+> i
+
+. (43) Theorem 12 reveals that the exploration cost required to identify the optimal mode depends not only on the optimality gaps, but also on the sensitivity of the optimal average costs to perturbations in the underlying system dynamics. In particular, for a prescribed optimality gap, a larger weighted sensitivity γi increases the exploration-cost lower bound. This reflects the fact that a smaller perturbation of a highly sensitive mode may suffice to reverse the ordering of the modes. Importantly, the exploration-cost lower bound does not require the exploration algorithm to employ the optimal feedback gain. The reference optimal feedback controller in the preceding analysis is used solely to certify cost reversal in the constructed alternative instances. However, converting the exploration-cost lower bound into a lower bound on the expected identification time requires an additional characterization of the exploration cost that can be accumulated per unit of time under the admissible policy class. 
+
+3.5 Identification-Time Lower Bound under Controllability Constraints 
+
+Unlike classical BAI, where the exploration effort is directly measured by the number of observations collected from each arm, the exploration cost in BMI depends on the state–input trajectory generated during mode actuations. Consequently, the exploration-cost lower bound established in Theorem 12 does not, by itself, provide a lower bound on the identification time. To establish such a relationship, we exploit the prescribed (¯ α, ¯β)-controllability condition to regulate the accumulated state energy inherited across successive mode actuations. In particular, the conditional contraction inequality (4) provides a means of bounding the expected accumu-lated state energy at the switching instants. This bound can subsequently be combined with the Riccati-based characterization of the stage cost to relate exploration cost to identification time. We establish this relationship for the reference-feedback policy class described in the following lemma. 
+
+Lemma 13. Let 0 = t0 < · · · < t K = τ be stopping times defining the K activation intervals up to the identification time τ . Suppose that (4) holds over all executed activation intervals, x0 = 0 , and the states at the activation times and τ have finite second moments. Assume that continuation and mode-selection decisions are Ft−
+
+> k
+
+-measurable and that It is Ft-measurable. Under the optimal LQR feedback ut = K(Θ ⋆i )xt whenever mode i is active in the reference instance, we have ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤ σ2
+
+> w
+
+ΛBMI E0[τ ], (44) 
+
+where 
+
+ΛBMI := max 
+
+> i∈M
+
+{︃ 
+
+Tr( P (Θ ⋆i )) 
+
+∥P (Θ ⋆i )∥op }︃ + ¯β
+
+1 − ¯α . (45) 14 Lemma 13 controls a weighted aggregate of the expected exploration costs, rather than imposing an individ-ual exploration-cost budget on each mode. This distinction is important because the state at the beginning of an actuation interval is inherited from the preceding mode. The accumulated-cost bound therefore ac-counts for the coupling between successive mode actuations without requiring independence between the state trajectory, mode-selection decisions, and the identification time. The coefficient Λ BMI consists of two components. The first captures the spectral geometry of the optimal Riccati solutions through the ratio of their trace to their operator norm. The second accounts for the accumulated state energy permitted by the prescribed controllability condition. In particular, the coefficient does not require an explicit characterization of the minimum dwell times. Consequently, the bound accommodates dwell-time requirements that depend on both the currently active mode and the subsequent mode, provided that the conditional contraction inequality is satisfied. 
+
+3.6 System-Theoretic Characterization of Identification Complexity 
+
+Theorem 14. Suppose that the conditions of Theorem 12 hold, with Qi, R i ⪰ αi
+
+> 0
+
+I and ∥Θ⋆i ∥op ≤ ϑi, where 
+
+αi
+
+> 0
+
+, ϑ i > 0.Assume that x0 = 0 , that the feedback policy under the reference instance is ut = K(Θ ⋆i )xt during the actuation of mode i, and that each completed actuation interval followed by a subsequent actuation satisfies ⃦⃦⃦ 
+
+(A⋆i + B⋆i K(Θ ⋆i )) dk⃦⃦⃦ 2op 
+
+≤ ¯α, ¯α ∈ (0 , 1) . (46) 
+
+where dk = tk+1 − tk denotes the corresponding actuation duration. The actuation boundaries may be adaptively determined stopping times, with mode selection and continuation decisions measurable at the beginning of each executed interval. Then every δ-correct BMI algorithm in the specified admissible policy class, with 0 < δ < 1/2, satisfies 
+
+E0[τ ] ≥ dxσ4 
+
+> ω
+
+(1 − ¯α)2 kl(1 − δ, δ )4 max 
+
+> j∈M
+
+(︄ 
+
+∥P (Θ ⋆j )∥op 
+
+αj
+
+> 0
+
+)︄∑︂ 
+
+> i∈M dir
+
+(αi
+
+> 0
+
+)2
+
+(1 + ϑ2 
+
+> i
+
+)(︂ ∥P (Θ ⋆i )∥op 
+
+> αi
+> 0
+
+)︂ ∆2
+
+> i
+
+max 
+
+⎧⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎩[︃ 
+
+1
+
+dx
+
+Tr (︃ P (Θ ⋆i ) − Qi
+
+αi
+
+> 0
+
+)︃]︃ 
+
+> 2
+
+,[︄ 
+
+1
+
+dx
+
+Tr √︄ P (Θ ⋆i ) − Qi
+
+αi
+
+> 0
+
+]︄ 
+
+> 2
+
+⎫⎪⎪⎪⎪⎪⎬⎪⎪⎪⎪⎪⎭
+
+.
+
+(47) 
+
+In particular, the following operator-norm characterization holds: 
+
+E0[τ ] ≥ dxσ4 
+
+> ω
+
+(1 − ¯α)2 kl(1 − δ, δ )4 max 
+
+> j∈M
+
+(︄ 
+
+∥P (Θ ⋆j )∥op 
+
+αj
+
+> 0
+
+)︄∑︂ 
+
+> i∈M dir
+
+(αi
+
+> 0
+
+)2
+
+(1 + ϑ2 
+
+> i
+
+)(︂ ∥P (Θ ⋆i )∥op 
+
+> αi
+> 0
+
+)︂ ∆2
+
+> i
+
+× max 
+
+⎧⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎩(︃ 
+
+∥P (Θ ⋆i ) − Qi∥op 
+
+dxαi
+
+> 0
+
++ dx − 1
+
+dx
+
+λmin (P (Θ ⋆i ) − Qi)
+
+αi
+
+> 0
+
+)︃ 
+
+> 2
+
+,(︄ 
+
+1
+
+dx√︄ 
+
+∥P (Θ ⋆i ) − Qi∥op 
+
+αi
+
+> 0
+
++ dx − 1
+
+dx√︄ 
+
+λmin (P (Θ ⋆i ) − Qi)
+
+αi
+
+> 0
+
+)︄ 
+
+> 2
+
+⎫⎪⎪⎪⎪⎪⎬⎪⎪⎪⎪⎪⎭
+
+.
+
+(48) Theorem 14 recovers the inverse-square gap dependence ∆ −2 
+
+> i
+
+and the logarithmic confidence dependence log(1 /δ ) familiar from classical BAI, while explicitly incorporating the normalized Riccati solutions, state dimension, and contraction margin 1 − ¯α.The dimension dependence arises from two competing mechanisms: the accumulated exploration-cost budget scales at most linearly with dx, whereas the squared directional sensitivity scales at least quadratically with 
+
+dx when the average eigenvalues of the normalized Riccati increments remain uniformly bounded away from zero. 15 Consequently, in this regime, holding the remaining positive system parameters fixed, (47) yields 
+
+E0[τ ] = Ω (︄ dx(1 − ¯α)2 log(1 /δ )max 
+
+> j∈M
+
+(︄ 
+
+∥P (Θ ⋆j )∥op 
+
+αj
+
+> 0
+
+)︄∑︂ 
+
+> i∈M dir
+
+1(︂   
+
+> ∥P(Θ ⋆i)∥op
+> αi
+> 0
+
+)︂ ∆2
+
+> i
+
+)︄ 
+
+, (49) as δ → 0. Unlike the exploration-cost lower bound, the identification-time lower bound relies on the reference-feedback restriction. Extending it to a broader class of exploration policies requires a corresponding accumulated-cost characterization. 
+
+## 4 Preliminaries for Algorithm Design 
+
+4.1 System Identification and Confidence Sets 
+
+We first outline the construction of a confidence ellipsoid for the unknown dynamical parameters Θ ⋆, sup-pressing the mode index for notational simplicity and leaving detailed derivations to the supplementary material. Let Xt and Zt denote the matrices whose rows are x⊤ 
+
+> 1
+
+, . . . , x ⊤ 
+
+> t
+
+and z⊤ 
+
+> 0
+
+, . . . , z ⊤
+
+> t−1
+
+, respectively. Given an initial parameter estimate Θ 0 and a regularization parameter λ > 0, the regularized least-squares estimator is obtained as ˆ︁ 
+
+Θt = arg min 
+
+> Θ
+
+{︁ ∥Xt − ZtΘ∥2 
+
+> F
+
++ λ∥Θ − Θ0∥2
+
+> F
+
+}︁ . (50) The resulting estimator admits the closed-form representation ˆ︁ 
+
+Θt = V −1
+
+> t
+
+(︁ Z⊤ 
+
+> t
+
+Xt + λΘ0)︁ , (51) where the regularized covariance matrix is defined as Vt = λI +∑︁ t−1 
+
+> s=0
+
+zsz⊤ 
+
+> s
+
+.For a prescribed ϵ satisfying ∥Θ⋆ − Θ0∥2 
+
+> F
+
+≤ ϵ2 and a confidence parameter δ ∈ (0 , 1), the confidence ellipsoid is constructed as 
+
+Ct(δ) := {︂ Θ ∈ R(dx+du)×dx : Tr (︁ (Θ −ˆ︁ Θt)⊤Vt(Θ −ˆ︁ Θt))︁ ≤ rt}︂ , (52) where 
+
+rt =(︄ σω√︄ 2dx log dx det( Vt)
+
+δ det( λI ) + √λϵ )︄ 
+
+> 2
+
+. (53) Under the prescribed noise and initialization assumptions, the confidence ellipsoids contain the true param-eter Θ ⋆ uniformly over time with probability at least 1 − δ; see Chekan & Langbort (2024a). To adapt the above framework to the switched-system setting, let ni(t) denote the cumulative number of observations collected under mode i ∈ M prior to global time t, i.e., 
+
+ni(t) := ni(0) + 
+
+> t−1
+
+∑︂ 
+
+> s=0
+
+1{σ(s)= i}, (54) where ni(0) accounts for any observations available at initialization. Accordingly, the regularized covariance matrix associated with mode i at global time t is defined as 
+
+Vi,t := Vi, 0 +
+
+> t−1
+
+∑︂ 
+
+> s=0
+
+1{σ(s)= i}zsz⊤ 
+
+> s
+
+, (55) where Vi, 0 = λI if no initial observations are incorporated. 16 Similarly, we denote the corresponding parameter estimate, confidence ellipsoid, and squared confidence radius by ˆ︁ Θi,t , Ci,t (δ), and ri,t , respectively. Although indexed by the global time t, these quantities are updated exclusively using observations collected during actuations of mode i. Consequently, their evolution is governed by the mode-specific observation count ni(t). The confidence sets constructed above are valid uniformly in time by virtue of the self-normalized concentra-tion inequality of Abbasi-Yadkori et al. (2011). To establish a simultaneous confidence guarantee across all modes, we allocate the confidence parameter as δ = ¯δ/ |M| , where ¯δ ∈ (0 , 1) denotes the prescribed overall failure-probability tolerance. Applying a union bound over all modes yields Pr 
+
+⎛⎝⋂︂ 
+
+> i∈M
+
+⋂︂ t≥0{︃ 
+
+Θ⋆i ∈ C i,t (︃ 
+
+¯δ
+
+|M| )︃}︃ ⎞⎠ ≥ 1 − ¯δ. (56) For notational simplicity, we henceforth write Ci,t in place of Ci,t (¯δ/ |M| ). 
+
+4.2 Optimism-Based Controller Synthesis 
+
+Cohen et al. (2019) developed a computationally efficient adaptive LQR framework based on relaxed semidef-inite programming (SDP) formulations of the LQR problem, incorporating uncertainty in the unknown dynamical parameters through confidence ellipsoids. Building upon this framework, Chekan & Langbort (2024a) developed an anytime regret-guaranteed algorithm employing appropriately tuned regularization and input perturbations, together with a dwell-time-based policy-update mechanism. In this subsection, we adapt the underlying controller synthesis framework to our setting. 
+
+Relaxed primal SDP. Given the confidence ellipsoid Ci,t associated with mode i ∈ M at global time t,the relaxed primal SDP is formulated as min 
+
+> Σ
+
+(︃ 
+
+Qi 00 Ri)︃ • Σs.t. Σxx ⪰ˆ︁ Θ⊤
+
+> i,t
+
+Σˆ︁ Θi,t + W − μi,t (︁ Σ • V −1
+
+> i,t
+
+)︁ I, 
+
+Σ := (︃ Σxx Σxv 
+
+Σvx Σvv )︃ ⪰ 0,
+
+(57) where W = σ2 
+
+> ω
+
+I denotes the process-noise covariance matrix, and Σ is the relaxed state–input covariance decision variable, partitioned according to the state and control-input components. The relaxation parameter μi,t is defined as 
+
+μi,t := ri,t + √ri,t ϑi∥Vi,t ∥1/2op , (58) where the rationale for this choice is discussed in Chekan & Langbort (2024a). Let Σ( Ci,t ) denote an optimal solution of the relaxed primal SDP (57). Provided that Σ xx (Ci,t ) is invertible, the corresponding deterministic linear state-feedback gain is given by 
+
+K(Ci,t ) = Σ vx (Ci,t )Σ −1 
+
+> xx
+
+(Ci,t ). (59) The resulting nominal control policy is v = K(Ci,t )x.
+
+Relaxed dual SDP. While the relaxed primal SDP is primarily employed for controller synthesis, its dual formulation plays a central role in the subsequent stability analysis, Riccati-based confidence-bound construction, and minimum dwell-time design. The corresponding dual program is given by max  
+
+> P
+
+P • W
+
+s.t. (︃ Qi − P 00 Ri)︃ +ˆ︁ Θi,t Pˆ︁ Θ⊤ 
+
+> i,t
+
+⪰ μi,t ∥P ∥∗V −1 
+
+> i,t
+
+,P ⪰ 0.
+
+(60) 17 We denote an optimal solution of the relaxed dual SDP (60) by P (Ci,t ). The properties of this solution and its relationship to the optimal Riccati solution P (Θ ⋆i ) will be exploited in the subsequent analysis. We refer the reader to Cohen et al. (2019); Chekan & Langbort (2024a) for further details on the underlying SDP relaxation. 
+
+Assumption 3. For each mode i ∈ M , we assume the availability of an initial ( κi
+
+> 0
+
+, γ i
+
+> 0
+
+)-strongly stabilizing policy Ki, 0.
+
+4.3 Input Perturbation and Persistent Excitation 
+
+The feedback policy obtained from the relaxed primal SDP is linear in the state. Consequently, its application alone may not provide sufficient excitation for identifying the unknown dynamical parameters. To address this issue, following the exploration mechanism in Chekan & Langbort (2024a), we augment the feedback policy with an independent Gaussian input perturbation. Specifically, during epoch r, in which mode i = sr is active, the control input is given by 
+
+vt = K(Ci,t r )xt + ηit, tr ≤ t < t r+1 , (61) where 
+
+ηit ∼ N (0 , Γi), (62) and Γ i ≻ 0 denotes the covariance matrix of the input perturbation associated with mode i. The per-turbations are generated independently across time and independently of the process noise. Unlike regret-minimizing adaptive LQR algorithms, in which the perturbation intensity typically diminishes over time to balance exploration and cumulative control performance, the objective of BMI is to identify the optimal mode in the shortest possible time. This distinction motivates the use of non-diminishing input perturbations throughout the exploration process. 
+
+4.4 Stability and Mode-Value Confidence Guarantees 4.4.1 Within-Mode Stability Guarantees 
+
+The proposed SBMI algorithm invokes Algorithm 1 within its main loop to determine the state-feedback gain and input perturbation covariance for the selected mode. To this end, SBMI provides the current mode-specific confidence set and its associated estimation statistics, together with the tuning parameter ¯ ρ.Algorithm 1 also requires an initial parameter estimate Θ i
+
+> 0
+
+, an initialization confidence radius, and a certified fallback policy with its associated input perturbation covariance for each mode. These quantities are ob-tained through a mode-specific warm-up procedure, whose algorithm and duration analysis are provided in Appendix C.5. Algorithm 1 employs a stability certification condition to determine whether a new feedback policy can be safely implemented. If the condition is satisfied, the feedback policy and its associated input perturbation covariance are constructed using the most recent confidence set. Otherwise, the algorithm implements the certified policy synthesized at initialization, together with its associated perturbation covari-ance. The following theorem establishes uniform strong-stability guarantees for the implemented feedback policies and characterizes their input perturbation covariances in terms of the optimal Riccati solutions. 
+
+Theorem 15. Fix ¯ρ ∈ [0 , 2] and let λ > 0 be an arbitrary regularization parameter. For each mode i ∈ M ,let Θi, 0 and ¯κi be the outputs of Algorithm 3. Initialize the confidence set Ci, 0 using Θi, 0, Vi, 0 = λI dx+diu ,and 
+
+ri, 0 = λϵ 2 
+
+> i
+
+(¯ κi, ¯ρ).
+
+At the beginning of epoch r, with active mode i = sr , consider the stability certification condition 
+
+μi,t r V −1 
+
+> i,t r
+
+⪯ 12dxκ¯ρ+2 
+
+> i,t r
+
+Idx+diu , (63) 
+
+where 
+
+κi,t := max {︄ 1,√︄ 2∥P (Ci,t )∥op 
+
+αi
+
+> 0
+
+}︄ . (64) 18 Then, on the simultaneous confidence event of probability at least 1 − ¯δ, the following statements hold for all modes and epochs: 1. The initial parameter estimate satisfies 
+
+∥Θi, 0 − Θ⋆i ∥F ≤ ϵi(¯ κi, ¯ρ), (65) 
+
+and κ⋆i ≤ ¯κi, where 
+
+κ⋆i := √︄ 2∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+, γ⋆i := 12( κ⋆i )2 . (66) 
+
+Moreover, condition (63) is satisfied at initialization. 2. If condition (63) is satisfied at the beginning of epoch r, the learner implements 
+
+Kr = K(Ci,t r ),
+
+with perturbation covariance 
+
+Γr := σ2
+
+> ω
+
+(︃ Kr K⊤ 
+
+> r
+
++ ∥P (Ci,t r )∥op 
+
+αi
+
+> 0
+
+Idiu)︃ . (67) 
+
+Otherwise, the learner implements the retained pair 
+
+(Kr , Γr ) = ( Kcert  
+
+> i, 0
+
+, Γcert  
+
+> i, 0
+
+),
+
+where Kcert  
+
+> i, 0
+
+= K(Ci, 0) and 
+
+Γcert  
+
+> i, 0
+
+:= σ2
+
+> ω
+
+(︃ Kcert  
+
+> i, 0
+
+(Kcert  
+
+> i, 0
+
+)⊤ + ∥P (Ci, 0)∥op 
+
+αi
+
+> 0
+
+Idiu)︃ . (68) 
+
+3. In either case, the implemented feedback policy is (κ⋆i , γ ⋆i )-strongly stabilizing, and the perturbation covariance satisfies 
+
+σ2
+
+> ω
+
+2 Idiu ⪯ Γr ⪯ 3σ2 
+
+> ω
+
+∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+Idiu . (69) 
+
+The selected feedback gain and input perturbation covariance remain fixed throughout the corresponding epoch. 
+
+The proof is provided in Appendix C.4. 
+
+Algorithm 1 Stability-Certified Controller Synthesis (SCCS)  
+
+> 1:
+
+Input: i, Ci,t , Vi,t , μi,t , αi
+
+> 0
+
+, ( Kcert  
+
+> i, 0
+
+, Γcert  
+
+> i, 0
+
+), and ¯ ρ ∈ [0 , 2]  
+
+> 2:
+
+Solve the relaxed dual SDP (60) to obtain P ← P (Ci,t ) 
+
+> 3:
+
+Compute κi,t ← max {1,√︁ 2∥P ∥op /α i
+
+> 0
+
+} 
+
+> 4:
+
+if μi,t V −1 
+
+> i,t
+
+⪯ 12dxκ¯ρ+2 
+
+> i,t
+
+Idx+diu then  
+
+> 5:
+
+Solve the relaxed primal SDP (57) to obtain K ← K(Ci,t ) 
+
+> 6:
+
+Γ ← σ2
+
+> ω
+
+(︂ KK ⊤ + ∥P ∥op 
+
+> αi
+> 0
+
+Idiu)︂  
+
+> 7:
+
+else  
+
+> 8:
+
+(K, Γ) ← (Kcert  
+
+> i, 0
+
+, Γcert  
+
+> i, 0
+
+) 
+
+> 9:
+
+end if  
+
+> 10:
+
+Return (K, Γ) 19 4.4.2 Confidence Bounds on the Optimal Riccati Solution 
+
+Having established the strong stability of the certified feedback policies, we next investigate the accuracy of the corresponding solutions of the relaxed dual SDP as approximations of the optimal Riccati solutions. The following theorem characterizes this approximation error in terms of the uncertainty in the estimated dynamical parameters, the accumulated regressor covariance, and the stability-certification parameter ¯ ρ.
+
+Theorem 16. Suppose that the conditions of Theorem 15 hold. Then, on the simultaneous confidence event of probability at least 1 − ¯δ, for every mode i ∈ M and every post-warm-up policy-design instant t satisfying the stability certification condition (63), we have 
+
+0 ⪯ P (Θ ⋆i ) − P (Ci,t ) ⪯ 4μi,t ∥P (Ci,t )∥∗∥P (Ci,t )∥op 
+
+αi
+
+> 0
+
+λmin (Vi,t ) Idx . (70) 
+
+Furthermore, 
+
+0 ⪯ P (Θ ⋆i ) − P (Ci,t ) ⪯ αi
+
+> 0
+
+2 κ2− ¯ρi,t Idx . (71) The proof is provided in Appendix D. Theorem 16 reveals the role of the stability-certification parameter ¯ ρ in regulating the accuracy of the optimistic Riccati solution. While ¯ ρ = 0 corresponds to the least restrictive stability certification condition, increasing ¯ ρ allows for a tighter bound in (71), at the expense of a more restrictive certification requirement and potentially longer initialization. This trade-off will subsequently be incorporated into the identification-time complexity analysis. 
+
+4.4.3 Stability-Induced Minimum Dwell Times 
+
+To ensure control of the state norm under switching, we impose a minimum dwell-time condition. This section adapts the minimum dwell-time characterization developed in Chekan et al. (2026) to the present best-mode identification framework. 
+
+Theorem 17 (Chekan et al. (2026)) . Consider the switched system described by (1), and suppose that mode 
+
+i = sr ∈ M is activated at time tr . Let Kr denote the feedback policy selected by Algorithm 1, which remains fixed throughout epoch r. At time t ≥ tr , consider a prospective transition to mode j ∈ M \ { i}. Let Ci
+
+and Cj denote the confidence sets associated with the selected feedback policies of the current and prospective modes, respectively. Define 
+
+η(Ci) := λmin (H(Ci)) 
+
+λmax (P (Ci)) , (72) 
+
+ρ(Cℓ) := λmax (P (Cℓ)) 
+
+λmin (P (Cℓ)) , ℓ ∈ { i, j }. (73) 
+
+For the selected feedback policies, define the corresponding coefficients as 
+
+ρi,r := ρ(Ci), ρj,t := ρ(Cj ), ηi,r := η(Ci). (74) 
+
+Then, on the simultaneous confidence event of Theorem 15, a sufficient minimum dwell time for the transition from mode i to mode j is given by 
+
+τi,j (t) := max {︃ 1,⌈︃ ln ρi,r + ln ρj,t − ln ¯ α
+
+− ln(1 − ηi,r )⌉︃}︃ , (75) 
+
+where ¯α ∈ (0 , 1) .
+
+For a certified feedback policy associated with Ci,ℓ , the matrix H(Ci,ℓ ) is defined as 
+
+H(Ci,ℓ ) := Qi + K(Ci,ℓ )⊤RiK(Ci,ℓ )
+
+− 2μi,ℓ ∥P (Ci,ℓ )∥∗(︃ IK(Ci,ℓ ))︃ 
+
+> ⊤
+
+V −1
+
+> i,ℓ
+
+(︃ IK(Ci,ℓ ))︃ . (76) 20 Algorithm 2 Safe Best-Mode Identification (SBMI) 
+
+1: Input: {C i, 0, V i, 0, K cert  
+
+> i, 0
+
+, Γcert  
+
+> i, 0
+
+}i∈M , accuracy ρ ≥ 0, confidence tolerance ¯δ ∈ (0 , 1), ¯ ρ ∈ [0 , 2], ¯ α ∈ (0 , 1), and initial mode s0 ∈ M 
+
+2: Initialize t ← 0, r ← 0, t0 ← 0, and ni(0) ← 0 for all i ∈ M 
+
+3: Construct [ Li(0) , U i(0)] for all i ∈ M 
+
+4: (Kr , Γr ) ← SCCS( sr , t r )
+
+5: while true do 
+
+6: Compute Bi(t) ← max j∈M\{ i} Uj (t) − Li(t) for all i ∈ M 
+
+7: Select lt ∈ arg min i∈M Bi(t)
+
+8: Select ht ∈ arg max j∈M\{ lt} Uj (t)
+
+9: Set B(t) ← Uht (t) − Llt (t)
+
+10: if B(t) ≤ ρ then 
+
+11: break 
+
+12: end if 
+
+13: Select the nominal mode according to UGapE: 
+
+kt ∈ arg max 
+
+> i∈{ lt,h t}
+
+(︁ Ui(t) − Li(t))︁ 
+
+14: if kt̸ = sr then 
+
+15: (˜︁ K, ˜︁ Γ) ← SCCS( kt, t )
+
+16: Compute the minimum dwell-time threshold τsr ,k t (t) according to (75), using the coefficients specified in (77) for the currently implemented and prospective feedback policies 
+
+17: if t − tr ≥ τsr ,k t (t) then 
+
+18: r ← r + 1, sr ← kt, tr ← t
+
+19: (Kr , Γr ) ← (˜︁ K, ˜︁ Γ) 
+
+20: end if 
+
+21: end if 
+
+22: Generate ηsr 
+
+> t
+
+∼ N (0 , Γr )
+
+23: Apply ut = Kr xt + ηsr 
+
+> t
+
+and observe xt+1 
+
+24: Update ni(t + 1) ← ni(t) + 1{i=sr } for all i ∈ M 
+
+25: Update Vsr ,t +1 , Csr ,t +1 , and [ Lsr (t + 1) , U sr (t + 1)] 
+
+26: Keep the corresponding quantities of all other modes unchanged 
+
+27: t ← t + 1 
+
+28: end while 
+
+29: Return ˆ︁ i = lt, TID = t
+
+Recall that Algorithm 1 implements either a newly certified feedback policy or the retained fallback policy 
+
+Kcert  
+
+> i, 0
+
+= K(Ci, 0), obtained immediately after warm-up. Accordingly, four controller combinations arise when considering a transition from mode i to mode j. The corresponding coefficients in (75) are summarized below: Current Next ρi,r ρj,t ηi,r 
+
+Certified Certified ρ(Ci,t r ) ρ(Cj,t ) η(Ci,t r )Certified Fallback ρ(Ci,t r ) ρ(Cj, 0) η(Ci,t r )Fallback Certified ρ(Ci, 0) ρ(Cj,t ) η(Ci, 0)Fallback Fallback ρ(Ci, 0) ρ(Cj, 0) η(Ci, 0)
+
+. (77) Within the SBMI algorithm framework, the prospective mode j is determined by the gap-based exploration rule. Accordingly, setting j = kt in (75), with the coefficients specified in (77), yields the stability-induced minimum dwell-time threshold τsr ,k t (t). Enforcing this threshold at each mode transition ensures that SBMI satisfies the prescribed ( α, β )-controllability condition. 21 5 Safe Best-Mode Identification (SBMI) Algorithm 
+
+In this section, we introduce the proposed online algorithm, referred to as the Safe Best Mode Identification (SBMI) algorithm , which aims to identify the mode with the minimum optimal average expected cost. The algorithm employs the stability-certified controller synthesis procedure in Algorithm 1 and exploits the mode-value confidence bounds established in Corollary 18 to guide exploration and determine when sufficient statistical evidence has been accumulated to identify the best mode. 
+
+5.1 Mode-Value Confidence Intervals 
+
+The Riccati confidence bounds established in Theorem 16 enable us to construct confidence intervals for the optimal average expected costs of individual modes. These intervals constitute the statistical basis of the gap-based exploration strategy developed in the subsequent subsection. 
+
+Corollary 18. Suppose that the conditions of Theorem 16 hold for mode i at time t.Define ˆ︁ 
+
+Ji,t := σ2 
+
+> ω
+
+Tr (︁ P (Ci,t ))︁ . (78) 
+
+Then, on the simultaneous confidence event, ˆ︁ 
+
+Ji,t ≤ J⋆i ≤ˆ︁ Ji,t + Ri,t (¯ ρ), (79) 
+
+where 
+
+Ri,t (¯ ρ) := 2σ2 
+
+> ω
+
+μi,t ∥P (Ci,t )∥2
+
+> ∗
+
+αi
+
+> 0
+
+λmin (Vi,t )(︄ 1 − 12κ¯ρi,t )︄ 
+
+. (80) Under the persistent-excitation and state-growth guarantees, the confidence radius Ri,t (¯ ρ) decreases, up to logarithmic factors, at a rate proportional to 1 /√︁ ni(t). Its precise dependence on the mode-specific observation count, the underlying state trajectory, and the system-theoretic parameters will be characterized in the identification-time analysis. Recalling that the reward associated with mode i is defined as gi = −J⋆i , we use Corollary 18 to construct the corresponding reward confidence interval. Whenever the stability certification condition (63) is satisfied, we define 
+
+Li(t) := −ˆ︁ Ji,t − R i,t (¯ ρ),Ui(t) := −ˆ︁ Ji,t . (81) Otherwise, we retain the reward lower confidence bound obtained at initialization, where the stability cer-tification condition is guaranteed to hold, while exploiting the optimism property of the most recent cost estimate to define 
+
+Li(t) := −ˆ︁ Ji, 0 − R i, 0(¯ ρ),Ui(t) := −ˆ︁ Ji,t . (82) Although the stability certification condition need not hold at every policy-design instant, the retained certified policy ensures stability and persistent excitation during the corresponding epochs. As established in the subsequent identification-time analysis, these epochs contribute only a polylogarithmic overhead to the identification time. Define the simultaneous reward confidence event as 
+
+E := ⋂︂ 
+
+> t≥0
+
+⋂︂ i∈M 
+
+{Li(t) ≤ gi ≤ Ui(t)} . (83) By the simultaneous parameter confidence guarantee in (56) and Corollary 18, we have Pr( E) ≥ 1 − ¯δ. 
+
+22 Unlike classical bandit settings, this confidence guarantee is obtained by propagating uncertainty in the estimated dynamical parameters through the Riccati-based characterization of the optimal average expected cost, rather than by constructing confidence intervals directly from reward observations. For each mode i ∈ M , define the confidence-interval width as 
+
+di(t) := Ui(t) − Li(t). (84) By (81) and (82), the confidence-interval width di(t) := Ui(t) − Li(t) is given by 
+
+di(t) = {︄ Ri,t (¯ ρ), if certification holds ,ˆ︁ 
+
+Ji, 0 + Ri, 0(¯ ρ) −ˆ︁ Ji,t , otherwise . (85) The confidence intervals need not be symmetric around a reward estimate. 
+
+Gap-based mode selection. Inspired by the UGapE framework Gabillon et al. (2012), we employ a gap-based selection mechanism that directs exploration toward modes whose uncertainties prevent the iden-tification of the best mode. For every i ∈ M , define the index 
+
+Bi(t) := max  
+
+> j∈M\{ i}
+
+Uj (t) − Li(t). (86) This index quantifies the largest plausible advantage of a competing mode over mode i, given the available confidence intervals. The algorithm identifies a candidate mode lt and its most competitive challenger ut
+
+according to 
+
+lt ∈ arg min 
+
+> i∈M
+
+Bi(t), (87) 
+
+ut ∈ arg max 
+
+> j∈M\{ lt}
+
+Uj (t). (88) The corresponding stopping index is defined as 
+
+B(t) := Blt (t) = Uut (t) − Llt (t). (89) On the confidence event E, the suboptimality of the candidate mode satisfies 
+
+J⋆lt − J⋆i⋆ = gi⋆ − glt ≤ max {0, B (t)}. (90) Consequently, for a prescribed accuracy ρ ≥ 0, the algorithm terminates when B(t) ≤ ρ and returns lt as the identified mode. The identification time is therefore given by 
+
+TID := inf {t ≥ 0 : B(t) ≤ ρ} . (91) Whenever the stopping condition is not satisfied, the algorithm selects the nominal exploration mode ac-cording to 
+
+kt ∈ arg max 
+
+> i∈{ lt,u t}
+
+di(t). (92) That is, among the candidate mode and its challenger, the algorithm prioritizes the mode with the greater uncertainty in its optimal average expected cost. Throughout, ties are resolved using a fixed tie-breaking rule. 
+
+Stability-constrained switching. Unlike classical UGapE, the nominal exploration decision in (92) is subject to the minimum dwell-time requirement established in Theorem 17. Throughout epoch r, the active mode sr is operated under 
+
+vt = Kr xt + ηsr 
+
+> t
+
+, ηsr 
+
+> t
+
+∼ N (0 , Γr ), (93) 23 where ( Kr , Γr ) is obtained through Algorithm 1 at time tr . While this pair remains fixed throughout the epoch, the confidence set and reward confidence interval of the active mode are updated after each observation, allowing the nominal exploration mode kt to change. Whenever kt̸ = sr , the learner invokes Algorithm 1 for the prospective mode kt and evaluates the corre-sponding dwell-time threshold τsr ,k t (t). The transition is permitted only if 
+
+t − tr ≥ τsr ,k t (t). (94) Accordingly, the switching instants are defined recursively as 
+
+tr+1 := inf {︄ tr < t < T ID :
+
+kt̸ = sr , t − tr ≥ τsr ,k t (t)}︄ , (95) with sr+1 = ktr+1 whenever tr+1 < ∞.Thus, the gap-based exploration rule determines which mode to explore, whereas the minimum dwell-time requirement determines when the transition is dynamically admissible. The resulting Safe Best-Mode Iden-tification (SBMI) procedure is presented in Algorithm 2. 
+
+## 6 Identification-Time Upper Bound for SBMI 
+
+We begin by establishing the properties of the gap-based mode selection rule underlying SBMI. These results characterize the relationship between the stopping index, the optimality gaps, and the confidence-interval widths of the nominally selected modes. We subsequently incorporate the effect of stability-imposed dwell times to characterize the identification time of SBMI. 
+
+Lemma 19. On the simultaneous confidence event E, for every decision time t and every suboptimal mode 
+
+i ∈ M \ { i⋆},
+
+Bi(t) ≥ gi⋆ − gi = ∆ i. (96) 
+
+Lemma 20. On the simultaneous confidence event E, let kt denote the nominal exploration mode selected at decision time t according to (92). Then 
+
+B(t) ≤ min {dkt (t), 2dkt (t) − ∆kt } . (97) The proofs of Lemmas 19 and 20 are deferred to the appendix. Lemma 19 establishes the statistical validity of the stopping criterion, whereas Lemma 20 relates the ter-mination of the identification process to the confidence-interval width of the nominally selected exploration mode. The confidence intervals established in Corollary 18 connect the statistical uncertainty governing the gap-based exploration rule to the system-theoretic properties of individual modes. Under persistent excitation, the minimum eigenvalue of the mode-specific covariance matrix grows at least linearly with the number of collected observations, while Lemma 36 controls the growth of the confidence-radius numerator. Combining these results, we characterize the number of observations required from each mode before it can no longer be nominally selected for exploration. The identification complexity of SBMI is governed by both statistical and system-theoretic requirements. In particular, five contributions arise in the identification-time analysis. 
+
+Warm-up phase. The warm-up phase provides the initial parameter estimate, confidence set, and certi-fied fallback controller for each mode, without requiring prior knowledge of its optimal average cost. The corresponding duration τ wi and its dependence on the system-theoretic parameters and the initial stabilizing controller are characterized in Appendix C.5. 
+
+Persistent excitation. The contribution τ PE  
+
+> i
+
+characterizes the number of observations required before the high-probability linear lower bound on the minimum eigenvalue of the mode-specific covariance matrix becomes valid. 24 Stability certification. Whenever the stability certification condition (63) fails at a controller-synthesis instant, the learner relies on the retained certified controller. The contribution τ cert  
+
+> i
+
+(¯ ρ) characterizes the observation requirement for satisfying this condition. As established in the subsequent analysis, the number of observations collected while the current confidence set remains uncertified grows at most polylogarithmically with time. 
+
+Gap-dependent statistical exploration. The contribution τ gap  
+
+> i
+
+(ρ) characterizes the number of observa-tions required to reduce the confidence-interval width sufficiently for statistical discrimination among modes. This contribution captures the interplay between the optimality gaps and the system-theoretic properties of the individual modes. 
+
+Stability-induced lock-up. An intended transition may be delayed by the minimum dwell-time require-ment, resulting in additional observations beyond those required by the gap-based exploration rule. This contribution is characterized by the uniform upper bound τ i on the dwell-time thresholds associated with transitions from mode i.While the warm-up duration and stability-induced lock-up contribute additively to the identification time, persistent excitation, stability certification, and statistical discrimination are addressed concurrently through the same observations. Consequently, the identification-time upper bound takes the form (99). Among these contributions, only τ gap  
+
+> i
+
+(ρ) exhibits explicit polynomial dependence on the optimality gaps and consequently governs the identification complexity in the small-gap regime. The following theorem characterizes the individual contributions in (98) and establishes the identification-time upper bound of SBMI. 
+
+Theorem 21. Fix ¯ρ ∈ [0 , 2] and a stopping threshold ρ ≥ 0, and set λ = σ2 
+
+> ω
+
+. Suppose that the preceding stability, confidence-set, and mode-specific persistent-excitation guarantees hold for Algorithm 2, and that the optimal mode i⋆ is unique. Choose the warm-up dwell durations according to the strong-stability parameters of the initial feedback policies. Then, with probability at least 1 − ¯δ, Algorithm 2 terminates and returns a mode ˆ︁ i satisfying 
+
+J⋆ˆ︁  
+
+> i
+
+− J⋆i⋆ ≤ ρ. 
+
+Furthermore, its identification time satisfies 
+
+τ ≤ τ UB (ρ, ¯ρ) := ∑︂ 
+
+> i∈M
+
+[︂ 
+
+τ wi (¯ ρ) + τ i + max {︁ τ PE  
+
+> i
+
+(ρ, ¯ρ), τ cert  
+
+> i
+
+(ρ, ¯ρ), τ gap  
+
+> i
+
+(ρ, ¯ρ)}︁]︂ . (98) 
+
+The individual contributions admit the following system-theoretic characterizations. 1. Warm-up duration: 
+
+τ wi (¯ ρ) ≤˜︁ O(︄ 1
+
+γi
+
+> 0
+
+log 2κi
+
+> 0
+
+√¯α + d3
+
+> x
+
+(dx + diu)(1 + ϑ2 
+
+> i
+
+)(︃ 2∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+)︃ 
+
+> ¯ρ+2
+
+(1 + ¯ ρ) log eκ i
+
+> 0
+
+γi 
+
+> 0
+
+¯δ)︄ . (99) 
+
+2. Persistent excitation: 
+
+τ PE  
+
+> i
+
+(ρ, ¯ρ) ≤˜︁ O(︃ (dx + diu)(1 + ¯ ρ) log e
+
+¯δ)︃ . (100) 
+
+3. Stability certification: 
+
+τ cert  
+
+> i
+
+(ρ, ¯ρ) ≤˜︁ O(︄ d4
+
+> x
+
+(dx + diu)2(1 + ϑ2 
+
+> i
+
+)(1 − √¯α)2(︃ 
+
+2∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+)︃ 
+
+> ¯ρ+3
+
+max 
+
+> j∈M
+
+{︄ (1 + ϑ2 
+
+> j
+
+)[︄ ∥P (Θ ⋆j )∥2op 
+
+(αj
+
+> 0
+
+)2 + (κj
+
+> 0
+
+)4
+
+γj
+
+> 0
+
+]︄}︄ 
+
+×(︃ 1 + ∥x0∥22
+
+σ2
+
+> ω
+
+)︃ (1 + ¯ ρ)2 log 2 e
+
+¯δ)︄ .
+
+(101) 25 4. Gap-dependent statistical exploration: 
+
+τ gap  
+
+> i
+
+(ρ, ¯ρ) ≤˜︁ O(︄ 1+ σ4 
+
+> ω
+
+d6
+
+> x
+
+(dx + diu)2(1 + ϑ2 
+
+> i
+
+)∥P (Θ ⋆i )∥5op 
+
+(αi
+
+> 0
+
+)3(1 − √¯α)2 max {ρ, ˜︁ ∆i}2 max 
+
+> j∈M
+
+{︄ (1 + ϑ2 
+
+> j
+
+)[︄ ∥P (Θ ⋆j )∥2op 
+
+(αj
+
+> 0
+
+)2 + (κj
+
+> 0
+
+)4
+
+γj
+
+> 0
+
+]︄}︄ 
+
+×(︃ 1 + ∥x0∥22
+
+σ2
+
+> ω
+
+)︃ (1 + ¯ ρ)2 log 2 e
+
+¯δ)︄ .
+
+(102) 
+
+5. Stability-induced lock-up: 
+
+τ i ≲ ∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+log (︄ 4¯α
+
+∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+max 
+
+> j∈M
+
+∥P (Θ ⋆j )∥op 
+
+αj
+
+> 0
+
+)︄ 
+
+. (103) 
+
+Here, x0 denotes the initial state prior to the warm-up phase, and ˜︁ O suppresses logarithmic factors in the dimensions, system-theoretic parameters, and optimality gaps, while retaining the displayed dependence on 
+
+¯ρ and ¯δ.
+
+The upper-bound characterization established in Theorem 21 is minimized with respect to the tuning pa-rameter ¯ ρ by choosing ¯ ρ = 0. Table 1 summarizes the resulting dominant dependencies of the individual contributions for exact best-mode identification.           
+
+> Table 1: Dominant dependencies of the SBMI identification-time upper bound for ρ= ¯ ρ= 0, suppressing logarithmic factors except those involving ¯δ.Contribution Dimension Riccati Gap Confidence Warm-up d3
+> x(dx+diu)
+
+(︂ ∥P (Θ ⋆i )∥op 
+
+> αi
+> 0
+
+)︂           
+
+> 2
+> –log(1 /¯δ)Persistent excitation dx+diu––log(1 /¯δ)Stability certification d4
+> x(dx+diu)2
+
+(︂ ∥P (Θ ⋆i )∥op 
+
+> αi
+> 0
+
+)︂ 
+
+> 3
+> max j∈M
+
+(︂ ∥P (Θ ⋆j )∥op 
+
+> αj
+> 0
+
+)︂     
+
+> 2
+> –log 2(1 /¯δ)Statistical exploration d6
+> x(dx+diu)2
+
+(︂ ∥P (Θ ⋆i )∥op 
+
+> αi
+> 0
+
+)︂ 
+
+> 5
+> max j∈M
+
+(︂ ∥P (Θ ⋆j )∥op 
+
+> αj
+> 0
+
+)︂       
+
+> 2
+> ∆−2
+> ilog 2(1 /¯δ)Stability-induced lock-up –∥P(Θ ⋆i)∥op
+> αi
+> 0
+> ––
+
+As summarized in Table 1, only statistical exploration exhibits an inverse-square dependence on the opti-mality gaps. The confidence dependence is logarithmic for warm-up and persistent excitation, and quadratic logarithmic for stability certification and statistical exploration. The latter exhibits a stronger polynomial dependence on the optimal Riccati solutions, reflecting the sensitivity of the optimal average cost to model uncertainty. In contrast, the lock-up contribution is independent of the gaps and confidence level, and scales linearly with ∥P (Θ ⋆i )∥op , up to logarithmic factors. 
+
+6.1 Comparison of the Upper and Lower Bounds 
+
+We now compare the identification-time upper bound of SBMI in Theorem 21 with the system-theoretic lower bound in Theorem 14, focusing on exact best-mode identification ( ρ = 0) with ¯ ρ = 0. 
+
+Gap and confidence dependencies. Both bounds exhibit an inverse-square dependence on the optimal-ity gaps, ∆ −2 
+
+> i
+
+, for the directionally eligible modes. Thus, the gap dependence familiar from classical BAI is recovered despite the controlled evolution of the observations and the stability-induced switching constraints. Regarding confidence, the lower bound scales as log(1 /δ ), whereas the gap-dependent upper bound scales as log 2(1 /¯δ). 26 Riccati dependence. A substantial discrepancy remains in the dependence on the optimal Riccati solu-tions. In particular, when the normalized state-cost matrices remain uniformly bounded and the normalized Riccati norms become sufficiently large, the operator-norm contribution to the lower bound contains the dependence 
+
+∥P (Θ ⋆i )∥op /α i
+
+> 0
+
+max 
+
+> j∈M
+
+(︂ ∥P (Θ ⋆j )∥op /α j
+
+> 0
+
+)︂ 
+
+,
+
+whereas the gap-dependent upper-bound characterization contains, up to logarithmic factors, (︃ 
+
+∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+)︃ 
+
+> 5
+
+max 
+
+> j∈M
+
+(︄ 
+
+∥P (Θ ⋆j )∥op 
+
+αj
+
+> 0
+
+)︄ 
+
+> 2
+
+.
+
+This discrepancy highlights the potential for improving the system-theoretic dependence of the statistical exploration requirement. 
+
+Dimension dependence. The state dimension enters the lower bound through two competing mech-anisms. While the accumulated exploration-cost budget scales linearly with dx, the squared directional sensitivity scales at least quadratically with dx when the minimum eigenvalues of the normalized Riccati increments remain uniformly bounded away from zero. Consequently, the resulting lower-bound coefficient scales at least linearly with dx, holding the remaining system quantities fixed. In contrast, the gap-dependent upper bound exhibits a polynomial dimension dependence of d6
+
+> x
+
+(dx + diu)2, up to logarithmic factors. 
+
+Contraction-margin dependence. The upper and lower bounds exhibit contrasting dependencies on the contraction margin 1 − ¯α. Specifically, the stability-certification and statistical exploration requirements scale inversely quadratically with 1 − ¯α, whereas the lower bound scales quadratically with this margin. Moreover, stronger contraction reduces the derived state-energy bounds but increases the stability-induced lock-up requirement. This reveals a trade-off in the upper-bound characterization between statistical efficiency and switching flexibility. 
+
+Scope of the comparison. The upper bound provides a high-probability guarantee for SBMI, whereas the lower bound characterizes the expected identification time within the prescribed admissible policy class. Consequently, the matching inverse-square gap dependencies do not, by themselves, establish the order optimality of SBMI. Establishing matching bounds under comparable policy classes and performance criteria, particularly with respect to the Riccati solutions, dimensions, and contraction margin, remains an important direction for future research. 
+
+## 7 Conclusion 
+
+This paper introduced the problem of best-mode identification in switched dynamical systems, extending the classical best-arm identification framework to settings in which information acquisition, system dynamics, and stability constraints are inherently coupled. For switched linear quadratic systems with unknown mode dynamics, we developed SBMI, a fixed-confidence identification algorithm that integrates adaptive control, uncertainty quantification, gap-dependent exploration, and stability-aware switching. We established a finite-time identification guarantee and explicitly characterized its dependence on the optimality gaps, confidence level, state and input dimensions, optimal Riccati solutions, and prescribed contraction margin. The analysis distinguishes the complexity contributions arising from statistical exploration, stability certification, persis-tent excitation, and stability-induced switching restrictions. Complementary information-theoretic lower bounds recover the inverse-square gap dependence familiar from classical best-arm identification while re-vealing additional dependencies on the spectral properties of the optimal Riccati solutions and the state dimension. Several directions remain open, including establishing matching upper and lower bounds with respect to the system-theoretic parameters, extending the identification-time lower bound to broader classes of adaptive exploration policies, and jointly optimizing exploration and switching-stability requirements. 27 More broadly, extending best-mode identification beyond linear-quadratic systems offers a promising direc-tion. Another natural extension is to incorporate explicit switching budgets, further coupling information acquisition, stability, and resource allocation. 
+
+## References 
+
+Yasin Abbasi-Yadkori and Csaba Szepesvári. Regret bounds for the adaptive control of linear quadratic systems. In Proceedings of the 24th Annual Conference on Learning Theory , pp. 1–26, 2011. Yasin Abbasi-Yadkori, Dávid Pál, and Csaba Szepesvári. Improved algorithms for linear stochastic bandits. 
+
+Advances in neural information processing systems , 24, 2011. Jafar Abbaszadeh Chekan and Cedric Langbort. Any-time regret-guaranteed algorithm for control of linear quadratic systems. arXiv preprint arXiv:2406.07746 , 2024. Brian D. O. Anderson and John B. Moore. Optimal Control: Linear Quadratic Methods . Prentice Hall, Englewood Cliffs, NJ, 1990. Jean-Yves Audibert and Sébastien Bubeck. Best arm identification in multi-armed bandits. In COLT-23th Conference on learning theory-2010 , pp. 13–p, 2010. Antoine Barrier, Aurélien Garivier, and Gilles Stoltz. On best-arm identification with a fixed budget in non-parametric multi-armed bandits. In International Conference on Algorithmic Learning Theory , pp. 136–181. PMLR, 2023. Nicholas M Boffi, Stephen Tu, and Jean-Jacques E Slotine. Regret bounds for adaptive nonlinear control. In Learning for Dynamics and Control , pp. 471–483. PMLR, 2021. Alexandra Carpentier and Andrea Locatelli. Tight (lower) bounds for the fixed budget best arm identification bandit problem. In Conference on Learning Theory , pp. 590–604. PMLR, 2016. Asaf Cassel, Alon Cohen, and Tomer Koren. Logarithmic regret for learning linear quadratic regulators efficiently. In Proceedings of the 37th International Conference on Machine Learning , volume 119 of 
+
+Proceedings of Machine Learning Research , pp. 1328–1337. PMLR, 2020. Siddharth Chandak, Ilai Bistritz, and Nicholas Bambos. Equilibrium bandits: Learning optimal equilibria of unknown dynamics. In Proceedings of the 22nd International Conference on Autonomous Agents and Multiagent Systems , pp. 1336–1344, 2023. Jafar Abbaszadeh Chekan and Cedric Langbort. Any-time regret-guaranteed algorithm for control of linear quadratic systems. arXiv preprint arXiv:2406.07746 , 2024a. Jafar Abbaszadeh Chekan and Cédric Langbort. Learn and control while switching: Guaranteed stability and sublinear regret. IEEE Transactions on Automatic Control , 69(12):8433–8448, 2024b. Jafar Abbaszadeh Chekan, S Rasoul Etesami, and Cedric Langbort. Regret-guaranteed safe switching: Lqr setting with unknown dynamics. arXiv preprint arXiv:2606.22223 , 2026. Xinyi Chen and Elad Hazan. Black-box control for linear dynamical systems. In Conference on Learning Theory , pp. 1114–1143. PMLR, 2021. Alon Cohen, Avinatan Hasidim, Tomer Koren, Nevena Lazic, Yishay Mansour, and Kunal Talwar. Online linear quadratic control. In International Conference on Machine Learning , pp. 1029–1038. PMLR, 2018. Alon Cohen, Tomer Koren, and Yishay Mansour. Learning linear-quadratic regulators efficiently with only sqrt(t) regret. arXiv preprint arXiv:1902.06223 , 2019. Sarah Dean, Horia Mania, Nikolai Matni, Benjamin Recht, and Stephen Tu. Regret bounds for robust adaptive control of the linear quadratic regulator. In Advances in Neural Information Processing Systems ,volume 31, 2018. 28 Sarah Dean, Horia Mania, Nikolai Matni, Benjamin Recht, and Stephen Tu. On the sample complexity of the linear quadratic regulator. Foundations of Computational Mathematics , 20(4):633–679, 2020. Victor Gabillon, Mohammad Ghavamzadeh, and Alessandro Lazaric. Best arm identification: A unified approach to fixed budget and fixed confidence. Advances in neural information processing systems , 25, 2012. Aurélien Garivier and Emilie Kaufmann. Optimal best arm identification with fixed confidence. In Proceed-ings of the 29th Annual Conference on Learning Theory , volume 49 of Proceedings of Machine Learning Research , pp. 998–1027. PMLR, 2016. Yassir Jedra and Alexandre Proutiere. Minimal expected regret in linear quadratic control. In Proceedings of the 25th International Conference on Artificial Intelligence and Statistics , volume 151 of Proceedings of Machine Learning Research , pp. 10234–10321. PMLR, 2022. Shalmali Joshi, Iñigo Urteaga, Wouter AC Van Amsterdam, George Hripcsak, Pierre Elias, Benjamin Recht, Noémie Elhadad, James Fackler, Mark P Sendak, Jenna Wiens, et al. Ai as an intervention: improving clinical outcomes relies on a causal approach to ai development and validation. Journal of the American Medical Informatics Association , 32(3):589–594, 2025. Sham Kakade, Akshay Krishnamurthy, Kendall Lowrey, Motoya Ohnishi, and Wen Sun. Information theo-retic regret bounds for online nonlinear control. Advances in Neural Information Processing Systems , 33: 15312–15325, 2020. Shivaram Kalyanakrishnan, Ambuj Tewari, Peter Auer, and Peter Stone. PAC subset selection in stochastic multi-armed bandits. In Proceedings of the 29th International Conference on Machine Learning , pp. 655– 662, 2012. P. N. Karthik, Vincent Y. F. Tan, Arpan Mukherjee, and Ali Tajer. Optimal best arm identification with fixed confidence in restless bandits. IEEE Transactions on Information Theory , 70(10):7349–7384, 2024. Emilie Kaufmann, Olivier Cappé, and Aurélien Garivier. On the complexity of best-arm identification in multi-armed bandit models. Journal of Machine Learning Research , 17(1):1–42, 2016. Junpei Komiyama, Issei Sato, and Hiroshi Nakagawa. Multi-armed bandit problem with lock-up periods. In 
+
+Asian Conference on Machine Learning , pp. 100–115. PMLR, 2013. Sahin Lale, Kamyar Azizzadenesheli, Babak Hassibi, and Animashree Anandkumar. Reinforcement learning with fast stabilization in linear dynamical systems. In International Conference on Artificial Intelligence and Statistics , pp. 5354–5390. PMLR, 2022. Yingying Li, James A Preiss, Na Li, Yiheng Lin, Adam Wierman, and Jeff Shamma. Online switching control with stability and regret guarantees. Proceedings of Machine Learning Research vol XX , 1:29, 2023. Tengyuan Liang and Benjamin Recht. Randomization inference when n equals one. Biometrika , 112(2): asaf013, 2025. Daniel Liberzon, Joao P Hespanha, and A Stephen Morse. Stability of switched systems: a lie-algebraic condition. Systems & Control Letters , 37(3):117–122, 1999. Hai Lin and Panos J Antsaklis. Stability and stabilizability of switched linear systems: a survey of recent results. IEEE Transactions on Automatic control , 54(2):308–322, 2009. Horia Mania, Stephen Tu, and Benjamin Recht. Certainty equivalence is efficient for linear quadratic control. 
+
+Advances in Neural Information Processing Systems , 32, 2019. Vrettos Moulos. Optimal best markovian arm identification with fixed confidence. In Advances in Neural Information Processing Systems , volume 32, 2019. 29 Yahya Sattar, Zhe Du, Davoud Ataee Tarzanagh, Laura Balzano, Necmiye Ozay, and Samet Oymak. Iden-tification and adaptive control of markov jump systems: Sample complexity and regret bounds. arXiv preprint arXiv:2111.07018 , 2021. Borna Sayedana, Mohammad Afshari, Peter E Caines, and Aditya Mahajan. Relative almost sure regret bounds for certainty equivalence control of markov jump systems. In 2023 62nd IEEE Conference on Decision and Control (CDC) , pp. 6629–6634. IEEE, 2023. Max Simchowitz and Dylan Foster. Naive exploration is optimal for online LQR. In Proceedings of the 37th International Conference on Machine Learning , volume 119 of Proceedings of Machine Learning Research ,pp. 8937–8948. PMLR, 2020. Haoyuan Sun and Ali Jadbabaie. A least-square method for non-asymptotic identification in linear switching control. arXiv preprint arXiv:2404.08120 , 2024. Zheming Wang, Guillaume O. Berger, and Raphaël M. Jungers. Data-driven control of unknown switched linear systems using scenario optimization. IEEE Transactions on Automatic Control , 69(11):7310–7325, 2024. doi: 10.1109/TAC.2024.3382610. Jun Zhao and David J Hill. On stability, l2-gain and h ∞ control for switched systems. Automatica , 44(5): 1220–1232, 2008. Feng Zhu and Panos J Antsaklis. Optimal control of hybrid switched systems: A brief survey. Discrete Event Dynamic Systems , 25(3):345–364, 2015. 30 A Supporting analysis of lower bound on identification time 
+
+Proof of Lemma 5 . Let Ht denote the history available immediately before observing xt+1 , including the selected mode It and the regressor zt.Since the initial-state distribution and the history-dependent decision and stopping rules are identical under the two instances, the corresponding likelihood terms cancel. Moreover, the transition kernels coincide whenever a mode other than i is activated. Consequently, the likelihood ratio of the stopped trajectory satisfies log dPτ
+
+> 0
+
+dPτi,D i
+
+=∑︂ 
+
+> t<τ It=i
+
+log p0(xt+1 | H t)
+
+pi,D i (xt+1 | H t) , (104) where p0 and pi,D i denote the conditional transition densities under the true and alternative instances, respectively. Whenever It = i, these conditional distributions are given by 
+
+N(︁ Θ⊤ 
+
+> i
+
+zt, σ 2
+
+> w
+
+In)︁ and N(︁ (Θ i − Di)⊤zt, σ 2
+
+> w
+
+In)︁ ,
+
+respectively. Since the two Gaussian distributions have the same covariance, their conditional KL divergence is 
+
+DKL (p0(· | H t)∥pi,D i (· | H t)) = 12σ2
+
+> w
+
+∥D⊤ 
+
+> i
+
+zt∥22. (105) Taking expectations of the stopped log-likelihood ratio under the true instance and applying the tower property yields 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ = 12σ2
+
+> w
+
+E0
+
+⎡⎢⎣∑︂ 
+
+> t<τ It=i
+
+∥D⊤ 
+
+> i
+
+zt∥22
+
+⎤⎥⎦ . (106) Finally, recalling the definition of Gi(τ ), we have ∑︂ 
+
+> t<τ It=i
+
+∥D⊤ 
+
+> i
+
+zt∥22 = Tr 
+
+⎛⎜⎝D⊤
+
+> i
+
+⎛⎜⎝∑︂ 
+
+> t<τ It=i
+
+ztz⊤
+
+> t
+
+⎞⎟⎠ Di
+
+⎞⎟⎠
+
+= Tr (︁ D⊤ 
+
+> i
+
+Gi(τ )Di)︁ .
+
+The result follows from the linearity of the trace and expectation. 
+
+A.1 Proof of Lemma 6 
+
+Proof. Define the event 
+
+E := {ˆ︁ iτ = i⋆}.
+
+By δ-correctness, 
+
+P0(E) ≥ 1 − δ, Pi,D i (E) ≤ δ. 
+
+Mapping the stopped trajectory to the indicator 1E reduces the two trajectory distributions to Bernoulli distributions with parameters P0(E) and Pi,D i (E), respectively. By the data-processing inequality, 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ ≥ kl ( P0(E), Pi,D i (E)) ≥ kl(1 − δ, δ ),
+
+31 where the last inequality follows from the monotonicity of the binary relative entropy for P0(E) > Pi,D i (E). Invoking Lemma 5 yields Tr (︁ D⊤ 
+
+> i
+
+E0[Gi(τ )] Di)︁ ≥ 2σ2 
+
+> w
+
+kl(1 − δ, δ ),
+
+which completes the proof. Unlike classical multi-armed bandit models, the information acquired from a mode depends not only on the number of observations but also on the state-control regressors generated by the exploration policy. We now aim to characterize the sensitivity of the optimal LQ cost with respect to the full unknown parameter. First we give a formula to Gradient with respect to the full parameter. 
+
+A.2 Proof of Lemma 7 
+
+Proof. By Lemma 5, the trajectory-level KL divergence satisfies 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ = 12σ2
+
+> w
+
+E0[︄∑︂  
+
+> t<τ :It=i
+
+∥D⊤ 
+
+> i
+
+zt∥22]︄ . (107) Since Ci ≻ 0, we have 
+
+∥D⊤ 
+
+> i
+
+zt∥22 = ∥D⊤ 
+
+> i
+
+C−1/2 
+
+> i
+
+C1/2 
+
+> i
+
+zt∥22
+
+≤ ∥ D⊤ 
+
+> i
+
+C−1/2 
+
+> i
+
+∥2op ∥C1/2 
+
+> i
+
+zt∥22
+
+= ∥C−1/2 
+
+> i
+
+Di∥2op z⊤ 
+
+> t
+
+Cizt.
+
+Substituting this inequality into the trajectory-level KL divergence yields 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ ≤ ∥C−1/2 
+
+> i
+
+Di∥2op 
+
+2σ2
+
+> w
+
+Ci(τ ). (108) On the other hand, since Di satisfies the cost-reversal condition (20), Lemma 6 together with Lemma 5 implies 
+
+DKL (︁ Pτ
+
+> 0
+
+⃦⃦ Pτi,D i)︁ ≥ kl(1 − δ, δ ).
+
+Combining the preceding inequalities and rearranging establishes (22). 
+
+A.3 Proof of Lemma 8 
+
+Proof. Introduce the change of variables 
+
+X = C−1/2 
+
+> i
+
+D, D = C1/2 
+
+> i
+
+X. 
+
+Since Ci ≻ 0, we have 
+
+⟨H⋆i , D ⟩F = ⟨H⋆i , C 1/2 
+
+> i
+
+X⟩F
+
+= ⟨C1/2 
+
+> i
+
+H⋆i , X ⟩F .
+
+Consequently, max  
+
+> ∥C−1/2
+> iD∥op ≤1
+
+⟨H⋆i , D ⟩F
+
+= max 
+
+> ∥X∥op ≤1
+
+⟨C1/2 
+
+> i
+
+H⋆i , X ⟩F .
+
+(109) 32 By the duality between the operator norm and the nuclear norm, max 
+
+> ∥X∥op ≤1
+
+⟨Y, X ⟩F = ∥Y ∥∗.
+
+Applying this identity with Y = C1/2 
+
+> i
+
+H⋆i yields max  
+
+> ∥C−1/2
+> iD∥op ≤1
+
+⟨H⋆i , D ⟩F = ∥C1/2 
+
+> i
+
+H⋆i ∥∗
+
+= γi,
+
+(110) which establishes (28). Furthermore, for any D̸ = 0, the normalized direction 
+
+D
+
+∥C−1/2 
+
+> i
+
+D∥op 
+
+has unit weighted operator norm. Hence, by positive homogeneity, 
+
+γi = sup  
+
+> D̸=0
+
+⟨H⋆i , D ⟩F
+
+∥C−1/2 
+
+> i
+
+D∥op 
+
+,
+
+which establishes (29). We next show that the perturbation direction defined in (30) attains the maximum in (26). Suppose that γi > 0, and consider the compact singular value decomposition 
+
+C1/2 
+
+> i
+
+H⋆i = UiΛiV ⊤ 
+
+> i
+
+,
+
+where 
+
+ri = rank( H⋆i ) ≤ dx,
+
+and 
+
+Ui ∈ R(dx+diu)×ri , Vi ∈ Rdx×ri
+
+satisfy 
+
+U ⊤ 
+
+> i
+
+Ui = V ⊤ 
+
+> i
+
+Vi = Iri .
+
+Moreover, Λi = diag( σi, 1, . . . , σ i,r i ),
+
+where σi,j > 0 are the nonzero singular values of C1/2 
+
+> i
+
+H⋆i .We first verify that Ei has unit weighted operator norm. By its definition, 
+
+C−1/2 
+
+> i
+
+Ei = UiV ⊤ 
+
+> i
+
+.
+
+Since Ui and Vi have orthonormal columns, (UiV ⊤ 
+
+> i
+
+)⊤(UiV ⊤ 
+
+> i
+
+) = ViU ⊤ 
+
+> i
+
+UiV ⊤
+
+> i
+
+= ViV ⊤ 
+
+> i
+
+.
+
+The matrix ViV ⊤ 
+
+> i
+
+is an orthogonal projection of rank ri > 0, whose nonzero eigenvalues are all equal to one. Consequently, 
+
+∥C−1/2 
+
+> i
+
+Ei∥op = ∥UiV ⊤ 
+
+> i
+
+∥op = 1 ,
+
+which establishes (31). 33 Next, to evaluate the first-order cost reduction associated with this direction, observe that 
+
+⟨H⋆i , E i⟩F = ⟨H⋆i , C 1/2 
+
+> i
+
+UiV ⊤ 
+
+> i
+
+⟩F
+
+= ⟨C1/2 
+
+> i
+
+H⋆i , U iV ⊤ 
+
+> i
+
+⟩F
+
+= ⟨UiΛiV ⊤ 
+
+> i
+
+, U iV ⊤ 
+
+> i
+
+⟩F
+
+= Tr (︁ ViΛiU ⊤ 
+
+> i
+
+UiV ⊤
+
+> i
+
+)︁ 
+
+= Tr (︁ ΛiV ⊤ 
+
+> i
+
+Vi)︁ 
+
+= Tr(Λ i)=
+
+> ri
+
+∑︂ 
+
+> j=1
+
+σi,j 
+
+= ∥C1/2 
+
+> i
+
+H⋆i ∥∗
+
+= γi.
+
+This establishes (32). Combining (31) and (32), we conclude that Ei is feasible for the normalized optimiza-tion problem (26) and attains its optimal value. Thus, Ei is an optimal first-order cost-reduction direction under the weighted operator-norm constraint. 
+
+Lemma 22. Suppress the mode index for notational simplicity. Suppose that the stabilizing Riccati solution 
+
+P (Θ) depends smoothly on Θ in an admissible neighborhood. Then the gradient of the optimal average LQ cost with respect to the full unknown parameter Θ = [ A B ]⊤ is given by 
+
+∇ΘJ⋆(Θ; Q, R ) = 2 L(Θ)Σ x(Θ) F (Θ) ⊤P (Θ) , (111) 
+
+where L(Θ) , Σx(Θ) , and F (Θ) are defined below. Proof. Define the optimal feedback gain 
+
+K(Θ) = −(R + B⊤P (Θ) B)−1B⊤P (Θ) A, (112) with the feedback convention 
+
+ut = K(Θ) xt.
+
+Let 
+
+L(Θ) = (︃ Idx
+
+K(Θ) )︃ ∈ R(dx+du)×dx . (113) The optimal closed-loop matrix is 
+
+F (Θ) = Θ ⊤L(Θ) = A + BK (Θ) . (114) The Riccati equation can be equivalently written as 
+
+P (Θ) = L(Θ) ⊤CL(Θ) + F (Θ) ⊤P (Θ) F (Θ) , (115) where 
+
+C =(︃ Q 00 R)︃ .
+
+Let Σ x(Θ) denote the stationary state covariance under the optimal feedback controller, satisfying Σx(Θ) = F (Θ)Σ x(Θ) F (Θ) ⊤ + σ2 
+
+> ω
+
+Idx . (116) 34 Since F (Θ) is Schur stable, Σx(Θ) = σ2
+
+> ω
+> ∞
+
+∑︂ 
+
+> k=0
+
+F (Θ) k(︁ F (Θ) ⊤)︁ k.
+
+In particular, Σx(Θ) ⪰ σ2 
+
+> ω
+
+Idx . (117) Differentiating the closed-loop Riccati equation (115), with Q and R held fixed, we obtain 
+
+dP (Θ) = (︁ dL(Θ) )︁ ⊤CL(Θ) + L(Θ) ⊤Cd L(Θ) +(︁ dF (Θ) )︁ ⊤P (Θ) F (Θ) + F (Θ) ⊤dP (Θ) F (Θ) + F (Θ) ⊤P (Θ) dF (Θ) .
+
+Since 
+
+F (Θ) = Θ ⊤L(Θ) ,
+
+we have 
+
+dF (Θ) = ( dΘ) ⊤L(Θ) + Θ ⊤dL(Θ) .
+
+The first-order optimality condition 
+
+RK (Θ) + B⊤P (Θ) F (Θ) = 0 implies that all first-order terms involving dK (Θ), or equivalently dL(Θ), cancel. Consequently, 
+
+dP (Θ) = F (Θ) ⊤dP (Θ) F (Θ) + L(Θ) ⊤dΘP (Θ) F (Θ) + F (Θ) ⊤P (Θ)( dΘ) ⊤L(Θ) . (118) Given 
+
+J⋆(Θ; Q, R ) = σ2 
+
+> ω
+
+Tr (︁ P (Θ) )︁ ,
+
+we have 
+
+dJ ⋆(Θ; Q, R ) = σ2 
+
+> ω
+
+Tr (︁ dP (Θ) )︁ .
+
+Using the stationary covariance equation (116), 
+
+dJ ⋆(Θ; Q, R ) = Tr [︁(︁ Σx(Θ) − F (Θ)Σ x(Θ) F (Θ) ⊤)︁ dP (Θ) ]︁ 
+
+= Tr [︁ Σx(Θ) (︁ dP (Θ) − F (Θ) ⊤dP (Θ) F (Θ) )︁]︁ .
+
+Substituting (118) yields 
+
+dJ ⋆(Θ; Q, R ) = Tr (︁ Σx(Θ) L(Θ) ⊤dΘP (Θ) F (Θ) )︁ 
+
++ Tr (︁ Σx(Θ) F (Θ) ⊤P (Θ)( dΘ) ⊤L(Θ) )︁ 
+
+= 2 Tr (︁ P (Θ) F (Θ)Σ x(Θ) L(Θ) ⊤dΘ)︁ 
+
+= 2 ⟨︁ L(Θ)Σ x(Θ) F (Θ) ⊤P (Θ) , d Θ⟩︁ F .
+
+Therefore, 
+
+∇ΘJ⋆(Θ; Q, R ) = 2 L(Θ)Σ x(Θ) F (Θ) ⊤P (Θ) .
+
+35 A.4 Proof of Lemma 9 
+
+Proof. For notational convenience, write pi = ∥P (Θ ⋆i )∥op . Using the feedback convention ut = K(Θ ⋆i )xt,define 
+
+L(Θ ⋆i ) = [︃ Idx
+
+K(Θ ⋆i )]︃ , F (Θ ⋆i ) = A⋆i + B⋆i K(Θ ⋆i ),
+
+and 
+
+M ⋆i = L(Θ ⋆i )⊤CiL(Θ ⋆i ) = Qi + K(Θ ⋆i )⊤RiK(Θ ⋆i ).
+
+The algebraic Riccati equation can be written as 
+
+P (Θ ⋆i ) = M ⋆i + F (Θ ⋆i )⊤P (Θ ⋆i )F (Θ ⋆i ).
+
+Under the perturbed system Θ ⋆i − sE i and the fixed reference optimal feedback gain K(Θ ⋆i ), the closed-loop matrix becomes 
+
+Fi(s) = F (Θ ⋆i ) − sE ⊤ 
+
+> i
+
+L(Θ ⋆i ).
+
+Since 
+
+P (Θ ⋆i ) ⪰ M ⋆i ⪰ α0Idx ,
+
+the Riccati equation implies ⃦⃦⃦ 
+
+(P (Θ ⋆i )) 1/2F (Θ ⋆i )( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤√︃ 1 − α0
+
+pi
+
+.
+
+Moreover, using 
+
+M ⋆i = L(Θ ⋆i )⊤CiL(Θ ⋆i ) ⪯ P (Θ ⋆i ),
+
+we obtain ⃦⃦⃦ 
+
+C1/2 
+
+> i
+
+L(Θ ⋆i )( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤ 1.
+
+Consequently, by (31), ⃦⃦⃦ 
+
+(P (Θ ⋆i )) 1/2E⊤ 
+
+> i
+
+L(Θ ⋆i )( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤ ∥ (P (Θ ⋆i )) 1/2∥op ∥C−1/2 
+
+> i
+
+Ei∥op ⃦⃦⃦ C1/2 
+
+> i
+
+L(Θ ⋆i )( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤ √pi.
+
+(119) It follows that ⃦⃦⃦ 
+
+(P (Θ ⋆i )) 1/2Fi(s)( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤√︃ 1 − α0
+
+pi
+
++ s√pi
+
+≤ 1 − α0
+
+2pi
+
++ s√pi,
+
+where the last inequality follows from √1 − x ≤ 1 − x/ 2 for x ∈ [0 , 1]. For every s satisfying (33), we therefore have ⃦⃦⃦ 
+
+(P (Θ ⋆i )) 1/2Fi(s)( P (Θ ⋆i )) −1/2⃦⃦⃦ 
+
+> op
+
+≤ 1 − α0
+
+4pi
+
+< 1. (120) Thus, the closed-loop matrix Fi(s) is Schur stable throughout the prescribed perturbation interval. In particular, the reference optimal feedback gain K(Θ ⋆i ) stabilizes the perturbed system, establishing its sta-bilizability. 36 Let P ref  
+
+> i
+
+(s) denote the solution of the closed-loop Lyapunov equation associated with the fixed reference feedback gain K(Θ ⋆i ): 
+
+P ref  
+
+> i
+
+(s) = M ⋆i + Fi(s)⊤P ref  
+
+> i
+
+(s)Fi(s).
+
+The corresponding long-run average expected cost is 
+
+ϕi(s) := σ2 
+
+> ω
+
+Tr (︁ P ref  
+
+> i
+
+(s))︁ .
+
+Since K(Θ ⋆i ) is a stabilizing feedback gain for the perturbed system, optimality of the perturbed LQR controller implies 
+
+J⋆(Θ ⋆i − sE i; Qi, R i) ≤ ϕi(s). (121) Furthermore, at s = 0, the reference feedback gain is optimal for the original system. Hence, 
+
+P ref  
+
+> i
+
+(0) = P (Θ ⋆i ), ϕi(0) = J⋆(Θ ⋆i ; Qi, R i).
+
+It therefore suffices to establish an upper bound on ϕi(s). Recall that the stationary state covariance under the reference optimal feedback satisfies Σx(Θ ⋆i ) = F (Θ ⋆i )Σ x(Θ ⋆i )F (Θ ⋆i )⊤ + σ2 
+
+> ω
+
+Idx .
+
+Differentiating the fixed-controller Lyapunov equation with respect to s at s = 0 gives ˙P ref  
+
+> i
+
+(0) = F (Θ ⋆i )⊤ ˙P ref  
+
+> i
+
+(0) F (Θ ⋆i )
+
+− L (Θ ⋆i )⊤EiP (Θ ⋆i )F (Θ ⋆i )
+
+− F (Θ ⋆i )⊤P (Θ ⋆i )E⊤ 
+
+> i
+
+L(Θ ⋆i ).
+
+Using the stationary covariance equation and the cyclic property of the trace, we obtain 
+
+ϕ′
+
+> i
+
+(0) = σ2 
+
+> ω
+
+Tr (︁ ˙P ref  
+
+> i
+
+(0) )︁ 
+
+= Tr [︁(︁ Σx(Θ ⋆i ) − F (Θ ⋆i )Σ x(Θ ⋆i )F (Θ ⋆i )⊤)︁ ˙P ref  
+
+> i
+
+(0) ]︁ 
+
+= Tr [︁ Σx(Θ ⋆i )(︁ ˙P ref  
+
+> i
+
+(0) − F (Θ ⋆i )⊤ ˙P ref  
+
+> i
+
+(0) F (Θ ⋆i ))︁]︁ 
+
+= −2 Tr (︁ Σx(Θ ⋆i )F (Θ ⋆i )⊤P (Θ ⋆i )E⊤ 
+
+> i
+
+L(Θ ⋆i ))︁ .
+
+Recalling the Riccati gradient identity established in Lemma 22, 
+
+H⋆i = 2 L(Θ ⋆i )Σ x(Θ ⋆i )F (Θ ⋆i )⊤P (Θ ⋆i ),
+
+we obtain ϕ′
+
+> i
+
+(0) = −⟨ H⋆i , E i⟩F
+
+= −γi, (122) where the last equality follows from Lemma 8. To control the higher-order effects of the perturbation, define 
+
+Ti(s) := ( P (Θ ⋆i )) 1/2Fi(s)( P (Θ ⋆i )) −1/2, qi := 1 − α0
+
+4pi
+
+,
+
+and ˜︂ 
+
+Mi := ( P (Θ ⋆i )) −1/2M ⋆i (P (Θ ⋆i )) −1/2.
+
+Since M ⋆i ⪯ P (Θ ⋆i ), we have 0 ⪯˜︂ Mi ⪯ Idx .
+
+37 Moreover, by (120) and (119), 
+
+∥Ti(s)∥op ≤ qi < 1, ∥T ′ 
+
+> i
+
+(s)∥op ≤ √pi, T ′′  
+
+> i
+
+(s) = 0 .
+
+Repeated applications of the product rule yield, for every k ≥ 1, ⃦⃦⃦⃦ 
+
+dds Ti(s)k⃦⃦⃦⃦ 
+
+> op
+
+≤ k√piqk−1 
+
+> i
+
+. (123) Similarly, for every k ≥ 2, ⃦⃦⃦⃦ 
+
+d2
+
+ds 2 Ti(s)k⃦⃦⃦⃦ 
+
+> op
+
+≤ k(k − 1) piqk−2 
+
+> i
+
+, (124) where the second derivative vanishes for k = 1. The Lyapunov series representation of P ref  
+
+> i
+
+(s) gives 
+
+P ref  
+
+> i
+
+(s) = 
+
+> ∞
+
+∑︂ 
+
+> k=0
+
+(Fi(s)k)⊤M ⋆i Fi(s)k.
+
+Expressing this series in terms of Ti(s) and using the cyclic property of the trace, we obtain 
+
+ϕi(s) = σ2
+
+> ω
+> ∞
+
+∑︂ 
+
+> k=0
+
+Tr [︂ P (Θ ⋆i )( Ti(s)k)⊤˜︂ MiTi(s)k]︂ . (125) The preceding geometric bounds imply uniform convergence of this series and its first two derivative series over the perturbation interval (33). Therefore, the series may be differentiated term by term. In particular, applying the product rule and using (123), (124), and ∥˜︂ Mi∥op ≤ 1, gives ⃦⃦⃦⃦ 
+
+d2
+
+ds 2[︂ (Ti(s)k)⊤˜︂ MiTi(s)k]︂⃦⃦⃦⃦ 
+
+> op
+
+≤ 2∥Ti(s)k∥op ⃦⃦⃦⃦ d2
+
+ds 2 Ti(s)k⃦⃦⃦⃦ 
+
+> op
+
++ 2 ⃦⃦⃦⃦ dds Ti(s)k⃦⃦⃦⃦ 2op 
+
+≤ 2k(k − 1) piq2k−2 
+
+> i
+
++ 2 k2piq2k−2
+
+> i
+
+= 2 k(2 k − 1) piq2k−2 
+
+> i
+
+.
+
+Since P (Θ ⋆i ) ⪰ 0, it follows from (125) that 
+
+|ϕ′′  
+
+> i
+
+(s)| ≤ 2σ2 
+
+> ω
+
+pi Tr( P (Θ ⋆i )) 
+
+> ∞
+
+∑︂ 
+
+> k=1
+
+k(2 k − 1) q2k−2
+
+> i
+
+= 2σ2 
+
+> ω
+
+pi Tr( P (Θ ⋆i ))(1 + 3 q2 
+
+> i
+
+)(1 − q2 
+
+> i
+
+)3 ,
+
+where the equality follows from the geometric-series identity 
+
+> ∞
+
+∑︂ 
+
+> k=1
+
+k(2 k − 1) xk−1 = 1 + 3 x
+
+(1 − x)3 , |x| < 1.
+
+Using Tr( P (Θ ⋆i )) ≤ dxpi, 1 + 3 q2 
+
+> i
+
+≤ 4,
+
+38 and 1 − q2 
+
+> i
+
+≥ 1 − qi = α0
+
+4pi
+
+,
+
+we obtain 
+
+|ϕ′′  
+
+> i
+
+(s)| ≤ 8dxσ2 
+
+> ω
+
+p2
+
+> i
+
+(α0/(4 pi)) 3
+
+= 512 dxσ2 
+
+> ω
+
+p5
+
+> i
+
+α30
+
+.
+
+Consequently, 
+
+|ϕ′′  
+
+> i
+
+(s)| ≤ 512 dxσ2 
+
+> ω
+
+∥P (Θ ⋆i )∥5op 
+
+α30
+
+(126) uniformly over the perturbation interval (33). Taylor’s theorem with integral remainder gives 
+
+ϕi(s) = ϕi(0) + sϕ ′
+
+> i
+
+(0) + ∫︂ 
+
+> s
+> 0
+
+(s − v)ϕ′′  
+
+> i
+
+(v) dv. 
+
+Combining (122) and (126) yields 
+
+ϕi(s) ≤ J⋆(Θ ⋆i ; Qi, R i) − γis + 512 dxσ2 
+
+> ω
+
+p5
+
+> i
+
+α30∫︂ 
+
+> s
+> 0
+
+(s − v) dv 
+
+= J⋆(Θ ⋆i ; Qi, R i) − γis + 256 dxσ2 
+
+> ω
+
+p5
+
+> i
+
+α30
+
+s2.
+
+Finally, recalling (121) and substituting pi = ∥P (Θ ⋆i )∥op gives 
+
+J⋆(Θ ⋆i − sE i; Qi, R i) ≤ J⋆(Θ ⋆i ; Qi, R i) − γis
+
++ 256 dxσ2 
+
+> ω
+
+∥P (Θ ⋆i )∥5op 
+
+α30
+
+s2,
+
+which establishes (34) and completes the proof. 
+
+A.5 Proof of Lemma 10 
+
+Proof. Fix an arbitrary mode i ∈ M dir and recall the definition 
+
+si = 2∆ i
+
+γi
+
+.
+
+By (35), 
+
+si = 2∆ i
+
+γi
+
+≤ α0
+
+4∥P (Θ ⋆i )∥3/2op 
+
+.
+
+Thus, the perturbation magnitude si belongs to the stability interval specified in (33). Applying Lemma 9 gives 
+
+J⋆(Θ ⋆i − siEi; Qi, R i) ≤ J⋆(Θ ⋆i ; Qi, R i) − γisi + 256 dxσ2 
+
+> ω
+
+∥P (Θ ⋆i )∥5op 
+
+α30
+
+s2
+
+> i
+
+= J⋆(Θ ⋆i ; Qi, R i) − 2∆ i + 1024 dxσ2 
+
+> ω
+
+∥P (Θ ⋆i )∥5op ∆2
+
+> i
+
+α30γ2
+
+> i
+
+.
+
+39 Moreover, by (36), 1024 dxσ2 
+
+> ω
+
+∥P (Θ ⋆i )∥5op ∆2
+
+> i
+
+α30γ2
+
+> i
+
+< ∆i.
+
+Consequently, 
+
+J⋆(Θ ⋆i − siEi; Qi, R i) < J ⋆(Θ ⋆i ; Qi, R i) − ∆i
+
+= J⋆(Θ ⋆i⋆ ; Qi⋆ , R i⋆ ),
+
+which establishes the strict cost-reversal condition (39). Since the parameters and costs of all other modes remain unchanged, mode i is the unique optimal mode of the alternative BMI instance. Furthermore, admissibility of the constructed alternative follows from the definition of Mdir .Finally, using the normalization property (31), we obtain 
+
+∥C−1/2 
+
+> i
+
+(Θ ⋆i − Θ′
+
+> i
+
+)∥op = si∥C−1/2 
+
+> i
+
+Ei∥op 
+
+= si
+
+= 2∆ i
+
+γi
+
+,
+
+which establishes (40). 
+
+A.6 Proof of Theorem 12 
+
+Proof. Fix i ∈ M dir and consider the perturbation 
+
+Di = siEi, si = 2∆ i
+
+γi
+
+.
+
+By Lemma 10, the resulting alternative instance is admissible, and mode i is its unique optimal mode. Moreover, 
+
+∥C−1/2 
+
+> i
+
+Di∥op = si.
+
+Applying Lemma 7 gives 
+
+Ci(τ ) ≥ 2σ2 
+
+> ω
+
+kl(1 − δ, δ )
+
+∥C−1/2 
+
+> i
+
+Di∥2op 
+
+= 2σ2 
+
+> ω
+
+kl(1 − δ, δ )
+
+s2
+
+> i
+
+= σ2 
+
+> ω
+
+γ2
+
+> i
+
+2∆ 2
+
+> i
+
+kl(1 − δ, δ ),
+
+which establishes (42). Recalling the definition of γi, the mode-specific lower bound can equivalently be written as 
+
+Ci(τ ) ≥ σ2 
+
+> ω
+
+∥C1/2 
+
+> i
+
+H⋆i ∥2
+
+> ∗
+
+2∆ 2
+
+> i
+
+kl(1 − δ, δ ). (127) Finally, nonnegativity of the stage costs implies that 
+
+E0[︄∑︂ t<τ 
+
+cIt (xt, u t)]︄ =∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+≥∑︂ 
+
+> i∈M dir
+
+Ci(τ ).
+
+40 Summing (42) over Mdir establishes (43). 
+
+A.7 Proof of Lemma 13 
+
+Proof. We first exploit the conditional contraction inequality to bound the expected accumulated state energy at the switching instants. We subsequently use the algebraic Riccati equation to relate this accumulated state energy to the cumulative exploration cost. We start with deriving the expected accumulated state energy. Rearranging the conditional contraction inequality (4) gives (1 − ¯α)E0[︂ x⊤ 
+
+> tk
+
+xtk | F t−
+
+> k
+
+]︂ ≤ E0[︂ x⊤ 
+
+> tk
+
+xtk − x⊤ 
+
+> tk+1
+
+xtk+1 | F t−
+
+> k
+
+]︂ + ¯βσ 2 
+
+> ω
+
+.
+
+Since {k < K } ∈ F t−
+
+> k
+
+, multiplying both sides by 1{k<K } and taking expectations yields, by the tower property, (1 − ¯α)E0[︁ 1{k<K }x⊤ 
+
+> tk
+
+xtk]︁ 
+
+≤ E0[︂ 1{k<K }(︂ x⊤ 
+
+> tk
+
+xtk − x⊤ 
+
+> tk+1
+
+xtk+1 )︂]︂ 
+
++ ¯βσ 2 
+
+> ω
+
+Pr  
+
+> 0
+
+(k < K ).
+
+(128) To accommodate the potentially unbounded stopping index K, fix an arbitrary deterministic integer m ≥ 1and sum (128) over k = 0 , . . . , m − 1. Using the identity m−1∑︂ 
+
+> k=0
+
+Pr  
+
+> 0
+
+(k < K ) = E0[K ∧ m],
+
+we obtain (1 − ¯α)E0
+
+⎡⎣
+
+> (K∧m)−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎦
+
+≤ E0
+
+⎡⎣
+
+> (K∧m)−1
+
+∑︂ 
+
+> k=0
+
+(︂ 
+
+x⊤ 
+
+> tk
+
+xtk − x⊤ 
+
+> tk+1
+
+xtk+1 )︂ ⎤⎦ + ¯βσ 2 
+
+> ω
+
+E0[K ∧ m].
+
+The summation on the right-hand side telescopes, yielding (1 − ¯α)E0
+
+⎡⎣
+
+> (K∧m)−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎦
+
+≤ E0[x⊤ 
+
+> 0
+
+x0] − E0[︁ x⊤ 
+
+> tK∧m
+
+xtK∧m]︁ + ¯βσ 2 
+
+> ω
+
+E0[K ∧ m].
+
+Since x0 = 0 and 
+
+x⊤ 
+
+> tK∧m
+
+xtK∧m ≥ 0,
+
+discarding the nonpositive terminal-state term gives 
+
+E0
+
+⎡⎣
+
+> (K∧m)−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎦ ≤ ¯βσ 2
+
+> ω
+
+1 − ¯α E0[K ∧ m].
+
+Letting m → ∞ and applying the monotone convergence theorem yields 
+
+E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk]︄ ≤ ¯βσ 2
+
+> ω
+
+1 − ¯α E0[K]. (129) 41 Now, we relate the number of actuations to the identification time. we Since every executed actuation interval contains at least one time step, 
+
+τ =
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+(tk+1 − tk) ≥ K. 
+
+Moreover, the mode-specific actuation intervals form a partition of the identification horizon. Hence, 
+
+Ni(τ ) = ∑︂  
+
+> k<K :
+> Itk=i
+
+(tk+1 − tk),
+
+and 
+
+τ =∑︂ 
+
+> i∈M
+
+Ni(τ ).
+
+Consequently, 
+
+E0[K] ≤∑︂ 
+
+> i∈M
+
+E0[Ni(τ )] = E0[τ ].
+
+Substituting this inequality into (129) gives 
+
+E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk]︄ ≤ ¯βσ 2
+
+> ω
+
+1 − ¯α∑︂ i∈M 
+
+E0[Ni(τ )] = ¯βσ 2
+
+> ω
+
+1 − ¯α E0[τ ].
+
+(130) Importantly, the preceding bound requires no explicit characterization of the minimum dwell times associated with individual modes or mode-to-mode transitions. Next, we aim to derive riccati-dependent stage-cost identity. During an actuation of mode i, the reference feedback policy is 
+
+ut = K(Θ ⋆i )xt.
+
+The algebraic Riccati equation implies 
+
+P (Θ ⋆i ) = Qi + K(Θ ⋆i )⊤RiK(Θ ⋆i ) + ( A⋆i + B⋆i K(Θ ⋆i )) ⊤P (Θ ⋆i )( A⋆i + B⋆i K(Θ ⋆i )) .
+
+Since 
+
+ci(xt, u t) = x⊤ 
+
+> t
+
+(Qi + K(Θ ⋆i )⊤RiK(Θ ⋆i )) xt,
+
+we obtain 
+
+ci(xt, u t) = x⊤ 
+
+> t
+
+P (Θ ⋆i )xt − x⊤ 
+
+> t
+
+(A⋆i + B⋆i K(Θ ⋆i )) ⊤P (Θ ⋆i )( A⋆i + B⋆i K(Θ ⋆i )) xt.
+
+Under the closed-loop dynamics 
+
+xt+1 = ( A⋆i + B⋆i K(Θ ⋆i )) xt + ωt+1 ,
+
+the conditional moments of the process noise imply that 
+
+E0[︁ x⊤
+
+> t+1
+
+P (Θ ⋆i )xt+1 | F t]︁ 
+
+= x⊤ 
+
+> t
+
+(A⋆i + B⋆i K(Θ ⋆i )) ⊤P (Θ ⋆i )( A⋆i + B⋆i K(Θ ⋆i )) xt + σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) .
+
+Recalling that 
+
+J⋆i = σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) ,
+
+42 we arrive at the stage-cost identity 
+
+ci(xt, u t) = x⊤ 
+
+> t
+
+P (Θ ⋆i )xt − E0[︁ x⊤
+
+> t+1
+
+P (Θ ⋆i )xt+1 | F t]︁ + J⋆i . (131) Now, we aim to obtain expected accumulated cost associated with each mode. Fix a deterministic integer 
+
+m ≥ 1 and define 
+
+Tm := τ ∧ m. 
+
+Since τ is a stopping time and the active mode is Ft-measurable, the indicator 
+
+1{t<T m,I t=i}
+
+is Ft-measurable. Multiplying (131) by this indicator, summing over t = 0 , . . . , m − 1, and taking expectations gives, by the tower property, 
+
+E0[︄∑︂ 
+
+> t<T m:It=i
+
+ci(xt, u t)]︄ 
+
+= E0[︄∑︂ 
+
+> t<T m:It=i
+
+(︁ 
+
+x⊤ 
+
+> t
+
+P (Θ ⋆i )xt − x⊤
+
+> t+1
+
+P (Θ ⋆i )xt+1 )︁]︄ + J⋆i E0[Ni(Tm)] ,
+
+where 
+
+Ni(Tm) := ∑︂ 
+
+> t<T m
+
+1{It=i}.
+
+The first summation on the right-hand side telescopes within each actuation interval associated with mode 
+
+i. Consequently, ∑︂ 
+
+> t<T m:It=i
+
+(︁ 
+
+x⊤ 
+
+> t
+
+P (Θ ⋆i )xt − x⊤
+
+> t+1
+
+P (Θ ⋆i )xt+1 )︁ 
+
+=∑︂   
+
+> k<K :
+> tk<T m, I tk=i
+
+(︂ 
+
+x⊤ 
+
+> tk
+
+P (Θ ⋆i )xtk − x⊤ 
+
+> tk+1 ∧Tm
+
+P (Θ ⋆i )xtk+1 ∧Tm)︂ .
+
+Since P (Θ ⋆i ) ⪰ 0, discarding the nonpositive terminal-state contributions gives 
+
+E0[︄∑︂ 
+
+> t<T m:It=i
+
+ci(xt, u t)]︄ 
+
+≤ E0
+
+⎡⎢⎢⎣∑︂ k<K :  
+
+> tk<T m, I tk=i
+
+x⊤ 
+
+> tk
+
+P (Θ ⋆i )xtk
+
+⎤⎥⎥⎦ + J⋆i E0[Ni(Tm)] .
+
+Using 
+
+x⊤ 
+
+> tk
+
+P (Θ ⋆i )xtk ≤ ∥ P (Θ ⋆i )∥op x⊤ 
+
+> tk
+
+xtk ,
+
+we obtain 
+
+E0[︄∑︂ 
+
+> t<T m:It=i
+
+ci(xt, u t)]︄ 
+
+≤ ∥ P (Θ ⋆i )∥op E0
+
+⎡⎢⎢⎣∑︂ k<K :  
+
+> tk<T m, I tk=i
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎥⎥⎦ + J⋆i E0[Ni(Tm)] .
+
+43 Letting m → ∞ and applying the monotone convergence theorem gives 
+
+E0[︄∑︂  
+
+> t<τ :It=i
+
+ci(xt, u t)]︄ 
+
+≤ ∥ P (Θ ⋆i )∥op E0
+
+⎡⎢⎢⎣∑︂ k<K : 
+
+> Itk=i
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎥⎥⎦ + J⋆i E0[Ni(τ )] .
+
+(132) We next derive accumulated exploration cost across all modes. Dividing both sides of (132) by ∥P (Θ ⋆i )∥op 
+
+and summing over all modes yields ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤∑︂ 
+
+> i∈M
+
+E0
+
+⎡⎢⎢⎣∑︂ k<K : 
+
+> Itk=i
+
+x⊤ 
+
+> tk
+
+xtk
+
+⎤⎥⎥⎦ +∑︂ 
+
+> i∈M
+
+J⋆i
+
+∥P (Θ ⋆i )∥op 
+
+E0[Ni(τ )] .
+
+Since the mode-specific actuation intervals form a partition of all executed intervals, ∑︂ 
+
+> i∈M
+
+∑︂ k<K : 
+
+> Itk=i
+
+x⊤ 
+
+> tk
+
+xtk =
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk .
+
+Consequently, ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤ E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+x⊤ 
+
+> tk
+
+xtk]︄ +∑︂ 
+
+> i∈M
+
+J⋆i
+
+∥P (Θ ⋆i )∥op 
+
+E0[Ni(τ )] .
+
+Invoking (130) gives ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤∑︂ 
+
+> i∈M
+
+(︃ 
+
+J⋆i
+
+∥P (Θ ⋆i )∥op 
+
++ ¯βσ 2
+
+> ω
+
+1 − ¯α)︃ E0[Ni(τ )] .
+
+Define 
+
+Ji := J⋆i + ¯βσ 2 
+
+> ω
+
+∥P (Θ ⋆i )∥op 
+
+1 − ¯α . (133) The preceding inequality can then be written as ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤∑︂ 
+
+> i∈M
+
+Ji
+
+∥P (Θ ⋆i )∥op 
+
+E0[Ni(τ )] . (134) Notice that the quantities Ji are coefficients in a weighted aggregate exploration-cost bound. In particular, (134) does not assert an individual exploration-cost budget for each mode. We next relate accumulated exploration cost to the expected identification time. Using ∑︂ 
+
+> i∈M
+
+Ni(τ ) = τ, 
+
+44 we obtain ∑︂ 
+
+> i∈M
+
+Ji
+
+∥P (Θ ⋆i )∥op 
+
+E0[Ni(τ )] ≤ max 
+
+> i∈M
+
+{︃ 
+
+Ji
+
+∥P (Θ ⋆i )∥op }︃ E0[τ ].
+
+By (133) and the identity J⋆i = σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )), 
+
+Ji
+
+∥P (Θ ⋆i )∥op 
+
+= σ2
+
+> ω
+
+(︃ Tr( P (Θ ⋆i )) 
+
+∥P (Θ ⋆i )∥op 
+
++ ¯β
+
+1 − ¯α)︃ .
+
+Consequently, ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+∥P (Θ ⋆i )∥op 
+
+≤ σ2
+
+> ω
+
+(︃ max 
+
+> i∈M
+
+Tr( P (Θ ⋆i )) 
+
+∥P (Θ ⋆i )∥op 
+
++ ¯β
+
+1 − ¯α)︃ E0[τ ]. (135) Recalling the definition of Λ BMI in (45) establishes (44). 
+
+## B Proof of the System-Theoretic Identification-Time Lower Bound 
+
+Proof of Theorem 14. For notational convenience, throughout the proof, let 
+
+pi := ∥P (Θ ⋆i )∥op , qi := pi
+
+αi
+
+> 0
+
+, qmax := max  
+
+> j∈M
+
+qj ,
+
+and define 
+
+Di := P (Θ ⋆i ) − Qi
+
+αi
+
+> 0
+
+, F (Θ ⋆i ) := A⋆i + B⋆i K(Θ ⋆i ).
+
+Since P (Θ ⋆i ) ⪰ Qi ⪰ αi
+
+> 0
+
+I, we have qi ≥ 1 and Di ⪰ 0. Without loss of generality, suppose that E0[τ ] < ∞, since otherwise the claimed lower bound holds trivially. We first characterize the directional sensitivity in terms of the Riccati solution. Recall that the directional sensitivity is given by 
+
+γi =⃦⃦⃦ C1/2 
+
+> i
+
+H⋆i⃦⃦⃦ ∗
+
+, Ci =[︃ Qi 00 Ri]︃ .
+
+Let Σ x(Θ ⋆i ) denote the stationary state covariance under the optimal feedback controller, and define 
+
+M ⋆i := Qi + K(Θ ⋆i )⊤RiK(Θ ⋆i ).
+
+Using the gradient representation 
+
+H⋆i = 2 L(Θ ⋆i )Σ x(Θ ⋆i )F (Θ ⋆i )⊤P (Θ ⋆i ), L(Θ ⋆i ) = [︃ Idx
+
+K(Θ ⋆i )]︃ , (136) and the identity (L(Θ ⋆i )) ⊤CiL(Θ ⋆i ) = M ⋆i ,
+
+there exists a matrix Ui with orthonormal columns such that 
+
+C1/2 
+
+> i
+
+L(Θ ⋆i ) = Ui(M ⋆i )1/2.
+
+Consequently, by invariance of the nuclear norm under left multiplication by a matrix with orthonormal columns, 
+
+γi = 2 ⃦⃦⃦ (M ⋆i )1/2Σx(Θ ⋆i )F (Θ ⋆i )⊤P (Θ ⋆i )⃦⃦⃦ ∗
+
+. (137) 45 Moreover, 
+
+M ⋆i ⪰ αi
+
+> 0
+
+I, 
+
+and Σx(Θ ⋆i ) = σ2
+
+> ω
+> ∞
+
+∑︂ 
+
+> h=0
+
+(F (Θ ⋆i )) h(F (Θ ⋆i )⊤)h ⪰ σ2 
+
+> ω
+
+I. 
+
+Hence, using the nuclear-norm inequality 
+
+∥U V ∥∗ ≥ σmin (U )∥V ∥∗,
+
+for square invertible U , we obtain 
+
+γi ≥ 2σ2
+
+> ω
+
+√︂ αi
+
+> 0
+
+∥P (Θ ⋆i )F (Θ ⋆i )∥∗. (138) The optimality condition for the LQR feedback gain gives 
+
+RiK(Θ ⋆i ) + B⋆i
+
+> ⊤
+
+P (Θ ⋆i )F (Θ ⋆i ) = 0 . (139) Furthermore, the closed-loop Riccati identity is 
+
+P (Θ ⋆i ) − Qi = K(Θ ⋆i )⊤RiK(Θ ⋆i ) + F (Θ ⋆i )⊤P (Θ ⋆i )F (Θ ⋆i ). (140) Substituting (139) into (140) and recalling that F (Θ ⋆i ) = A⋆i + B⋆i K(Θ ⋆i ), we obtain 
+
+P (Θ ⋆i ) − Qi = −K(Θ ⋆i )⊤B⋆i
+
+> ⊤
+
+P (Θ ⋆i )F (Θ ⋆i ) + F (Θ ⋆i )⊤P (Θ ⋆i )F (Θ ⋆i )= A⋆i
+
+> ⊤
+
+P (Θ ⋆i )F (Θ ⋆i ). (141) By duality between the operator and nuclear norms, Tr( P (Θ ⋆i ) − Qi) = Tr( A⋆i
+
+> ⊤
+
+P (Θ ⋆i )F (Θ ⋆i )) 
+
+≤ ∥ A⋆i ∥op ∥P (Θ ⋆i )F (Θ ⋆i )∥∗
+
+≤ ϑi∥P (Θ ⋆i )F (Θ ⋆i )∥∗. (142) Combining with (138) and recalling that P (Θ ⋆i ) − Qi = αi
+
+> 0
+
+Di, we obtain 
+
+γ2 
+
+> i
+
+≥ 4σ4 
+
+> ω
+
+(αi
+
+> 0
+
+)3
+
+ϑ2
+
+> i
+
+[Tr( Di)] 2. (143) Since ϑ2 
+
+> i
+
+≤ 1 + ϑ2 
+
+> i
+
+, it follows that 
+
+γ2 
+
+> i
+
+≥ 4σ4 
+
+> ω
+
+(αi
+
+> 0
+
+)3
+
+1 + ϑ2
+
+> i
+
+[Tr( Di)] 2. (144) By (139), 
+
+K(Θ ⋆i ) = −R−1 
+
+> i
+
+B⋆i
+
+> ⊤
+
+P (Θ ⋆i )F (Θ ⋆i ).
+
+Substitution into (140) gives 
+
+P (Θ ⋆i ) − Qi = ( P (Θ ⋆i )F (Θ ⋆i )) ⊤
+
+×(︂ (P (Θ ⋆i )) −1 + B⋆i R−1 
+
+> i
+
+B⋆i
+
+> ⊤
+
+)︂ (P (Θ ⋆i )F (Θ ⋆i )) . (145) Since P (Θ ⋆i ) ⪰ αi
+
+> 0
+
+I, Ri ⪰ αi
+
+> 0
+
+I, and ∥B⋆i ∥op ≤ ϑi, we have (P (Θ ⋆i )) −1 + B⋆i R−1 
+
+> i
+
+B⋆i 
+
+> ⊤
+
+⪯ 1 + ϑ2
+
+> i
+
+αi
+
+> 0
+
+I. 
+
+46 Consequently, 
+
+P (Θ ⋆i ) − Qi ⪯ 1 + ϑ2
+
+> i
+
+αi
+
+> 0
+
+(P (Θ ⋆i )F (Θ ⋆i )) ⊤(P (Θ ⋆i )F (Θ ⋆i )) . (146) By operator monotonicity of the matrix square root, Tr √︂ P (Θ ⋆i ) − Qi ≤√︄ 1 + ϑ2
+
+> i
+
+αi
+
+> 0
+
+Tr √︂ (P (Θ ⋆i )F (Θ ⋆i )) ⊤(P (Θ ⋆i )F (Θ ⋆i )) =√︄ 1 + ϑ2
+
+> i
+
+αi
+
+> 0
+
+∥P (Θ ⋆i )F (Θ ⋆i )∥∗. (147) Therefore, 
+
+∥P (Θ ⋆i )F (Θ ⋆i )∥∗ ≥√︄ αi
+
+> 0
+
+1 + ϑ2
+
+> i
+
+Tr √︂ P (Θ ⋆i ) − Qi.
+
+Combining with (138) and using P (Θ ⋆i ) − Qi = αi
+
+> 0
+
+Di gives 
+
+γ2 
+
+> i
+
+≥ 4σ4 
+
+> ω
+
+(αi
+
+> 0
+
+)3
+
+1 + ϑ2
+
+> i
+
+[Tr √︁ Di]2. (148) Combining (144) and (148), and explicitly extracting the dimension dependence, we obtain 
+
+γ2 
+
+> i
+
+≥ 4d2
+
+> x
+
+σ4 
+
+> ω
+
+(αi
+
+> 0
+
+)3
+
+1 + ϑ2
+
+> i
+
+max {︄[︃ Tr( Di)
+
+dx]︃ 
+
+> 2
+
+,[︃ Tr √Di
+
+dx]︃ 
+
+> 2
+
+}︄ 
+
+. (149) This characterization explicitly reveals the quadratic dimension dependence of the squared directional sen-sitivity, modulated by the spectral averages of the normalized Riccati increment. We next bound the accumulated switching-state energy under adaptive actuation durations. Let {tk}k≥0
+
+denote the actuation boundaries, with t0 = 0, and let K denote the number of executed actuation intervals before termination. Truncating the final actuation interval at τ if necessary, we have 
+
+dk = tk+1 − tk,
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+dk = τ. 
+
+During an actuation interval associated with mode i, the reference state evolves according to 
+
+xt+1 = F (Θ ⋆i )xt + ωt+1 .
+
+For the kth actuation interval associated with mode i, write 
+
+xtk +h = ( F (Θ ⋆i )) hxtk + Yk,h , (150) where 
+
+Yk, 0 = 0 , Yk,h +1 = F (Θ ⋆i )Yk,h + ωtk +h+1 .
+
+Recall that the optimal Riccati solution satisfies the Lyapunov identity 
+
+P (Θ ⋆i ) = M ⋆i + F (Θ ⋆i )⊤P (Θ ⋆i )F (Θ ⋆i ). (151) 47 Let Ft denote the available history before the realization of ωt+1 . Under the conditional noise moment identities 
+
+E0[ωt+1 | F t] = 0 , E0[ωt+1 ω⊤ 
+
+> t+1
+
+| F t] = σ2 
+
+> ω
+
+I, 
+
+we obtain, prior to the end of the interval, 
+
+E0[︁ Y ⊤
+
+> k,h +1
+
+P (Θ ⋆i )Yk,h +1 − Y ⊤
+
+> k,h
+
+P (Θ ⋆i )Yk,h | F tk +h]︁ 
+
+= −Y ⊤
+
+> k,h
+
+M ⋆i Yk,h + σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) 
+
+≤ σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) . (152) Applying the stopped drift inequality to the bounded stopping time dk ∧ N yields 
+
+E0[︁ Y ⊤  
+
+> k,d k∧N
+
+P (Θ ⋆i )Yk,d k ∧N | F tk]︁ 
+
+≤ σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) E0[dk ∧ N | F tk ], (153) on the event that interval k is executed and associated with mode i.Letting N → ∞ and applying conditional Fatou’s lemma and monotone convergence gives 
+
+E0[︁ Y ⊤ 
+
+> k,d k
+
+P (Θ ⋆i )Yk,d k | F tk]︁ 
+
+≤ σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) E0[dk | F tk ]. (154) Since P (Θ ⋆i ) ⪰ αi
+
+> 0
+
+I, it follows that 
+
+E0[︁ ∥Yk,d k ∥22 | F tk]︁ ≤ σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) 
+
+αi
+
+> 0
+
+E0[dk | F tk ]
+
+≤ σ2 
+
+> ω
+
+dxqiE0[dk | F tk ]. (155) Importantly, this inequality remains valid for adaptively determined actuation durations and does not require independence between the actuation duration and the within-interval noise. By the prescribed homogeneous contraction condition, every completed actuation interval followed by a subsequent actuation satisfies 
+
+∥xtk+1 ∥2 ≤ √¯α∥xtk ∥2 + ∥Yk,d k ∥2.
+
+Since x0 = 0, iterating this inequality gives 
+
+∥xtk ∥2 ≤
+
+> k−1
+
+∑︂ 
+
+> ℓ=0
+
+(√¯α)k−1−ℓ∥Yℓ,d ℓ ∥2.
+
+Applying Young’s inequality for discrete convolutions yields the pathwise bound 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+∥xtk ∥22 ≤ 1(1 − √¯α)2
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+∥Yk,d k ∥22. (156) Taking expectations and using (155), together with the measurability of the continuation and mode-selection events, we obtain 
+
+E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+∥Yk,d k ∥22]︄ ≤ σ2 
+
+> ω
+
+dxqmax E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+dk]︄ 
+
+= σ2 
+
+> ω
+
+dxqmax E0[τ ]. (157) 48 The interchange of expectation and summation is justified by Tonelli’s theorem, since all summands are nonnegative. Combining with (156) gives 
+
+E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+∥xtk ∥22]︄ ≤ σ2 
+
+> ω
+
+dxqmax 
+
+(1 − √¯α)2 E0[τ ]. (158) Let 
+
+Ci(τ ) := E0[︄∑︂  
+
+> t<τ :It=i
+
+ci(xt, u t)]︄ 
+
+denote the expected accumulated exploration cost associated with mode i.Under the reference feedback policy ut = K(Θ ⋆i )xt, the Lyapunov identity (151) implies 
+
+ci(xt, u t) = x⊤ 
+
+> t
+
+P (Θ ⋆i )xt
+
+− E0[︁ x⊤
+
+> t+1
+
+P (Θ ⋆i )xt+1 | F t]︁ + σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) . (159) Summing over the bounded stopping interval dk ∧ N , and discarding the nonnegative terminal quadratic term, yields 
+
+E0
+
+⎡⎣  
+
+> (dk∧N)−1
+
+∑︂ 
+
+> h=0
+
+ci(xtk +h, u tk +h) | F tk
+
+⎤⎦
+
+≤ x⊤ 
+
+> tk
+
+P (Θ ⋆i )xtk + σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) E0[dk ∧ N | F tk ]. (160) Since the stage costs are nonnegative, conditional monotone convergence gives, as N → ∞ ,
+
+E0[︄ 
+
+> tk+1 −1
+
+∑︂ 
+
+> t=tk
+
+ci(xt, u t) | F tk]︄ 
+
+≤ pi∥xtk ∥22 + σ2 
+
+> ω
+
+Tr( P (Θ ⋆i )) E0[dk | F tk ]. (161) Dividing each interval’s contribution by the operator norm of the corresponding Riccati solution and summing over all executed intervals, with the associated mode-selection and continuation indicators, yields ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+pi
+
+≤ σ2 
+
+> ω
+
+max 
+
+> j∈M
+
+Tr( P (Θ ⋆j )) 
+
+pj
+
+E0[τ ]+ E0[︄ 
+
+> K−1
+
+∑︂ 
+
+> k=0
+
+∥xtk ∥22]︄ . (162) Using Tr( P (Θ ⋆j )) /p j ≤ dx and substituting (158), we obtain ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+pi
+
+≤ σ2 
+
+> ω
+
+dx(︃ 1 + qmax 
+
+(1 − √¯α)2)︃ E0[τ ]. (163) Since qmax ≥ 1 and (1 − √¯α)2 ≤ 1, we conclude that ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+pi
+
+≤ 2σ2 
+
+> ω
+
+dxqmax 
+
+(1 − √¯α)2 E0[τ ]. (164) Thus, holding the normalized Riccati norms and the contraction margin fixed, the weighted exploration-cost budget scales at most linearly with the state dimension. 49 We now derive a system-theoretic identification-time lower bound. By Theorem 12, every i ∈ M dir satisfies 
+
+Ci(τ ) ≥ σ2 
+
+> ω
+
+γ2
+
+> i
+
+2∆ 2
+
+> i
+
+kl(1 − δ, δ ). (165) Dividing by pi, summing over the eligible modes, and using nonnegativity of the accumulated costs of the remaining modes yields ∑︂ 
+
+> i∈M
+
+Ci(τ )
+
+pi
+
+≥ σ2 
+
+> ω
+
+kl(1 − δ, δ )2∑︂ i∈M dir 
+
+γ2
+
+> i
+
+pi∆2
+
+> i
+
+. (166) Combining (164) and (166) gives 
+
+E0[τ ] ≥ (1 − √¯α)2 kl(1 − δ, δ )4dxqmax ∑︂ i∈M dir 
+
+γ2
+
+> i
+
+pi∆2
+
+> i
+
+. (167) Substituting the dimension-dependent sensitivity bound (149) yields 
+
+E0[τ ] ≥ (1 − √¯α)2 kl(1 − δ, δ )4dxqmax ∑︂ i∈M dir 
+
+4d2
+
+> x
+
+σ4 
+
+> ω
+
+(αi
+
+> 0
+
+)3
+
+(1 + ϑ2 
+
+> i
+
+)pi∆2
+
+> i
+
+max {︄[︃ Tr( Di)
+
+dx]︃ 
+
+> 2
+
+,[︃ Tr √Di
+
+dx]︃ 
+
+> 2
+
+}︄ 
+
+. (168) Using pi = αi
+
+> 0
+
+qi and simplifying, we obtain 
+
+E0[τ ] ≥ dxσ4 
+
+> ω
+
+(1 − √¯α)2 kl(1 − δ, δ )
+
+qmax ∑︂ i∈M dir 
+
+(αi
+
+> 0
+
+)2
+
+(1 + ϑ2 
+
+> i
+
+)qi∆2
+
+> i
+
+max {︄[︃ Tr( Di)
+
+dx]︃ 
+
+> 2
+
+,[︃ Tr √Di
+
+dx]︃ 
+
+> 2
+
+}︄ 
+
+. (169) Since (1 − √¯α)2 = (1 − ¯α)2
+
+(1 + √¯α)2 ≥ (1 − ¯α)2
+
+4 ,
+
+restoring the definitions of qi, qmax , and Di establishes (47). Since Di ⪰ 0, its eigenvalues satisfy Tr( Di)
+
+dx
+
+≥ ∥Di∥op 
+
+dx
+
++ dx − 1
+
+dx
+
+λmin (Di), (170) Tr √Di
+
+dx
+
+≥√︁ ∥Di∥op 
+
+dx
+
++ dx − 1
+
+dx√︁ λmin (Di). (171) Substituting these inequalities into (169), using (1 − √¯α)2 ≥ (1 − ¯α)2
+
+4 ,
+
+and restoring the original definitions establishes (48). This completes the proof. 50 C Supplementary Material for BMI Algorithm Analysis 
+
+C.1 Preliminaries and Supplementary Results 
+
+In this section, we provide preliminary results and supplementary materials to support the theoretical analysis presented in this paper. 
+
+Primal-Dual SDP Formulation of LQR 
+
+For a system Θ ⋆ with quadratic cost matrices Q and R, the infinite-horizon LQR problem can be reformulated as the following semidefinite program (SDP) (see Cohen et al. (2018)): min 
+
+> Σ
+
+(︃ 
+
+Q 00 R)︃ • Σs.t. Σxx = Θ ⋆⊤ΣΘ ⋆ + W, 
+
+Σ ⪰ 0.
+
+(172) Here, Σ denotes the steady-state covariance matrix of the state-action pair ( x, u ), partitioned as Σ = (︃ Σxx Σxu 
+
+Σux Σuu )︃ ,
+
+where Σ xx ∈ Rdx×dx , Σ uu ∈ Rdu×du , and Σ ux = Σ ⊤ 
+
+> xu
+
+∈ Rdu×dx .Let Σ(Θ ⋆) denote an optimal solution of the SDP. The corresponding optimal feedback gain is given by 
+
+K(Θ ⋆) = Σ ux (Θ ⋆)Σ −1 
+
+> xx
+
+(Θ ⋆).
+
+Since W ≻ 0, it follows that Σ xx (Θ ⋆) ≻ 0, and hence Σ −1 
+
+> xx
+
+(Θ ⋆) exists. Moreover, by applying the stabilizing feedback policy ut = K(Θ ⋆)xt, the closed-loop state covariance con-verges to the stationary covariance X = E[xx ⊤]. In this case, the matrix 
+
+E(K(Θ ⋆)) = (︃ X XK (Θ ⋆)⊤
+
+K(Θ ⋆)X K(Θ ⋆)XK (Θ ⋆)⊤)︃ 
+
+constitutes a feasible solution to the SDP. The corresponding dual program, with the positive semidefinite restriction on P , can be written as follows: max  
+
+> P
+
+P • W
+
+s.t. (︃ Q − P 00 R)︃ + Θ ⋆P Θ⋆⊤ ⪰ 0,P ⪰ 0.
+
+(173) Let P (Θ ⋆) denote an optimal solution of the dual program. The corresponding optimal infinite-horizon average expected cost is given by 
+
+J⋆(Θ ⋆; Q, R ) = P (Θ ⋆) • W. 
+
+Under standard stabilizability and detectability assumptions, strong duality holds between the primal and dual SDPs, and the positive semidefinite restriction on P preserves the optimal dual value. Consequently, the optimal values of the two programs coincide: (︃ 
+
+Q 00 R)︃ • Σ(Θ ⋆) = P (Θ ⋆) • W. 
+
+51 C.2 Supplementary Material for Stability Analysis C.2.1 Lower Bound on the Minimum Eigenvalue of the Covariance Matrix 
+
+Lemma 23. Suppressing the mode index for notational simplicity, let the system (1) be controlled by an input 
+
+ut = Ktxt + ηt,
+
+where Kt is a (κ, γ )-strongly stabilizing policy. Suppose that Kt and Pt are Ft−1-measurable and that the input perturbation satisfies 
+
+ηt | F t−1 ∼ N (︃ 0, σ 2
+
+> ω
+
+(︃ KtK⊤ 
+
+> t
+
++ ∥Pt∥op 
+
+α0
+
+Idu)︃)︃ . (174) 
+
+Assume that ηt is conditionally independent of the process noise generating xt and that 
+
+∥Pt∥op 
+
+α0
+
+≥ 12 .
+
+Then, for every t ≥ 1,
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2
+
+> ω
+
+2 Idx+du . (175) 
+
+Consequently, 
+
+E[ztz⊤ 
+
+> t
+
+] ⪰ σ2
+
+> ω
+
+2 Idx+du . (176) 
+
+Proof. By the system dynamics and the assumption on the process noise, 
+
+E[︁ xtx⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2 
+
+> ω
+
+Idx . (177) Recall that 
+
+zt =[︃ xt
+
+ut]︃ =[︃ Idx
+
+Kt]︃ xt +[︃ 0
+
+ηt]︃ .
+
+By conditional independence and the zero-mean property of ηt, we obtain 
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ 
+
+=[︃ Idx
+
+Kt]︃ E[︁ xtx⊤ 
+
+> t
+
+| F t−1]︁[︃ Idx
+
+Kt]︃ 
+
+> ⊤
+
++ σ2
+
+> ω
+
+⎡⎣0 00 KtK⊤ 
+
+> t
+
++ ∥Pt∥op 
+
+α0
+
+Idu
+
+⎤⎦ . (178) Consequently, 
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2
+
+> ω
+
+⎡⎣Idx K⊤
+
+> t
+
+Kt 2KtK⊤ 
+
+> t
+
++ ∥Pt∥op 
+
+α0
+
+Idu
+
+⎤⎦ . (179) Using 
+
+∥Pt∥op 
+
+α0
+
+≥ 12 ,
+
+we further obtain 
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2
+
+> ω
+
+2 Idx+du + σ2
+
+> ω
+
+[︄ 
+
+12 Idx K⊤
+
+> t
+
+Kt 2KtK⊤
+
+> t
+
+]︄ 
+
+. (180) 52 Observe that [︄ 12 Idx K⊤
+
+> t
+
+Kt 2KtK⊤
+
+> t
+
+]︄ 
+
+= 12[︃ 
+
+Idx
+
+2Kt]︃[︃ 
+
+Idx
+
+2Kt]︃ 
+
+> ⊤
+
+⪰ 0. (181) Therefore, 
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2
+
+> ω
+
+2 Idx+du ,
+
+which establishes (175). Finally, applying the tower property gives 
+
+E[ztz⊤ 
+
+> t
+
+] ⪰ σ2
+
+> ω
+
+2 Idx+du .
+
+Lemma 24. Suppose that the conditions of Lemma 23 hold and that the process noise is Gaussian with covariance σ2 
+
+> ω
+
+In.Let a ∈ Rdx+m be a deterministic unit vector and define 
+
+St := a⊤zt.
+
+Consider the indicator variable 
+
+It := 1{︃   
+
+> S2
+> t>
+
+σ2
+
+> ω
+
+4}︃ 
+
+.
+
+Then 
+
+E[It | F t−1] ≥ 15 . (182) 
+
+Proof. By the Gaussianity of the process noise and input perturbation, conditional on Ft−1, the scalar St is Gaussian. Moreover, by the same covariance calculation as in Lemma 23, Var( St | F t−1) ≥ σ2
+
+> ω
+
+2 .
+
+Let G ∼ N (0 , 1). Since a centered Gaussian distribution maximizes the probability of belonging to a symmetric interval among Gaussian distributions with the same variance, 
+
+P(︃ S2 
+
+> t
+
+> σ2
+
+> ω
+
+4⃓⃓⃓⃓ Ft−1)︃ ≥ P(︃ G2 > 12)︃ > 15 . (183) This completes the proof. 
+
+Lemma 25. Let a ∈ Rdx+du be a deterministic unit vector. Under the conditions of Lemma 24, with probability at least 1 − δ,
+
+a⊤(︄ t∑︂ 
+
+> k=1
+
+zkz⊤
+
+> k
+
+)︄ a ≥ σ2
+
+> ω
+
+40 t (184) 
+
+for any fixed 
+
+t ≥ 200 log 1
+
+δ .
+
+53 Proof. Define 
+
+Sk = a⊤zk, Ik = 1{︃   
+
+> S2
+> k>
+
+σ2
+
+> ω
+
+4}︃ 
+
+,
+
+and the martingale difference sequence 
+
+Mk = Ik − E[Ik | F k−1].
+
+Since |M k| ≤ 1, Azuma’s inequality yields 
+
+P(︄ 
+
+> t
+
+∑︂ 
+
+> k=1
+
+Mk ≤ − t
+
+10 )︄ ≤ exp (︃ − t
+
+200 )︃ . (185) Consequently, for 
+
+t ≥ 200 log 1
+
+δ ,
+
+with probability at least 1 − δ, t∑︂ 
+
+> k=1
+
+Mk ≥ − t
+
+10 . (186) By Lemma 24, 
+
+E[Ik | F k−1] ≥ 15 .
+
+Therefore, t∑︂ 
+
+> k=1
+
+Ik =
+
+> t
+
+∑︂ 
+
+> k=1
+
+Mk +
+
+> t
+
+∑︂ 
+
+> k=1
+
+E[Ik | F k−1]
+
+≥ − t
+
+10 + t
+
+5= t
+
+10 .
+
+(187) Furthermore, by the definition of Ik,
+
+S2 
+
+> k
+
+≥ σ2
+
+> ω
+
+4 Ik.
+
+Hence, 
+
+a⊤(︄ t∑︂ 
+
+> k=1
+
+zkz⊤
+
+> k
+
+)︄ a =
+
+> t
+
+∑︂ 
+
+> k=1
+
+S2 
+
+> k
+
+≥ σ2
+
+> ω
+
+4
+
+> t
+
+∑︂ 
+
+> k=1
+
+Ik ≥ σ2
+
+> ω
+
+40 t. (188) This establishes (184). 
+
+Lemma 26 (Minimum eigenvalue of the accumulated regressor covariance) . Let 
+
+¯Vt := 
+
+> t
+
+∑︂ 
+
+> k=1
+
+zkz⊤ 
+
+> k
+
+,
+
+and suppose that the conditions of Lemma 25 hold. Let Lt > 0 be a deterministic upper bound such that 
+
+P(︁ ∥ ¯Vt∥op ≤ Lt)︁ ≥ 1 − δ
+
+2 . (189) 54 Define 
+
+ϵt := min {︃ 14 , σ2 
+
+> ω
+
+t
+
+160 Lt}︃ .
+
+Then, for any fixed t satisfying 
+
+t ≥ 200 (︃ (dx + du) log (︃ 1 + 2
+
+ϵt)︃ + log 2
+
+δ)︃ , (190) 
+
+with probability at least 1 − δ,
+
+λmin (︄ 
+
+> t
+
+∑︂ 
+
+> k=1
+
+zkz⊤
+
+> k
+
+)︄ ≥ σ2
+
+> ω
+
+80 t. (191) 
+
+Proof. Let N (ϵt) be a deterministic ϵt-net of the unit sphere Sdx+du−1 satisfying 
+
+|N (ϵt)| ≤ (︃ 1 + 2
+
+ϵt)︃ 
+
+> dx+du
+
+.
+
+By Lemma 25, for every fixed v ∈ N (ϵt), 
+
+P(︃ v⊤ ¯Vtv < σ2
+
+> ω
+
+40 t)︃ ≤ exp (︃ − t
+
+200 )︃ .
+
+Applying a union bound over N (ϵt) yields 
+
+P(︃ ∃v ∈ N (ϵt) : v⊤ ¯Vtv < σ2
+
+> ω
+
+40 t)︃ 
+
+≤(︃ 1 + 2
+
+ϵt)︃ 
+
+> dx+du
+
+exp (︃ − t
+
+200 )︃ ≤ δ
+
+2 ,
+
+(192) where the last inequality follows from (190). Consequently, with probability at least 1 − δ/ 2, 
+
+v⊤ ¯Vtv ≥ σ2
+
+> ω
+
+40 t, ∀v ∈ N (ϵt). (193) Let a⋆ be a unit eigenvector associated with λmin ( ¯Vt). By the definition of the covering net, there exists v⋆ ∈ N (ϵt) such that 
+
+∥a⋆ − v⋆∥2 ≤ ϵt.
+
+Therefore, 
+
+λmin ( ¯Vt) = a⋆⊤ ¯Vta⋆
+
+= v⋆⊤ ¯Vtv⋆ + ( a⋆ − v⋆)⊤ ¯Vt(a⋆ + v⋆)
+
+≥ v⋆⊤ ¯Vtv⋆ − 2ϵt∥ ¯Vt∥op .
+
+(194) On the intersection of the events (189) and (193), which has probability at least 1 − δ, we obtain 
+
+λmin ( ¯Vt) ≥ σ2
+
+> ω
+
+40 t − 2ϵtLt
+
+≥ σ2
+
+> ω
+
+40 t − σ2
+
+> ω
+
+80 t = σ2
+
+> ω
+
+80 t, 
+
+(195) where the second inequality follows from the definition of ϵt.This completes the proof. 55 C.3 Persistent Excitation under the Initial Stabilizing Policy 
+
+The preceding covariance lower-bound analysis also applies during initialization, when the learner uses the known stabilizing feedback policy rather than a certified SDP-generated policy. For notational consistency with the preceding lemmas, we suppress the mode index and index the observations locally within the mode. 
+
+Corollary 27. Suppose that the learner applies the known (κ0, γ 0)-strongly stabilizing feedback policy K0
+
+with input perturbation 
+
+ut = K0xt + ηt, ηt | F t−1 ∼ N (︃ 0, σ 2
+
+> ω
+
+(︃ K0K⊤ 
+
+> 0
+
++ 12 Idu)︃)︃ . (196) 
+
+Suppose that the Gaussian process-noise and filtration conditions of Lemmas 23 and 24 hold for the collected regressors, with the input perturbation conditionally independent of the process noise generating xt.Then, for every t ≥ 1,
+
+E[︁ ztz⊤ 
+
+> t
+
+| F t−1]︁ ⪰ σ2
+
+> ω
+
+2 Idx+du . (197) 
+
+Let 
+
+¯V (0)  
+
+> t
+
+:= 
+
+> t
+
+∑︂ 
+
+> k=1
+
+zkz⊤ 
+
+> k
+
+, V (0)  
+
+> t
+
+:= λI dx+du + ¯V (0)  
+
+> t
+
+,
+
+where the regressors are collected under K0. Let δ ∈ (0 , 1) and let L(0)  
+
+> t
+
+> 0 be a deterministic bound satisfying 
+
+P(︂ ∥ ¯V (0)  
+
+> t
+
+∥op ≤ L(0) 
+
+> t
+
+)︂ ≥ 1 − δ
+
+2 . (198) 
+
+Define 
+
+ϵ(0)  
+
+> t
+
+:= min {︄ 14 , σ2 
+
+> ω
+
+t
+
+160 L(0) 
+
+> t
+
+}︄ 
+
+.
+
+Then, for any fixed t satisfying 
+
+t ≥ 200 (︄ (dx + du) log (︄ 1 + 2
+
+ϵ(0) 
+
+> t
+
+)︄ 
+
++ log 2
+
+δ)︄ , (199) 
+
+with probability at least 1 − δ,
+
+λmin (V (0)  
+
+> t
+
+) ≥ λ + σ2
+
+> ω
+
+80 t. (200) 
+
+Proof. The covariance calculation in the proof of Lemma 23 applies with Kt = K0 and with the scalar coefficient ∥Pt∥op /α 0 replaced by 1 /2. In particular, 
+
+E[ztz⊤ 
+
+> t
+
+| F t−1] ⪰ σ2
+
+> ω
+
+2 Idx+du + σ2
+
+> ω
+
+2[︃ 
+
+Idx
+
+2K0]︃[︃ 
+
+Idx
+
+2K0]︃ 
+
+> ⊤
+
+⪰ σ2
+
+> ω
+
+2 Idx+du .
+
+Since the conditional regressors are Gaussian, the small-ball estimate in Lemma 24 and the directional concentration argument in Lemma 25 hold with the same constants. Applying the covering-net argument of Lemma 26 with the upper bound L(0)  
+
+> t
+
+yields 
+
+λmin ( ¯V (0)  
+
+> t
+
+) ≥ σ2
+
+> ω
+
+80 t
+
+with probability at least 1 − δ under (199). Finally, since λmin (V (0)  
+
+> t
+
+) = λ + λmin ( ¯V (0)  
+
+> t
+
+), we obtain (200). 56 C.4 Proof of Theorem 15 
+
+For notational simplicity, we suppress the mode index in Parts 1 and 2 of this subsection. In particular, 
+
+du = diu, α0 = αi
+
+> 0
+
+, and ϑ = ϑi for the mode under consideration. The index t denotes its local observation count at a policy-design instant. Define Pt := P (Ct), the solution of the relaxed dual SDP. 
+
+Lemma 28. Suppose that Θ⋆ ∈ C t and that condition (208), derived below, holds. Then the feedback gain 
+
+Kt = K(Ct) is (κt, γ t)-strongly stabilizing, where 
+
+κt =√︄ 2∥Pt∥op 
+
+α0
+
+, γt = 12κ2
+
+> t
+
+. (201) 
+
+Furthermore, it is (κ⋆, γ ⋆)-strongly stabilizing, where 
+
+κ⋆ =√︄ 2∥P (Θ ⋆)∥op 
+
+α0
+
+, γ⋆ = 12( κ⋆)2 . (202) 
+
+Proof. We first recall the optimism property of the relaxed dual SDP. On the confidence event, the pertur-bation inequality holds for every positive semidefinite matrix, and in particular gives 
+
+−μt∥Pt∥∗V −1 
+
+> t
+
+⪯ˆ︁ ΘtPtˆ︁ Θ⊤ 
+
+> t
+
+− Θ⋆PtΘ⋆⊤ ⪯ μt∥Pt∥∗V −1 
+
+> t
+
+. (203) Indeed, writing Dt =ˆ︁ Θt − Θ⋆ and using ∥V 1/2 
+
+> t
+
+Dt∥op ≤ √rt, ∥Θ⋆∥op ≤ ϑ, and 
+
+μt = rt + 2 ϑ√︂ rt∥Vt∥op ,
+
+one obtains (203) by expanding the difference of the two quadratic matrix expressions and applying the operator-norm bound to the resulting terms. Combining the relaxed dual constraint (60) with (203) yields [︃ 
+
+Q − Pt 00 R]︃ + Θ ⋆PtΘ⋆⊤ ⪰ 0.
+
+Pre- and post-multiplying by [︃ Idx
+
+K(Θ ⋆)]︃ 
+
+> ⊤
+
+and [︃ Idx
+
+K(Θ ⋆)]︃ , respectively, gives 
+
+Pt ⪯ Q + K(Θ ⋆)⊤RK (Θ ⋆) + F (Θ ⋆)⊤PtF (Θ ⋆), F (Θ ⋆) := A⋆ + B⋆K(Θ ⋆).
+
+Subtracting the Riccati equation for P (Θ ⋆) yields 
+
+Pt − P (Θ ⋆) ⪯ F (Θ ⋆)⊤(Pt − P (Θ ⋆)) F (Θ ⋆).
+
+Since F (Θ ⋆) is Schur stable, iterating this inequality and taking the limit gives 
+
+Pt ⪯ P (Θ ⋆). (204) Observe that this optimism property does not require stability certification. We next establish strong stability of the SDP-generated feedback gain. Let Σ t be an optimal solution of the relaxed primal SDP. On the confidence event, the true optimal stationary state–input covariance is feasible for the relaxed primal, by the same perturbation inequality. Moreover, the relaxed dual has a strictly feasible point of the form P = εI dx for sufficiently small ε > 0, since Q, R ≻ 0. Thus strong duality holds, and [︃ 
+
+Q 00 R]︃ • Σt = σ2 
+
+> ω
+
+Tr( Pt).
+
+57 In particular, Tr(Σ t) ≤ σ2 
+
+> ω
+
+∥Pt∥∗/α 0. The primal constraint then implies (Σ t)xx ⪰ σ2 
+
+> ω
+
+Idx − μt(Σ t • V −1 
+
+> t
+
+)Idx
+
+⪰ σ2
+
+> ω
+
+(︃ 1 − μt∥Pt∥∗
+
+α0λmin (Vt))︃ Idx .
+
+For the moment, consider the feedback gain obtained from a primal solution with (Σ t)xx ≻ 0; we verify this invertibility under the sufficient stability condition derived below. Define 
+
+Kt := K(Ct), Ft := A⋆ + B⋆Kt.
+
+Let 
+
+Lt := [︃ Idx
+
+Kt]︃ , Mt := Q + K⊤ 
+
+> t
+
+RK t.
+
+The complementary slackness relation between the relaxed primal and dual SDPs, together with Kt =(Σ t)ux (Σ t)−1 
+
+> xx
+
+, gives 
+
+Pt = Mt + L⊤
+
+> t
+
+ˆ︁ ΘtPtˆ︁ Θ⊤ 
+
+> t
+
+Lt − μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt.
+
+Combining this identity with (203) yields the perturbed Riccati inequality 
+
+Pt ⪰ Mt + F ⊤ 
+
+> t
+
+PtFt − 2μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt. (205) To obtain a quantitative stability guarantee from (205), we must control the perturbation term relative to the stage-cost matrix. Since Q, R ⪰ α0I, we have 
+
+Mt = Q + K⊤ 
+
+> t
+
+RK t ⪰ α0(Idx + K⊤ 
+
+> t
+
+Kt) = α0L⊤ 
+
+> t
+
+Lt.
+
+Thus, a sufficient condition for obtaining a Lyapunov decrease of at least ( α0/2)( Idx + K⊤ 
+
+> t
+
+Kt) is 
+
+μt∥Pt∥∗V −1 
+
+> t
+
+⪯ α0
+
+4 Idx+du . (206) Indeed, under (206), 2μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt ⪯ α0
+
+2 (Idx + K⊤ 
+
+> t
+
+Kt).
+
+Moreover, (206) implies μt∥Pt∥∗/λ min (Vt) ≤ α0/4. Hence, the preceding bound on (Σ t)xx gives (Σ t)xx ⪰
+
+(3 σ2 
+
+> ω
+
+/4) Idx , verifying that the feedback gain is well defined under this condition. To allow for different levels of accuracy in the subsequent mode-value confidence analysis, define 
+
+κt := max 
+
+⎧⎨⎩1,√︄ 2∥Pt∥op 
+
+α0
+
+⎫⎬⎭ (207) and impose the stronger requirement 
+
+μt∥Pt∥∗V −1 
+
+> t
+
+⪯ α0
+
+4κ¯ρt
+
+Idx+du , ¯ρ ∈ [0 , 2] . (208) Since κt ≥ 1, condition (208) implies (206). In particular, ¯ ρ = 0 recovers the basic sufficient condition, whereas larger values of ¯ ρ impose a more stringent certification requirement. As will be shown in the mode-value confidence analysis, this stronger requirement allows for tighter bounds on the optimistic Riccati solution. Since Pt ⪰ 0, we have 
+
+∥Pt∥∗ ≤ dx∥Pt∥op ≤ dxα0κ2
+
+> t
+
+2 .
+
+58 Consequently, a sufficient condition for (208) is 
+
+μtV −1 
+
+> t
+
+⪯ 12dxκ¯ρ+2 
+
+> t
+
+Idx+du , (209) which is precisely the condition used in Algorithm 1. Under the strengthened condition (208), 2μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt
+
+⪯ α0
+
+2κ¯ρt
+
+(Idx + K⊤ 
+
+> t
+
+Kt). (210) Substituting these inequalities into (205) gives 
+
+Pt ⪰ α0(︃ 1 − 12κ¯ρt)︃ 
+
+(Idx + K⊤ 
+
+> t
+
+Kt)+ F ⊤ 
+
+> t
+
+PtFt.
+
+(211) Since κt ≥ 1 and ¯ ρ ≥ 0, 
+
+Pt ⪰ α0
+
+2 Idx + α0
+
+2 K⊤ 
+
+> t
+
+Kt + F ⊤ 
+
+> t
+
+PtFt. (212) In particular, Pt ⪰ (α0/2) Idx , so that Pt ≻ 0 and the maximum in (207) is redundant for a certified policy. Define 
+
+Lt := P 1/2 
+
+> t
+
+FtP −1/2 
+
+> t
+
+, Ht := P −1/2 
+
+> t
+
+. (213) By (212), we have 
+
+F ⊤ 
+
+> t
+
+PtFt ⪯ Pt − α0
+
+2 Idx .
+
+Pre- and post-multiplying by P −1/2 
+
+> t
+
+,
+
+L⊤ 
+
+> t
+
+Lt ⪯ Idx − α0
+
+2 P −1
+
+> t
+
+⪯(︃ 1 − α0
+
+2∥Pt∥op )︃ Idx
+
+=(︃ 1 − 1
+
+κ2
+
+> t
+
+)︃ Idx .
+
+Consequently, 
+
+∥Lt∥op ≤√︄ 1 − 1
+
+κ2
+
+> t
+
+≤ 1 − 12κ2
+
+> t
+
+.
+
+Furthermore, (212) implies α0
+
+2 K⊤ 
+
+> t
+
+Kt ⪯ Pt,
+
+and hence 
+
+∥Kt∥op ≤√︄ 2∥Pt∥op 
+
+α0
+
+= κt.
+
+Finally, Ft = HtLtH−1 
+
+> t
+
+, and 
+
+∥Ht∥op ∥H−1 
+
+> t
+
+∥op =√︄ λmax (Pt)
+
+λmin (Pt)
+
+≤√︄ 2∥Pt∥op 
+
+α0
+
+= κt.
+
+Thus, Kt is ( κt, γ t)-strongly stabilizing with γt = 1 /(2 κ2 
+
+> t
+
+). By (204), κt ≤ κ⋆ and γt ≥ γ⋆. Therefore, every certified feedback gain is also ( κ⋆, γ ⋆)-strongly stabilizing. 59 Proof of Theorem 15. We work on the simultaneous confidence event covering the warm-up and post-warm-up confidence sets. Let 
+
+P w := P (Cw), κw := max 
+
+⎧⎨⎩1,√︄ 2∥P w∥op 
+
+α0
+
+⎫⎬⎭ , ¯κ := √︁ (κw)2 + ( κw)2− ¯ρ.
+
+The warm-up confidence ball is centered at Θ 0 and has radius ϵw. Equivalently, it can be represented by 
+
+V w = Idx+du and rw = ( ϵw)2, so that 
+
+μw = ( ϵw)2 + 2 ϑϵ w.
+
+Here P w is computed using this ball representation in the relaxed dual SDP. By the warm-up termination condition, 
+
+μw ≤ ϵ(¯ κ, ¯ρ)2 + 2 ϑϵ (¯ κ, ¯ρ)= 12dx ¯κ¯ρ+2 
+
+≤ 12dx(κw)¯ρ+2 ,
+
+where the last inequality follows from ¯ κ ≥ κw. Thus the warm-up confidence ball satisfies the certification condition (209). We now show that ¯ κ is an upper bound on the instance-dependent stability parameter κ⋆, without requiring an a priori upper bound on the optimal average cost. Let Kw denote the feedback gain associated with Cw, and set 
+
+F w := A⋆ + B⋆Kw, M w := Q + ( Kw)⊤RK w.
+
+By Lemma 28, F w is Schur stable. Applying the perturbed Riccati inequality (205) to the warm-up confidence ball gives 
+
+P w ⪰ (1 − qw)M w + ( F w)⊤P wF w, qw := 2μw∥P w∥∗
+
+α0
+
+.
+
+As the warm-up confidence ball is certified, 0 ≤ qw ≤ 12( κw)¯ρ ≤ 12 .
+
+Dividing by 1 − qw, iterating the Lyapunov inequality, and using Schur stability yields 
+
+P (Θ ⋆) ⪯ PKw ⪯ P w
+
+1 − qw .
+
+Moreover, by optimism, P w ⪯ P (Θ ⋆). Therefore, 0 ⪯ P (Θ ⋆) − P w ⪯ qw
+
+1 − qw P w
+
+⪯ (κw)− ¯ρP w
+
+⪯ α0
+
+2 (κw)2− ¯ρIdx .
+
+Consequently, (κ⋆)2 = 2∥P (Θ ⋆)∥op 
+
+α0
+
+≤ (κw)2 + ( κw)2− ¯ρ = ¯ κ2,
+
+60 which establishes the desired upper bound. The warm-up confidence guarantee and the termination condition also imply 
+
+∥Θ0 − Θ⋆∥F ≤ ϵw ≤ ϵ(¯ κ, ¯ρ).
+
+This establishes (65). In particular, the required radius is 
+
+ϵ := √︃ ϑ2 + 12dx ¯κ¯ρ+2 − ϑ. (214) Next, let λ > 0 be arbitrary and initialize the post-warm-up confidence set using V0 = λI dx+du and r0 = λϵ 2,where ϵ := ϵ(¯ κ, ¯ρ). Then 
+
+μ0 = r0 + 2 ϑ√︂ r0∥V0∥op 
+
+= λ(ϵ2 + 2 ϑϵ ).
+
+Since Θ ⋆ ∈ C 0, optimism gives 
+
+κ(C0) ≤ κ⋆ ≤ ¯κ, 
+
+where κ(C0) is defined as in (207). Hence 
+
+μ0V −10 = ( ϵ2 + 2 ϑϵ )Idx+du
+
+= 12dx ¯κ¯ρ+2 Idx+du
+
+⪯ 12dxκ(C0)¯ρ+2 Idx+du . (215) Thus the stability certification condition is satisfied at initialization for every λ > 0. By Lemma 28, the first certified feedback gain 
+
+Kcert 0 := K(C0)is ( κ⋆, γ ⋆)-strongly stabilizing. Its associated perturbation covariance is Γcert 0 = σ2
+
+> ω
+
+(︃ Kcert 0 (Kcert 0 )⊤ + ∥P (C0)∥op 
+
+α0
+
+Idu)︃ .
+
+This pair is stored for subsequent epochs. At any post-warm-up controller-synthesis instant t, if the certification condition (209) holds, Algorithm 1 selects the feedback gain K(Ct) and its associated perturbation covariance. Otherwise, it selects the retained pair ( Kcert 0 , Γcert 0 ). Both feedback gains are ( κ⋆, γ ⋆)-strongly stabilizing. To obtain a common bound on the perturbation covariance, let P denote the certified dual solution associated with the selected feedback gain K; thus P = Pt in the first branch and P = P (C0) in the fallback branch. In either case, Γ = σ2
+
+> ω
+
+(︃ KK ⊤ + ∥P ∥op 
+
+α0
+
+Idu)︃ .
+
+By (212), 
+
+P ⪰ α0
+
+2 (Idx + K⊤K), ∥P ∥op ≥ α0
+
+2 .
+
+Using P ⪯ P (Θ ⋆) from optimism, we obtain 
+
+∥K∥2op ≤ 2∥P ∥op 
+
+α0
+
+≤ 2∥P (Θ ⋆)∥op 
+
+α0
+
+.
+
+61 Consequently, 
+
+σ2
+
+> ω
+
+2 Idu ⪯ Γ ⪯ 3σ2 
+
+> ω
+
+∥P (Θ ⋆)∥op 
+
+α0
+
+Idu . (216) In particular, in either post-warm-up branch the covariance has the prescribed form required for the condi-tional regressor lower bound in (175), under the filtration assumptions of the preceding covariance lemmas. Restoring the mode index establishes all the claims on the simultaneous confidence event, of probability at least 1 − ¯δ.We next establish a sufficient observation count for stability certification. The preceding analysis estab-lishes a data-dependent condition for deploying an SDP-generated feedback policy. The following lemma characterizes a sufficient mode-specific observation count for satisfying this condition. 
+
+Lemma 29. Consider mode i ∈ M at a controller-synthesis instant t, and recall that ni(t) denotes the number of post-warm-up observations collected in mode i before time t and incorporated in Vi,t .Suppose that the parameter confidence guarantee and the covariance lower bound hold on a common event. In particular, suppose that 
+
+λmin (Vi,t ) ≥ λ + σ2
+
+> ω
+
+80 ni(t). (217) 
+
+Let μi(ni(t), t ) be a deterministic upper envelope of μi,t on the same event. Then a sufficient condition for stability certification is 
+
+λ + σ2
+
+> ω
+
+80 ni(t) ≥ 2dxμi(ni(t), t )( κ⋆i )¯ρ+2 , (218) 
+
+where 
+
+κ⋆i =√︄ 2∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+.
+
+Equivalently, 
+
+ni(t) ≥ 160 dxμi(ni(t), t )( κ⋆i )¯ρ+2 − 80 λσ2
+
+> ω
+
+. (219) 
+
+Proof. By (209), a sufficient condition for stability certification of the SDP-generated policy for mode i is 
+
+μi,t V −1 
+
+> i,t
+
+⪯ 12dxκ¯ρ+2 
+
+> i,t
+
+Idx+diu .
+
+Since Vi,t ≻ 0, this condition is equivalent to 
+
+λmin (Vi,t ) ≥ 2dxμi,t κ¯ρ+2  
+
+> i,t
+
+. (220) By the optimism property (204), we have κi,t ≤ κ⋆i . Moreover, μi,t ≤ μi(ni(t), t ). It therefore suffices that 
+
+λmin (Vi,t ) ≥ 2dxμi(ni(t), t )( κ⋆i )¯ρ+2 .
+
+Applying (217) establishes (218). Rearranging yields (219). The sufficient observation-count condition in (219) depends on global time through the upper envelope of 
+
+μi,t . In the identification-time analysis, we resolve this dependence by considering an arbitrary deterministic analytical horizon and deriving a uniform sufficient observation count over that horizon. This enables us to account for the observations required for stability certification alongside those required for statistical discrimination among modes. 62 C.5 Mode-specific warm-up 
+
+The warm-up procedure adapts the initialization mechanism of the anytime regret-guaranteed algorithm. For each mode i, the learner employs the initial ( κi
+
+> 0
+
+, γ i
+
+> 0
+
+)-strongly stabilizing policy Ki, 0 and applies uk =
+
+Ki, 0xk + ηik, where k denotes the local warm-up time and ηik ∼ N (0 , Γinit  
+
+> i, 0
+
+), with Γinit  
+
+> i, 0
+
+:= σ2
+
+> ω
+
+(︃ Ki, 0K⊤ 
+
+> i, 0
+
++ 12 Idiu)︃ . (221) Using the collected data, the learner constructs a confidence ellipsoid centered at the ridge estimator ˆ︁ 
+
+Θwi (k) = ( V wi (k)) −1
+
+> k−1
+
+∑︂ 
+
+> j=0
+
+zj x⊤
+
+> j+1
+
+, (222) 
+
+V wi (k) = ρiIdiz +
+
+> k−1
+
+∑︂ 
+
+> j=0
+
+zj z⊤ 
+
+> j
+
+, (223) where zj = [ x⊤ 
+
+> j
+
+, u ⊤ 
+
+> j
+
+]⊤, diz = dx + diu, and the warm-up regularization parameter is chosen as (for ϑi > 0) 
+
+ρi = σ2 
+
+> ω
+
+ϑ−2 
+
+> i
+
+.
+
+Using ∥Θ⋆i ∥F ≤ √dx ϑi, the squared confidence radius is given by 
+
+rwi (k) = (︄ σω√︄ 2dx log 2dx det( V wi (k)) 
+
+δwi det( ρiIdiz ) +√︁ ρidx ϑi)︄ 
+
+> 2
+
+. (224) The corresponding confidence ball is 
+
+Cwi (k) := {︂ Θ : ∥Θ −ˆ︁ Θwi (k)∥F ≤ ϵwi (k)}︂ ,ϵwi (k) := √︄ rwi (k)
+
+λmin (V wi (k)) .
+
+(225) By the time-uniform confidence guarantee, Θ ⋆i ∈ C wi (k) simultaneously for all k, with failure probability at most δwi /2. At each iteration, the learner solves the relaxed dual SDP using this confidence ball (represented by the identity design matrix and squared radius ( ϵwi (k)) 2) and computes 
+
+κwi (k) := max {︄ 1,√︄ 2∥P (Cwi (k)) ∥op 
+
+αi
+
+> 0
+
+}︄ ,
+
+¯κwi (k) := √︂ (κwi (k)) 2 + ( κwi (k)) 2− ¯ρ.
+
+(226) The solution is used to determine the required initial estimation accuracy ϵi(¯ κwi (k), ¯ρ). 63 Algorithm 3 Mode-Specific Warm-Up  
+
+> 1:
+
+Input: i, ϑi, Ki, 0, λ > 0, δwi , ¯ ρ ∈ [0 , 2], and the minimum dwell duration dwi 
+
+> 2:
+
+Set k ← 0, ρi ← σ2 
+
+> ω
+
+ϑ−2 
+
+> i
+
+and initialize the warm-up statistics.  
+
+> 3:
+
+repeat  
+
+> 4:
+
+Receive xk and apply uk = Ki, 0xk + ηik, with ηik ∼ N (0 , Γinit  
+
+> i, 0
+
+).  
+
+> 5:
+
+Observe xk+1 , update the data, and set k ← k + 1.  
+
+> 6:
+
+Compute V wi (k), ˆ︁ Θwi (k), and rwi (k) using (222)–(224).  
+
+> 7:
+
+Compute ϵwi (k) and construct Cwi (k) using (225).  
+
+> 8:
+
+Solve the relaxed dual SDP for P (Cwi (k)).  
+
+> 9:
+
+Compute κwi (k), ¯ κwi (k), and set εi ← ϵi(¯ κwi (k), ¯ρ).  
+
+> 10:
+
+until k ≥ dwi and ϵwi (k) ≤ εi 
+
+> 11:
+
+Set τ wi ← k, Θ i, 0 ←ˆ︁ Θwi (k), ¯ κi ← ¯κwi (k) and ϵwi ← ϵwi (k).  
+
+> 12:
+
+Construct Ci, 0 and obtain the first certified pair ( Kcert  
+
+> i, 0
+
+, Γcert  
+
+> i, 0
+
+) according to Theorem 15.  
+
+> 13:
+
+Output: τ wi , Θ i, 0, ϵwi , ¯ κi, Kcert  
+
+> i, 0
+
+, Γ cert  
+
+> i, 0
+
+.Thus the algorithm repeatedly solves the relaxed dual SDP until the confidence radius is sufficiently small. At termination on the confidence event, 
+
+∥Θi, 0 − Θ⋆i ∥F ≤ ϵi(¯ κi, ¯ρ).
+
+Theorem 15 therefore guarantees the certification of the first SDP-generated policy. The resulting controller and perturbation covariance are retained as the fallback pair in Algorithm 1. We next establish a bound on the warm-up duration. For the analysis, define ¯κup  
+
+> i
+
+:= √︂ (κ⋆i )2 + ( κ⋆i )2− ¯ρ, ϵreq  
+
+> i
+
+:= ϵi(¯ κup  
+
+> i
+
+, ¯ρ). (227) By optimism, ¯ κwi (k) ≤ ¯κup  
+
+> i
+
+on the confidence event, and hence ϵi(¯ κwi (k), ¯ρ) ≥ ϵreq  
+
+> i
+
+.
+
+Lemma 30. Let swi be the warm-up activation time of mode i. With conditional probability at least 1 − δwi
+
+given the information at activation, 
+
+τ wi ≤ O (︄ dwi + qwi log (︄ eq wi diz κi
+
+> 0
+
+(1 + ϑ2 
+
+> i
+
+)
+
+γi
+
+> 0
+
+δwi(︄ 1 + ∥xswi ∥22
+
+σ2
+
+> ω
+
+)︄)︄)︄ , (228) 
+
+where qwi = diz (1 + dx/(ϵreq  
+
+> i
+
+)2).Proof. As in the fixed-policy warm-up analysis of the anytime regret-guaranteed algorithm, strong stability of Ki, 0 and Gaussian norm concentration give, simultaneously for j ≥ 0, 
+
+∥zj ∥22 ≤ O (︄ σ2 
+
+> ω
+
+(κi
+
+> 0
+
+)6diz (1 + ϑ2 
+
+> i
+
+)
+
+γi
+
+> 0
+
+(︄ 1 + ∥xswi ∥22
+
+σ2
+
+> ω
+
+)︄ log e(j + 1) 2
+
+δwi)︄ .
+
+Indeed, the state covariance of the fixed-policy trajectory is bounded by summing the squared closed-loop power bound, and the perturbation covariance is given by (221). For brevity, write 
+
+Li(k) := log (︄ e(k + 1) diz κi
+
+> 0
+
+(1 + ϑ2 
+
+> i
+
+)
+
+γi
+
+> 0
+
+δwi(︄ 1 + ∥xswi ∥22
+
+σ2
+
+> ω
+
+)︄)︄ .
+
+The fixed-policy regressor excitation bound gives 
+
+λmin (V wi (k)) ≥ ρi + σ2
+
+> ω
+
+80 k
+
+64 for k ≥ Cd iz Li(k), where C is a universal constant. This follows from the Gaussian small-ball bound in each unit direction (conditional variance at least σ2 
+
+> ω
+
+/2), followed by the sphere-net argument using the preceding regressor norm bound, and a union bound over k. Moreover, the determinant bound and the choice ρi = σ2 
+
+> ω
+
+ϑ−2 
+
+> i
+
+imply 
+
+rwi (k) ≤ O (︁ σ2 
+
+> ω
+
+dxdiz Li(k))︁ .
+
+The state-norm and covariance lower-bound events can each be allocated failure probability δwi /4. Consequently, on the common confidence and excitation event, 
+
+ϵwi (k)2 ≤ O (︃ dxdiz Li(k)
+
+k)︃ .
+
+Thus the stopping condition is satisfied whenever k ≥ dwi and k ≥ C′qwi Li(k) for a sufficiently large universal constant C′. Since k/L i(k) is increasing, a sufficiently large constant multiple of qwi Li(qwi ) satisfies this inequality and so does every larger integer. Taking the maximum with dwi gives (228). A union bound over the above events completes the proof. 
+
+Corollary 31. With conditional probability at least 1 − δwi , the warm-up duration satisfies 
+
+τ wi ≤ O (︄ dwi + Swi log (︄ eS wi κi
+
+> 0
+
+γi
+
+> 0
+
+δwi(︄ 1 + ∥xswi ∥22
+
+σ2
+
+> ω
+
+)︄)︄)︄ , (229) 
+
+where 
+
+Swi := d2
+
+> x
+
+(dx + diu)[︄ dxϑ2
+
+> i
+
+(︃ ∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+)︃ 
+
+> ¯ρ+2
+
++(︃ ∥P (Θ ⋆i )∥op 
+
+αi
+
+> 0
+
+)︃ 
+
+> ( ¯ ρ+2) /2
+
+]︄ 
+
+. (230) 
+
+Proof. By rationalizing the definition of ϵi and using ¯ κup  
+
+> i
+
+≤ √2 κ⋆i , we obtain 1(ϵreq  
+
+> i
+
+)2 ≤ O (︁ d2
+
+> x
+
+ϑ2 
+
+> i
+
+(κ⋆i )2 ¯ ρ+4 + dx(κ⋆i )¯ρ+2 )︁ .
+
+Substitution of ( κ⋆i )2 = 2 ∥P (Θ ⋆i )∥op /α i 
+
+> 0
+
+into (228) yields the result, noting that Swi ≥ diz (1 + ϑ2 
+
+> i
+
+). The above result characterizes the warm-up duration in terms of the intrinsic system-theoretic parameters and the initial stabilizing policy. In particular, the latter enters logarithmically through κi
+
+> 0
+
+/γ i
+
+> 0
+
+, in addition to any dependence through the dwell requirement. Allocating δwi = ¯δw/|M| yields the simultaneous warm-up guarantee with probability at least 1 − ¯δw. The total warm-up duration is 
+
+Tw := ∑︂ 
+
+> i∈M
+
+τ wi . (231) 
+
+## D Supplementary Material for Riccati Confidence Bounds 
+
+Proof of Theorem 16. For notational simplicity, we suppress the mode index throughout the proof and write 
+
+Pt := P (Ct), Kt := K(Ct), Ft := A⋆ + B⋆Kt,
+
+and 
+
+Mt := Q + K⊤ 
+
+> t
+
+RK t, Lt := [︃ Idx
+
+Kt]︃ .
+
+Recall from the stability analysis in Appendix C.4 that 
+
+Pt ⪯ P (Θ ⋆), (232) as established in (204). 65 Moreover, by the perturbed Riccati inequality (205), 
+
+Pt ⪰ Mt + F ⊤ 
+
+> t
+
+PtFt
+
+− 2μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt. (233) Since 
+
+V −1 
+
+> t
+
+⪯ 1
+
+λmin (Vt) Idx+du ,
+
+and 
+
+Mt ⪰ α0L⊤ 
+
+> t
+
+Lt,
+
+we obtain 2μt∥Pt∥∗L⊤ 
+
+> t
+
+V −1 
+
+> t
+
+Lt
+
+⪯ 2μt∥Pt∥∗
+
+α0λmin (Vt) Mt. (234) Define 
+
+qt := 2μt∥Pt∥∗
+
+α0λmin (Vt) . (235) Consequently, 
+
+Pt ⪰ (1 − qt)Mt + F ⊤ 
+
+> t
+
+PtFt. (236) By the strengthened stability certification condition (208), 
+
+qt ≤ 12κ¯ρt
+
+≤ 12 . (237) Since 1 − qt > 0, dividing both sides of (236) by 1 − qt gives 
+
+Pt
+
+1 − qt
+
+⪰ Mt + F ⊤
+
+> t
+
+Pt
+
+1 − qt
+
+Ft. (238) By Lemma 28, the closed-loop matrix Ft is Schur stable. Therefore, the cost matrix associated with the feedback policy Kt is given by 
+
+PKt := 
+
+> ∞
+
+∑︂ 
+
+> j=0
+
+(F ⊤ 
+
+> t
+
+)j MtF jt . (239) Iterating the preceding Lyapunov inequality and using the Schur stability of Ft yields 
+
+PKt ⪯ Pt
+
+1 − qt
+
+. (240) By optimality of P (Θ ⋆), we have P (Θ ⋆) ⪯ PKt . Combining this inequality with the optimism property (204) gives 
+
+Pt ⪯ P (Θ ⋆) ⪯ PKt ⪯ Pt
+
+1 − qt
+
+. (241) Consequently, 0 ⪯ P (Θ ⋆) − Pt ⪯ qt
+
+1 − qt
+
+Pt. (242) Substituting the definition of qt yields 
+
+P (Θ ⋆) − Pt ⪯ 2μt∥Pt∥∗∥Pt∥op 
+
+α0λmin (Vt)(1 − qt) Idx . (243) 66 Since qt ≤ 1/2, we have (1 − qt)−1 ≤ 2, and hence 0 ⪯ P (Θ ⋆) − Pt ⪯ 4μt∥Pt∥∗∥Pt∥op 
+
+α0λmin (Vt) Idx . (244) Restoring the mode index establishes (70). Furthermore, using (237), qt
+
+1 − qt
+
+≤ 2qt ≤ κ− ¯ρt . (245) Substituting this inequality into (242), we obtain 
+
+P (Θ ⋆) − Pt ⪯ κ− ¯ρt Pt
+
+⪯ κ− ¯ρt ∥Pt∥op Idx
+
+= α0
+
+2 κ2− ¯ρt Idx ,
+
+which establishes (71). Finally, retaining the more precise inequality 11 − qt
+
+≤ 11 − 12κ¯ρt
+
+in (243) establishes the claim. All the preceding inequalities hold on the simultaneous confidence event of Theorem 15, which has probability at least 1 − ¯δ.This completes the proof. 
+
+D.1 Proof of Corollary 18 
+
+Proof. By the relative Riccati bound (242), 0 ⪯ P (Θ ⋆i ) − P (Ci,t ) ⪯ qi,t 
+
+1 − qi,t 
+
+P (Ci,t ), (246) where 
+
+qi,t = 2μi,t ∥P (Ci,t )∥∗
+
+αi
+
+> 0
+
+λmin (Vi,t ) .
+
+Taking the trace and multiplying by σ2 
+
+> ω
+
+yields 0 ≤ J⋆i −ˆ︁ Ji,t ≤ σ2
+
+> ω
+
+qi,t 
+
+1 − qi,t 
+
+Tr( P (Ci,t )) . (247) Since P (Ci,t ) ⪰ 0, we have Tr( P (Ci,t )) = ∥P (Ci,t )∥∗. Moreover, by the stability certification condition, 
+
+qi,t ≤ 12κ¯ρi,t 
+
+≤ 12 .
+
+Consequently, 
+
+J⋆i −ˆ︁ Ji,t ≤ 2σ2 
+
+> ω
+
+μi,t ∥P (Ci,t )∥2
+
+> ∗
+
+αi
+
+> 0
+
+λmin (Vi,t )(︄ 1 − 12κ¯ρi,t )︄ 
+
+, (248) 67 which establishes (79) and (80). Furthermore, 
+
+Ri,t (¯ ρ) = σ2 
+
+> ω
+
+qi,t Tr( P (Ci,t )) 1 − 12κ¯ρi,t 
+
+≤ σ2 
+
+> ω
+
+Tr( P (Ci,t )) 2κ¯ρi,t − 1
+
+≤ σ2 
+
+> ω
+
+κ− ¯ρi,t Tr( P (Ci,t )) ,
+
+where the last inequality follows from κ¯ρi,t ≥ 1. Finally, using Tr( P (Ci,t )) ≤ dx∥P (Ci,t )∥op = dxαi
+
+> 0
+
+2 κ2
+
+> i,t
+
+,
+
+establishes the claim. 
+
+## E Analysis of Gap-Based Mode Selection 
+
+Proof. (of Lemma 19) Fix t and i̸ = i∗. Because i∗ ∈ M \ { i},
+
+Bi(t) = max   
+
+> j̸=i
+
+Uj (t) − Li(t)
+
+≥ Ui∗ (t) − Li(t)
+
+≥ μi∗ − μi = J ∗ 
+
+> i
+
+− J ∗ 
+
+> i∗
+
+,
+
+where the second inequality holds on E.We now establish the implications of the preceding result for the stopping rule. Suppose the algorithm recommends lτ at a (possibly random) termination epoch τ satisfying Blτ (τ ) ≤ ε. On E, if lτ̸ = i∗,Lemma 19 gives 
+
+Blt (t) ≥ μi∗ − μlt
+
+and Blt (t) = B(t) by Lemma 32. Then 
+
+μi∗ − μlt ≤ Blτ (τ ) ≤ ε. (249) The same cost inequality is trivial if lτ = i∗. Thus the recommended mode is ε-optimal on E. For ε = 0, uniqueness of i∗ yields exact identification whenever the stopping rule is triggered. 
+
+## F Analysis of Gap-Based Mode Selection 
+
+Proof. (of Lemma 19) Fix t and i̸ = i⋆. Because i⋆ ∈ M \ { i},
+
+Bi(t) = max   
+
+> j̸=i
+
+Uj (t) − Li(t)
+
+≥ Ui⋆ (t) − Li(t)
+
+≥ μi⋆ − μi = J⋆i − J⋆i⋆ ,
+
+where the second inequality holds on E.68 We next examine the implications for the stopping rule. Suppose the algorithm recommends lτ at a (possibly random) termination epoch τ = TID satisfying Blτ (τ ) ≤ ρ. On E, if lτ̸ = i⋆, Lemma 19 gives 
+
+Blτ (τ ) ≥ μi⋆ − μlτ
+
+and Blτ (τ ) = B(τ ) by Lemma 32. Then 
+
+μi⋆ − μlτ ≤ Blτ (τ ) ≤ ρ. (250) The same cost inequality is trivial if lτ = i⋆. Thus the recommended mode is ρ-optimal on E. For ρ = 0, uniqueness of i⋆ yields exact identification whenever the stopping rule is triggered. 
+
+F.1 Gap-dependent index bound 
+
+The proof of Lemma 20 uses the following two deterministic lemmas and their corollary; its proof is completed immediately afterward. 
+
+Lemma 32. At every decision epoch t,
+
+Blt (t) = B(t). (251) 
+
+Proof. By the definition of ht in (88), 
+
+Blt (t) = max  
+
+> j̸=lt
+
+Uj (t) − Llt (t)= Uht (t) − Llt (t)= B(t).
+
+Lemma 33. At every decision epoch t, suppose kt is chosen according to (92). Then 
+
+kt = ht =⇒ Lht (t) ≤ Llt (t), (252) 
+
+kt = lt =⇒ Uht (t) ≤ Ult (t). (253) 
+
+These implications are deterministic and do not require E.Proof. Fix an arbitrary t and suppress the time argument. Since lt minimizes the index, we have 
+
+Blt ≤ Bht . (254) We will use the observation that if Uht > U lt , then max  
+
+> j̸=lt
+
+Uj ≥ max  
+
+> j̸=ht
+
+Uj . (255) Indeed, ht maximizes Uj over j̸ = lt, and the assumed strict inequality implies that Uht also dominates Ult .Hence the maximum over j̸ = lt is at least the maximum over j̸ = ht.
+
+Case 1: kt = ht. By the sampling rule, dht ≥ dlt . Suppose, by contradiction, that Lht > L lt . Since 
+
+Ui = Li + di,
+
+Uht = Lht + dht > L lt + dlt = Ult .
+
+Consequently, by (255), 
+
+Bht = max  
+
+> j̸=ht
+
+Uj − Lht
+
+< max  
+
+> j̸=lt
+
+Uj − Llt = Blt ,
+
+contradicting (254). Thus Lht ≤ Llt .69 Case 2: kt = lt. By the sampling rule, dlt ≥ dht . Suppose, by contradiction, that Uht > U lt . Since 
+
+Li = Ui − di,
+
+Lht = Uht − dht > U lt − dlt = Llt .
+
+Using (255) again, 
+
+Bht = max  
+
+> j̸=ht
+
+Uj − Lht
+
+< max  
+
+> j̸=lt
+
+Uj − Llt = Blt ,
+
+which contradicts (254). Thus Uht ≤ Ult .
+
+Corollary 34 (Candidate-index bound by selected interval width) . For the nominal selection (92), 
+
+B(t) ≤ dkt (t) for every nonterminal decision epoch t. (256) 
+
+The bound holds independently of the confidence event E.Proof. If kt = ht, Lemma 33 yields Lht (t) ≤ Llt (t), so 
+
+B(t) = Uht (t) − Llt (t)
+
+≤ Uht (t) − Lht (t) = dht (t).
+
+If kt = lt, the same lemma yields Uht (t) ≤ Ult (t), so 
+
+B(t) = Uht (t) − Llt (t)
+
+≤ Ult (t) − Llt (t) = dlt (t).
+
+In either case B(t) ≤ dkt (t). 
+
+Proof of Lemma 20 . Fix a nonterminal decision epoch t and suppress time arguments. On E, each con-fidence interval satisfies 
+
+μi − di ≤ Li ≤ μi ≤ Ui ≤ μi + di, i ∈ M . (257) By Lemma 32, Blt = B = Uht − Llt . By Corollary 34, 
+
+B ≤ dkt . (258) It remains to prove 
+
+B ≤ 2dkt − ∆kt . (259) We distinguish the selected mode and whether the candidate is optimal. 
+
+Case 1: kt = ht. Then dht ≥ dlt .
+
+Case 1(a): lt = i⋆. The challenger ht is suboptimal. Using (257), 
+
+B = Uht − Llt
+
+≤ μht + dht − μi⋆ + dlt
+
+= −∆ht + dht + dlt
+
+≤ − ∆ht + 2 dht = −∆kt + 2 dkt .
+
+Case 1(b): lt̸ = i⋆ and ht = i⋆. Lemma 33 gives Lht ≤ Llt . Therefore, 
+
+μi⋆ − dht ≤ Lht ≤ Llt ≤ μlt
+
+≤ max   
+
+> j̸=i⋆
+
+μj ,
+
+70 and hence dht ≥ ∆i⋆ = ∆ ht . It follows from (258) that 
+
+B ≤ dht ≤ 2dht − ∆ht = 2 dkt − ∆kt .
+
+Case 1(c): lt̸ = i⋆ and ht̸ = i⋆. Since i⋆̸ = lt, the definition of ht gives 
+
+Uht = max  
+
+> j̸=lt
+
+Uj ≥ Ui⋆ ≥ μi⋆ .
+
+Using Uht ≤ μht + dht , we obtain 
+
+dht ≥ μi⋆ − μht = ∆ ht .
+
+Consequently, 
+
+B ≤ dht ≤ 2dht − ∆ht = 2 dkt − ∆kt .
+
+This concludes Case 1. 
+
+Case 2: kt = lt. Then dlt ≥ dht .
+
+Case 2(a): lt = i⋆. Since the challenger is suboptimal, μht ≤ max j̸ =i⋆ μj . Hence 
+
+B = Uht − Llt
+
+≤ μht + dht − μi⋆ + dlt
+
+≤ − ∆i⋆ + dht + dlt
+
+≤ − ∆i⋆ + 2 dlt = −∆kt + 2 dkt .
+
+Case 2(b): lt̸ = i⋆. Since i⋆ is not the candidate, 
+
+Uht = max  
+
+> j̸=lt
+
+Uj ≥ Ui⋆ ≥ μi⋆ .
+
+Lemma 33 gives Uht ≤ Ult . Thus, 
+
+μlt + dlt ≥ Ult ≥ Uht ≥ μi⋆ ,
+
+which implies dlt ≥ ∆lt . Therefore, 
+
+B ≤ dlt ≤ 2dlt − ∆lt = 2 dkt − ∆kt .
+
+This concludes Case 2 and proves (259). Combining (258) and (259) proves (97). Lemma 19 relies on simultaneous confidence coverage; Lemma 32 and Lemma 33, as well as Corollary 34, are deterministic. Lemma 20 additionally invokes confidence coverage and the nominal larger-width sampling rule. In a switched LQ system, mandatory dwell times can force a physically active mode different from 
+
+kt; therefore, the bounds involving dkt must not be applied to the actually sampled mode without further argument. The effect of the constrained mode schedule belongs in the subsequent identification-time analysis. 71 G Omitted Proofs 
+
+In this appendix, we delve deeper into the proposed algorithm and provide a rigorous analysis, along with proofs of the main results and regret bounds. 
+
+Lemma 35. Let 
+
+¯κ∗ := max  
+
+> i∈M
+
+¯κi, κ∗ 
+
+> 0
+
+:= max  
+
+> i∈M
+
+κi
+
+> 0
+
+,κ∗ := max {¯κ∗, κ ∗
+
+> 0
+
+}.
+
+Define 
+
+σ 2 := σ2
+
+> ω
+
+(︃ 1 + 32 κ2 
+
+> ∗
+
+max {︃ 1, max  
+
+> i∈M
+
+ϑ2
+
+> i
+
+}︃)︃ . (260) 
+
+Furthermore, define 
+
+C⋆ := max {︃ ¯κ2
+
+> ∗
+
+, max 
+
+> i∈M
+
+(κi
+
+> 0
+
+)2∥HKi, 0 ∥op 
+
+γi
+
+> 0
+
+(2 − γi
+
+> 0
+
+)λmin (HKi, 0 )}︃ . (261) 
+
+Under the stability conditions of Theorem 15, the four controller combinations in Theorem 17 satisfy 
+
+ρj,t ρi,r 
+
+ηi,r 
+
+≤ C⋆3. (262) 
+
+Consequently, for epoch durations determined before the corresponding disturbances are generated, the pre-scribed dwell-time requirement ensures 
+
+E[︂ x⊤ 
+
+> tr+1
+
+xtr+1 | F tr]︂ ≤ ¯αx ⊤ 
+
+> tr
+
+xtr +˜︁ βσ 2 
+
+> ω
+
+(263) 
+
+on histories satisfying the stability conditions, where ˜︁ 
+
+β := dxσ 2
+
+σ2
+
+> ω
+
+C⋆3. (264) 
+
+If (263) holds almost surely across successive epochs, then 
+
+E[x⊤ 
+
+> tr
+
+xtr ] ≤ ¯αr E[∥x0∥2] + ˜︁ β
+
+1 − ¯α σ2 
+
+> ω
+
+. (265) The bounds follow from the geometric summation and recursive propagation arguments developed in Chekan et al. (2026), accounting for the non-diminishing input perturbations employed in the present setting. 
+
+Lemma 36. Suppose that the conditions of Theorems 15 and 17 hold. Let 
+
+d∗ 
+
+> u
+
+:= max  
+
+> i∈M
+
+diu,γ∗ 
+
+> 0
+
+:= min  
+
+> i∈M
+
+γi
+
+> 0
+
+,
+
+and define ˜︁ 
+
+g := max {︃ 2¯ κ4
+
+> ∗
+
+, 2¯ κ3
+
+> ∗
+
+κ∗
+
+> 0
+
+, ¯κ∗κ∗
+
+> 0
+
+γ∗
+
+> 0
+
+, (κ∗
+
+> 0
+
+)2
+
+γ∗
+
+> 0
+
+}︃ . (266) 
+
+For notational simplicity, we may replace (266) by the conservative choice ˜︁ 
+
+g := max {︃ 2κ4
+
+> ∗
+
+, κ2
+
+> ∗
+
+γ∗
+
+> 0
+
+}︃ . (267) 72 Define 
+
+c2 
+
+> x
+
+:= 4˜︁ g 2
+
+(1 − ¯α)2(︂ ∥x0∥ +√︁ 20 dxσ 2)︂ 2
+
+, (268) 
+
+and 
+
+c2 
+
+> z
+
+:= 16 ˜︁ g 2(1 + κ2
+
+> ∗
+
+)(1 − ¯α)2
+
+×(︃ ∥x0∥ +√︂ 20( dx + d∗
+
+> u
+
+)σ 2)︃ 2
+
+.
+
+(269) 
+
+On the simultaneous confidence and stability event, with additional failure probability at most δz , the following inequalities hold uniformly over time: 
+
+∥xt∥2 ≤ c2
+
+> x
+
+ℓ(t), (270) 
+
+∥zt∥2 ≤ c2 
+
+> z
+
+ℓ(t), (271) 
+
+where 
+
+ℓ(t) := log 4( t + 1) 2
+
+δz
+
+.
+
+Consequently, for every i ∈ M ,∑︂ 
+
+> 0≤s<t σ(s)= i
+
+∥zs∥2 ≤ ni(t)c2 
+
+> z
+
+ℓ(t). (272) The derivation follows the epoch-wise state norm analysis for the four controller combinations and the subsequent backward propagation argument developed in Chekan et al. (2026), with the effective disturbance covariance adjusted to account for the non-diminishing input perturbations used by SBMI. 
+
+## H Proof of the Identification-Time Upper Bound 
+
+Proof of Theorem 21. For notational convenience, throughout the proof we write 
+
+pi := ∥P (Θ ⋆i )∥op , qi := pi
+
+αi
+
+> 0
+
+, diz := dx + diu,
+
+and qmax := max i∈M qi. In particular, qi ≥ 1. Consider an arbitrary deterministic analytical horizon T and define 
+
+ℓ(T ) := log (︁ bδ (T + 1) )︁ ,
+
+where bδ ≥ e is chosen sufficiently large to absorb the system-dependent factors appearing inside the loga-rithmic terms of the confidence and concentration bounds. We allocate the total failure probability ¯δ among the warm-up, parameter-confidence, state-norm, and co-variance concentration events, and work throughout on their intersection. Consider an epoch r associated with mode i = sr , and define 
+
+Fr := A⋆i + B⋆i Kr , Lr := (︃ Idx
+
+Kr)︃ .
+
+Let Pr denote the certified dual SDP solution associated with the implemented feedback policy. When the fallback controller is implemented, we have Pr = P (Ci, 0). By the stability analysis, both controller combinations satisfy the Lyapunov inequality 
+
+Pr ⪰ αi
+
+> 0
+
+2 L⊤ 
+
+> r
+
+Lr + F ⊤ 
+
+> r
+
+Pr Fr . (273) 73 Iterating this inequality and exploiting Pr ⪯ P (Θ ⋆i ) yields 
+
+> ∞
+
+∑︂ 
+
+> h=0
+
+(F hr )⊤L⊤ 
+
+> r
+
+Lr F hr ⪯ 2qiIdx . (274) Consequently, 
+
+∥L r F hr ∥2op ≤ 2qi, (275) 
+
+> ∞
+
+∑︂ 
+
+> h=0
+
+∥L r F hr ∥2 
+
+> F
+
+≤ 2dxqi. (276) Moreover, by (69), the effective process noise 
+
+ζt := ωt+1 + B⋆i ηit
+
+satisfies Cov( ζt) ⪯ σ2 
+
+> ω
+
+(1 + 3 ϑ2 
+
+> i
+
+qi)Idx . (277) For a prefix of duration h within epoch r, write 
+
+xtr +h = F hr xtr + Yr,h ,
+
+where 
+
+Yr,h := 
+
+> h−1
+
+∑︂ 
+
+> j=0
+
+F jr ζtr +h−1−j .
+
+Conditional on the information available at the beginning of the epoch, the fixed-policy noise response satisfies Tr (Cov( Lr Yr,h )) ≤ 2σ2 
+
+> ω
+
+dxqi(1 + 3 ϑ2 
+
+> i
+
+qi). (278) Gaussian concentration and a union bound over epoch starts and prefix lengths therefore give 
+
+∥L r Yr,h ∥22 ≲ σ2 
+
+> ω
+
+dx(1 + ϑ2 
+
+> i
+
+)q2 
+
+> i
+
+ℓ(T ) (279) simultaneously for all relevant prefixes up to time T .Since the bound holds uniformly over prefix lengths, it remains valid for adaptively determined epoch dura-tions. During warm-up, the initial feedback policy satisfies 
+
+∥(A⋆i + B⋆i Ki, 0)h∥op ≤ κi
+
+> 0
+
+(1 − γi
+
+> 0
+
+)h.
+
+Together with the warm-up perturbation covariance, this gives the corresponding noise-response bound 
+
+∥Y wi,h ∥22 ≲ σ2 
+
+> ω
+
+dx(1 + ϑ2 
+
+> i
+
+) (κi
+
+> 0
+
+)4
+
+γi
+
+> 0
+
+ℓ(T ). (280) Choose the minimum warm-up dwell duration as 
+
+dwi := max {︃ 1,⌈︃ 1
+
+γi
+
+> 0
+
+log κi
+
+> 0
+
+√¯α⌉︃}︃ . (281) 74 Since 1 − γi 
+
+> 0
+
+≤ e−γi 
+
+> 0
+
+, this choice guarantees 
+
+∥(A⋆i + B⋆i Ki, 0)h∥op ≤ √¯α, h ≥ dwi .
+
+For the main identification loop, Theorem 17 guarantees the corresponding homogeneous contraction at switching instants. Define 
+
+S := max 
+
+> j∈M
+
+{︄ (1 + ϑ2 
+
+> j
+
+)[︄ q2 
+
+> j
+
++ (κj
+
+> 0
+
+)4
+
+γj
+
+> 0
+
+]︄}︄ 
+
+,
+
+and 
+
+X := (︃ 1 + ∥x0∥22
+
+σ2
+
+> ω
+
+)︃ 
+
+S
+
+(1 − √¯α)2 .
+
+Combining the homogeneous contraction with (279) and (280), and iterating over switching instants, yields 
+
+∥xtr ∥22 ≲ σ2 
+
+> ω
+
+dxXℓ (T ). (282) During an epoch of the main identification loop, the regressor can be written as 
+
+zt = Lr F t−tr 
+
+> r
+
+xtr + Lr Yr,t −tr +(︃ 0
+
+ηit)︃ .
+
+Using (276), (279), and (282), together with the input perturbation covariance bound, we obtain 
+
+∥zt∥22 ≲ σ2 
+
+> ω
+
+diz qiXℓ (T ). (283) Consequently, letting ni(t) denote the number of observations collected from mode i during the main iden-tification loop before time t, we have 
+
+∥Vi,t ∥op ≲ λ + σ2 
+
+> ω
+
+diz qiXn i(t)ℓ(T ). (284) Recall from Appendix C.5 that the mode-specific warm-up procedure terminates once the prescribed dwell duration is satisfied and 
+
+ϵwi (t) ≤ ϵi(¯ κwi (t), ¯ρ).
+
+By optimism, 1 ≤ κwi (t) ≤ κ⋆i , (κ⋆i )2 = 2 qi.
+
+Define ¯κup  
+
+> i
+
+(¯ ρ) := √︂ (κ⋆i )2 + ( κ⋆i )2− ¯ρ.
+
+For every ¯ ρ ≥ 0, we have ¯κwi (t) ≤ ¯κup  
+
+> i
+
+(¯ ρ).
+
+Indeed, when ¯ ρ ≤ 2, the function 
+
+f (κ) = κ2 + κ2− ¯ρ
+
+is increasing on [1 , ∞). For ¯ ρ > 2, it is convex and therefore attains its maximum over [1 , κ ⋆i ] at an endpoint. Since κ⋆i ≥ √2, we have f (κ⋆i ) ≥ f (1) = 2. Furthermore, (¯ κup  
+
+> i
+
+(¯ ρ)) 2 ¯ ρ+4 = ( κ⋆i )2 ¯ ρ+4 (︁ 1 + ( κ⋆i )− ¯ρ)︁ ¯ρ+2 
+
+≲ (κ⋆i )2 ¯ ρ+4 , (285) 75 uniformly over ¯ ρ ≥ 0, since sup 
+
+> ¯ρ≥0
+
+(¯ ρ + 2)2 − ¯ρ/ 2 < ∞.
+
+Let 
+
+ϵreq  
+
+> i
+
+(¯ ρ) := ϵi(¯ κup  
+
+> i
+
+(¯ ρ), ¯ρ).
+
+Rationalizing the expression for ϵi and applying (285) yields 1(ϵreq  
+
+> i
+
+(¯ ρ)) 2 ≲ d2
+
+> x
+
+ϑ2 
+
+> i
+
+(2 qi)¯ρ+2 + dx(2 qi)( ¯ ρ+2) /2
+
+≲ d2
+
+> x
+
+(1 + ϑ2 
+
+> i
+
+)(2 qi)¯ρ+2 . (286) By the warm-up confidence-radius and covariance lower bounds established in Appendix C.5, (ϵwi (k)) 2 ≲ dxdiz ℓ(T )
+
+k ,
+
+once the corresponding excitation threshold is satisfied. The inherited state at each warm-up activation is controlled by the warm-up counterpart of (282). Its contribution, together with the initial controller’s stability parameters, enters the logarithmic factor of the warm-up confidence radius. Define 
+
+Cwi (¯ ρ) := d3
+
+> x
+
+diz (1 + ϑ2 
+
+> i
+
+)(2 qi)¯ρ+2 .
+
+Combining the preceding inequalities, a sufficient warm-up observation threshold over horizon T is given by 
+
+τ wi (¯ ρ; T ) := dwi + ⌈CwCwi (¯ ρ)ℓ(T )⌉ , (287) where Cw > 0 is a sufficiently large universal constant. Since the warm-up procedure is independent of the stopping threshold ρ, its analytical horizon can be resolved separately. Define 
+
+Hw(¯ ρ) := ∑︂ 
+
+> i∈M
+
+[1 + dwi + CwCwi (¯ ρ)] .
+
+By the sufficient warm-up observation thresholds, the total warm-up duration Tw satisfies 
+
+Tw ∧ T ≤ Hw(¯ ρ)ℓ(T ).
+
+Consequently, choosing 
+
+T ⋆w(¯ ρ) := ⌈︁ 64 Hw(¯ ρ) log (︁ 64 bδ Hw(¯ ρ))︁⌉︁ 
+
+guarantees completion of the warm-up procedure before T ⋆w(¯ ρ). Set 
+
+τ wi (¯ ρ) := τ wi(︁ ¯ρ; T ⋆w(¯ ρ))︁ . (288) Then 
+
+Tw ≤∑︂ 
+
+> i∈M
+
+τ wi (¯ ρ).
+
+Since Hw(¯ ρ) depends on ¯ ρ through factors of the form (2 qi)¯ρ+2 , we obtain 
+
+ℓ(T ⋆w(¯ ρ)) = ˜︁ O(︃ (1 + ¯ ρ) log e
+
+¯δ)︃ .
+
+76 Substituting this logarithmic characterization, the definition of Cwi (¯ ρ), and (281) into (288) establishes (99). By the mode-specific conditional excitation guarantees, the observations actually collected from mode i
+
+satisfy the conditional small-ball property used in the covariance concentration analysis. In particular, for every unit vector v ∈ Rdiz , the directional quadratic form satisfies 
+
+> n
+
+∑︂ 
+
+> k=1
+
+(v⊤zi,k )2 ≥ σ2
+
+> ω
+
+32 n
+
+except on an event whose probability decreases exponentially with n.On the other hand, by (283), ⃦⃦⃦⃦⃦ 
+
+> n
+
+∑︂ 
+
+> k=1
+
+zi,k z⊤
+
+> i,k
+
+⃦⃦⃦⃦⃦ 
+
+> op
+
+≲ σ2 
+
+> ω
+
+diz qiXnℓ (T ).
+
+Applying a sphere-net argument with covering radius of order 1
+
+diz qiXℓ (T )extends the directional lower bound to the entire unit sphere. The logarithm of the corresponding covering number is of order 
+
+diz log (︁ 1 + diz qiXℓ (T ))︁ .
+
+Consequently, after a union bound over modes and observation counts, we obtain 
+
+λmin (Vi,t ) ≥ λ + σ2
+
+> ω
+
+80 ni(t) (289) whenever 
+
+ni(t) ≥ CPE diz ℓ(T ), (290) for a sufficiently large universal constant CPE > 0. Define the horizon-dependent observation threshold 
+
+τ PE  
+
+> i
+
+(T ) := ⌈︁ CPE diz ℓ(T )⌉︁ . (291) The final persistent-excitation threshold is obtained by evaluating this expression at the analytical horizon 
+
+T⋆(ρ, ¯ρ). For this, we next derive the stability certification requirement τ cert  
+
+> i
+
+(ρ, ¯ρ). By the determinant-based confidence-radius bound, the initialization guarantee, and (284), 
+
+ri,t ≲ (σ2 
+
+> ω
+
+dxdiz + λ)ℓ(T ).
+
+Using λ = σ2 
+
+> ω
+
+gives 
+
+ri,t ≲ σ2 
+
+> ω
+
+dxdiz ℓ(T ). (292) Recall that 
+
+μi,t = ri,t + 2 ϑi√︂ ri,t ∥Vi,t ∥op .
+
+77 Combining (292), (284), and (289), whenever ni(t) ≥ τ PE  
+
+> i
+
+(T ), yields 
+
+μi,t 
+
+λmin (Vi,t ) ≲ dxdiz ℓ(T )
+
+ni(t)+ ϑi√︁ dxdiz (1 + diz qiX) ℓ(T )√︁ 
+
+ni(t)
+
+≲ dxdiz√︂ (1 + ϑ2 
+
+> i
+
+)qiX ℓ(T )√︁ 
+
+ni(t) . (293) The stability certification condition (63) is equivalent to 
+
+μi,t 
+
+λmin (Vi,t ) ≤ 12dxκ¯ρ+2 
+
+> i,t
+
+.
+
+By optimism, 
+
+κi,t ≤ κ⋆i =√︁ 2qi.
+
+Consequently, a sufficient observation count for stability certification is 
+
+ni(t) ≥ Ccert d4
+
+> x
+
+(diz )2(1 + ϑ2 
+
+> i
+
+)(2 qi)¯ρ+3 Xℓ (T )2, (294) where Ccert > 0 is a sufficiently large universal constant. Define 
+
+Ccert  
+
+> i
+
+(¯ ρ) := Ccert d4
+
+> x
+
+(diz )2(1 + ϑ2 
+
+> i
+
+)(2 qi)¯ρ+3 X, 
+
+and the corresponding horizon-dependent threshold 
+
+τ cert  
+
+> i
+
+(¯ ρ; T ) := ⌈︁ Ccert  
+
+> i
+
+(¯ ρ)ℓ(T )2⌉︁ . (295) Whenever 
+
+ni(t) ≥ max {︁ τ PE  
+
+> i
+
+(T ), τ cert  
+
+> i
+
+(¯ ρ; T )}︁ ,
+
+the current confidence set necessarily satisfies the stability certification condition. Hence, the number of observations collected from mode i while its current confidence set fails the stability certification condition is bounded by max {︁ τ PE  
+
+> i
+
+(T ), τ cert  
+
+> i
+
+(¯ ρ; T )}︁ . (296) For fixed system-theoretic parameters and ¯ ρ, this contribution is of order log 2 T .We emphasize that this argument does not require stability certification to hold throughout exploration. Whenever certification fails at a controller-synthesis instant, the retained certified controller continues to ensure stability and persistent excitation. Furthermore, the preceding observation bound concerns failure of certification of the current confidence set, rather than the entire duration of epochs operated under the retained controller. By (81) and (82), the reward confidence width satisfies 
+
+di(t) = {︄ Ri,t (¯ ρ), if certification holds ,ˆ︁ 
+
+Ji, 0 + Ri, 0(¯ ρ) −ˆ︁ Ji,t , otherwise .
+
+By (296), whenever 
+
+ni(t) ≥ max {︁ τ PE  
+
+> i
+
+(T ), τ cert  
+
+> i
+
+(¯ ρ; T )}︁ ,
+
+78 the first case necessarily applies. By Corollary 18, 
+
+di(t) ≤ 4σ2 
+
+> ω
+
+dx∥P (Ci,t )∥∗∥P (Ci,t )∥op 
+
+αi
+
+> 0
+
+μi,t 
+
+λmin (Vi,t ) . (297) Using optimism, 
+
+∥P (Ci,t )∥∗ ≤ dxpi, ∥P (Ci,t )∥op ≤ pi,
+
+we obtain 
+
+di(t) ≤ 4σ2 
+
+> ω
+
+d2
+
+> x
+
+p2
+
+> i
+
+αi
+
+> 0
+
+μi,t 
+
+λmin (Vi,t ) . (298) Substituting (293) yields 
+
+di(t) ≲ σ2 
+
+> ω
+
+d3
+
+> x
+
+diz p2
+
+> i
+
+αi
+
+> 0
+
+√︂ (1 + ϑ2 
+
+> i
+
+)qiX ℓ(T )√︁ 
+
+ni(t) . (299) By Lemma 20, before termination, a mode can be nominally selected for exploration only if its confidence width exceeds a universal positive constant multiple of max {ρ, ˜︁ ∆i}.Consequently, provided persistent excitation and stability certification hold, mode i can no longer be nomi-nally selected once 
+
+ni(t) ≥ Cgap 
+
+σ4 
+
+> ω
+
+d6
+
+> x
+
+(diz )2(1 + ϑ2 
+
+> i
+
+)p5 
+
+> i
+
+X
+
+(αi
+
+> 0
+
+)3 max {ρ, ˜︁ ∆i}2 ℓ(T )2, (300) for a sufficiently large universal constant Cgap > 0. Define 
+
+Cgap  
+
+> i
+
+(ρ) := Cgap 
+
+σ4 
+
+> ω
+
+d6
+
+> x
+
+(diz )2(1 + ϑ2 
+
+> i
+
+)p5 
+
+> i
+
+X
+
+(αi
+
+> 0
+
+)3 max {ρ, ˜︁ ∆i}2 ,
+
+and the horizon-dependent threshold 
+
+τ gap  
+
+> i
+
+(ρ; T ) := ⌈︁ Cgap  
+
+> i
+
+(ρ)ℓ(T )2⌉︁ . (301) Notice that Cgap  
+
+> i
+
+(ρ) does not depend explicitly on ¯ ρ. The dependence of the final gap-dependent statistical exploration threshold on ¯ ρ arises through the analytical horizon T⋆(ρ, ¯ρ). By the certified Lyapunov inequality and optimism, every implemented feedback policy, including the re-tained fallback policy, satisfies 
+
+αi
+
+> 0
+
+2 Idx ⪯ Pr ⪯ P (Θ ⋆i ).
+
+Furthermore, the matrix H appearing in Theorem 17 satisfies 
+
+H ⪰ αi
+
+> 0
+
+2 Idx .
+
+Consequently, the corresponding dwell-time coefficients satisfy 
+
+ρi,r ≤ 2qi, ηi,r ≥ 12qi
+
+, ρj,t ≤ 2qj .
+
+Using − log(1 − a) ≥ a for a ∈ (0 , 1), the dwell-time characterization (75) gives 
+
+τi,j (t) ≤⌈︃ 2qi log (︃ 4qiqj
+
+¯α)︃⌉︃ .
+
+79 Thus, a uniform upper bound on the dwell-time thresholds associated with transitions from mode i is given by 
+
+τ i := ⌈︃ 2qi log (︃ 4qiqmax 
+
+¯α)︃⌉︃ . (302) This bound holds uniformly over ¯ ρ ≥ 0 and is independent of the stopping threshold ρ.Restoring the original system-theoretic parameters establishes (103). We finally establish the identification-time upper bound τ UB (ρ, ¯ρ). For a deterministic analytical horizon T ,define 
+
+mi(ρ, ¯ρ; T ) := max {︁ τ PE  
+
+> i
+
+(T ), τ cert  
+
+> i
+
+(¯ ρ; T ), τ gap  
+
+> i
+
+(ρ; T )}︁ . (303) By Parts 3–5, whenever 
+
+ni(t) ≥ mi(ρ, ¯ρ; T ), t ≤ T, 
+
+the current confidence set satisfies the stability certification condition and its associated confidence interval is sufficiently narrow that mode i cannot be nominally selected for exploration before termination. Nevertheless, if mode i is currently active, the minimum dwell-time requirement may prevent an immediate transition. Since all dwell-time thresholds for transitions from mode i are bounded by τ i, at most τ i additional obser-vations can be collected from that mode after its observation count reaches mi(ρ, ¯ρ; T ). Moreover, after leaving mode i, the learner cannot return to it within the analytical horizon, because its observation count remains above mi(ρ, ¯ρ; T ). Consequently, the number of observations collected from each mode during the main identification loop and before the analytical horizon is bounded by 
+
+ni ≤ mi(ρ, ¯ρ; T ) + τ i. (304) Adding the warm-up observation thresholds established before yields 
+
+τ ∧ T ≤∑︂ 
+
+> i∈M
+
+[︂ 
+
+τ wi (¯ ρ) + τ i
+
++ mi(ρ, ¯ρ; T )]︂ .
+
+(305) It remains to remove the dependence of the observation thresholds on the analytical horizon. Define 
+
+CPE  
+
+> i
+
+:= CPE diz ,
+
+and 
+
+Hρ(¯ ρ) := ∑︂ 
+
+> i∈M
+
+[︂ 
+
+1 + τ wi (¯ ρ) + τ i
+
++ max {︁ CPE  
+
+> i
+
+, C cert  
+
+> i
+
+(¯ ρ), C gap  
+
+> i
+
+(ρ)}︁]︂ .
+
+(306) Since ℓ(T ) ≥ 1, the preceding bounds give 
+
+τ ∧ T ≤ Hρ(¯ ρ)ℓ(T )2. (307) Choose the deterministic analytical horizon 
+
+T⋆(ρ, ¯ρ) := ⌈︁ 64 Hρ(¯ ρ) log 2 (64 bδ Hρ(¯ ρ)) ⌉︁ . (308) 80 For Hρ(¯ ρ) ≥ 1 and bδ ≥ e, direct substitution gives 
+
+Hρ(¯ ρ)ℓ(T⋆(ρ, ¯ρ)) 2 < T ⋆(ρ, ¯ρ).
+
+Therefore, (307) implies 
+
+τ < T ⋆(ρ, ¯ρ).
+
+We now define the final observation thresholds as 
+
+τ PE  
+
+> i
+
+(ρ, ¯ρ) := τ PE 
+
+> i
+
+(︁ T⋆(ρ, ¯ρ))︁ , (309) 
+
+τ cert  
+
+> i
+
+(ρ, ¯ρ) := τ cert 
+
+> i
+
+(︁ ¯ρ; T⋆(ρ, ¯ρ))︁ , (310) 
+
+τ gap  
+
+> i
+
+(ρ, ¯ρ) := τ gap 
+
+> i
+
+(︁ ρ; T⋆(ρ, ¯ρ))︁ . (311) Substituting these definitions into (304) establishes 
+
+τ ≤ τ UB (ρ, ¯ρ) := ∑︂ 
+
+> i∈M
+
+[︂ 
+
+τ wi (¯ ρ) + τ i
+
++ max {︁ τ PE  
+
+> i
+
+(ρ, ¯ρ), τ cert  
+
+> i
+
+(ρ, ¯ρ), τ gap  
+
+> i
+
+(ρ, ¯ρ)}︁]︂ .
+
+(312) The coefficient bδ can be chosen polynomially in the dimensions, system-theoretic parameters, initial-state scale, and 1 /¯δ.Moreover, the polynomial dependence of Hρ(¯ ρ) on ¯ ρ appears through factors of the form (2 qi)¯ρ+2 and (2 qi)¯ρ+3 , together with the logarithmic contribution of the warm-up duration. Consequently, 
+
+ℓ(T⋆(ρ, ¯ρ)) = ˜︁ O(︃ (1 + ¯ ρ) log e
+
+¯δ)︃ , (313) where logarithmic dependencies on the dimensions, system-theoretic parameters, and effective identification gaps are suppressed. Substituting (313) into (291), (295), and (301), and restoring the original system-theoretic parameters, establishes the remaining characterizations in (100)– (102). Finally, by Lemma 19, validity of the reward confidence intervals guarantees that the mode returned at termination satisfies 
+
+J⋆ˆ︁  
+
+> i
+
+− J⋆i⋆ ≤ ρ. 
+
+In particular, when ρ = 0, uniqueness of the optimal mode implies ˆ︁ i = i⋆.Taking the union bound over the preceding confidence and concentration events completes the proof. 81

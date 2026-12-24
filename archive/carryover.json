@@ -1,6 +1,12 @@
 {
-  "generated_at": "2026-03-06T19:11:18.471356+00:00",
-  "updated_date": "20260306",
+  "generated_at": "2026-12-24T11:54:43.543381+00:00",
+  "updated_date": "20261125-20261224",
   "carryover_days": 9,
-  "items": []
+  "tag_states": {
+    "switched-ets": {
+      "updated_date": "20261125-20261224",
+      "carryover_days": 9,
+      "items": []
+    }
+  }
 }
