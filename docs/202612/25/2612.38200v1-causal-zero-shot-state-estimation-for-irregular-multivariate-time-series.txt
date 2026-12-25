@@ -1,0 +1,409 @@
+Title: Causal Zero-Shot State Estimation for Irregular Multivariate Time Series
+
+URL Source: https://arxiv.org/pdf/2612.38200v1
+
+Published Time: Thu, 24 Dec 2026 01:47:12 GMT
+
+Number of Pages: 21
+
+Markdown Content:
+# Causal Zero-Shot State Estimation for Irregular Multivariate Time Series 
+
+Omer Hazan, Zohar Sorek, Matan Pagi, Shahar Rapp and Hagai Ravid Psistar AI December 22, 2026 
+
+Abstract Industrial sensor networks rarely produce synchronized, regularly sampled data. Channels report at different rates, on events or with delays, so at any moment only some sensors hold a current reading. Most forecasting models, however, expect a fully observed input on a regular grid. Mapping the readings onto a grid requires choices that change what a downstream model sees, and interpolation reads val-ues that arrive later, which rules it out online. We propose to treat causal state estimation as an explicit intermediate task: at every event time, estimate the cur-rent value of every channel from the readings available up to that time only. Our framework is a causal estimator that embeds each reading by its value, summarizes each channel’s recent readings and lets the channels exchange information through attention. Pre-trained once on a synthetic corpus of controlled and autonomous dy-namical systems, it is applied to real systems without further training. To compare it with Time-Series Foundation Models (TSFMs), we recast state estimation as a forecasting problem with covariates; our estimator attains a lower mean squared error (MSE) and continuous ranked probability score (CRPS) than these models on all four public benchmark systems we evaluate, although they are orders of mag-nitude larger. Filling the missing history of four TSFMs with our causal estimates lowers their CRPS in 14 of 16 model–system pairs without retraining them, and a small read-out trained on the frozen estimator forecasts more accurately than every zero-shot TSFM on three of the four systems. 
+
+Keywords— irregular multivariate time series, causal state estimation, zero-shot learning, time-series foundation models, probabilistic forecasting, industrial sensor data. 
+
+# 1 Introduction 
+
+Time-series analysis supports a broad range of tasks, including forecasting, classification, anomaly detection, and soft sensing. These tasks arise in many real-world facilities, where networks of sensors continuously monitor equipment and operating conditions. By extracting useful information from these measurements, data-driven methods can improve routine monitoring and maintenance. For example, forecasts of expected system behavior can help identify emerging faults early enough to support investigation or intervention before their consequences become severe. 1arXiv:2612.38200v1 [cs.LG] 23 Dec 2026 Figure 1: Causal state estimation in an irregular multivariate time series. Four channels report at their own rates: v1 fast and regularly, v2 at a medium rate with jitter, v3 irregularly, and v4 slowly. At the present time t, the estimator sees only the reports available at t (filled dots); later readings (hollow circles) are unseen. Channel v1 reports at t and keeps its reading, and every other channel receives a causal estimate ˆsv(t) (diamond) with its 80% interval (box), made from the reports of all channels up to t. The age ∆ = t − τ of a channel’s newest report shows how stale it is. Thin lines show the underlying signals sv(t).In practice, however, sensor measurements are often not collected as synchronized, regularly sampled sequences. Instead, they form an Irregular Multivariate Time Series (IMTS): different channels may be observed at different sampling rates, and the sampling rate of an individual channel may also vary over time. Consequently, a timestamp may contain an observation for only a subset of the monitored variables. This irregularity can reflect differences in sensor design, communication constraints, event-triggered measurement, or data loss. Most models for these tasks expect a fully observed input on a regular time grid, and an IMTS does not supply one. A common way to address this challenge is to map observations onto a regular time grid, for example by interpolation or aggregation. Yet this step requires choices about the target grid and the treatment of unobserved values. Those choices can affect the information presented to a downstream model, and a resampling procedure that uses measurements from later times may also be unsuitable for online applications, where predictions must be made using only information available at the time of prediction. These concerns are particularly relevant in operational settings, where new observations arrive continuously and the data available at any given moment may differ across sensors. An alternative is to develop models specifically for IMTS and provide them with the observed values together with their acquisition times. For example, ODE-RNNs and Latent ODEs model continuous-time dynamics between observations, while Multi-Time Attention Networks (mTANs) use learned time embeddings and attention to form representations from irregular observations [1,2]. Such approaches can avoid requiring a fully observed, regularly sampled input grid. However, dedicated IMTS models address different objectives: mTANs are evaluated on interpolation and 2classification, whereas t-PatchGNN is designed for forecasting [3]. Thus, a model that directly consumes irregular observations does not necessarily provide an explicit estimate of the full sensor state at each observation time. For forecasting the behavior of a physical system, it is useful to distinguish the system’s current state from the dynamics that govern how that state evolves. When only a subset of sensors reports at a given time, the current full state is not directly observed. A forecasting model may learn to infer the missing state information implicitly from the available history; however, unless full-state estimation is part of its design, that estimate need not be explicitly available as a reusable representation for other tasks. In this work, we propose a causal, zero-shot state estimation framework for irregular multivariate time series. Our approach reconstructs a complete multivariate state at each observation times-tamp using only information available up to that time, providing a task-agnostic representation of asynchronous sensor measurements. The main contributions of this paper are summarized as follows: • State estimation as an intermediate learning task. We formulate irregular multivariate state estimation as an explicit intermediate task for handling IMTS, separating the reconstruction of missing sensor values from downstream prediction objectives. This formulation enables a unified representation that can be reused across different time-series tasks and architectures. • Causal state estimation for online applications. We develop a causal state estimation framework that estimates the complete multivariate state at each observation timestamp using only current and historical measurements, without relying on future observations. This enables its application in online and real-time settings. • Improving state-of-the-art models through state estimation. We demonstrate that causal state estimation can improve the performance of state-of-the-art time-series models, highlighting the benefits of explicitly reconstructing multivariate states before downstream modeling. • Competitive forecasting with a lightweight read-out. We show that combining our zero-shot state estimator with a lightweight, task-specific multilayer perceptron (MLP) can outperform IMTS forecasters trained in full on most of the evaluated plants, demonstrating the effectiveness of explicit state reconstruction even when paired with a relatively simple prediction architecture. • Transferable representations from physical-system pre-training. We show that pre-training on simulated controlled and autonomous dynamical systems, with causal sensor-state estimation as the only objective, yields a representation that transfers to real plants: frozen, it estimates withheld readings zero-shot, and a lightweight read-out trained on top of it can outperform IMTS forecasters trained in full on the evaluated plants. 
+
+# 2 Problem Formulation 
+
+Underlying Physical System. In a feedback-controlled process, sensor measurements inform a controller that selects the actuation to influence the dynamics and track a reference. Following 3Brunton and Kutz [4], let wd(t) denote disturbances acting on the process dynamics (e.g., uncom-manded changes in ambient temperature), and wn(t) denote measurement noise (e.g., electronic noise). A general process and measurement model is 
+
+˙x(t) = f(︁ x(t), u(t), wd(t))︁ ,
+
+y(t) = g(︁ x(t), u(t), wn(t))︁ (1) Here, x(t) ∈ Rn is the process state, ˙x(t) is the derivative of x(t) in time, u(t) ∈ Rm is the actuation, and y(t) is the measured output; f and g denote the dynamics of the process and the measurement map. We do not specify the controller law, and treat the realized actuation as an input to the process model. The process is monitored by V sensor channels, indexed by V = {1, . . . , V }. We denote the full sensor state by the vector of channel values 
+
+s(t) = [ s1(t), . . . , s V (t)] ⊤, sv(t) = hv(︁ x(t), u(t))︁ , v ∈ V . (2) A channel may measure one state coordinate, combine several states, measure an actuator, or report an input; different channels may provide redundant or overlapping measurements. The full vector is not necessarily observed at any one time: reports may be noisy, asynchronous, or delayed, as described below. We do not assume that f , g, or hv are known or that the channels determine x(t),although in many cases u(t) is known but not measured. Usually u(t) is set by the controller, and we have access to its corresponding setpoint. 
+
+Irregular Sensor Observations. In principle, operators may want to sample every sensor as often as possible. In practice, memory, computation, communication bandwidth, power, and other constraints limit how frequently measurements can be acquired, transmitted, or stored. Engineers therefore assign different sampling rates to different channels, or use event-triggered reporting: a sensor may be sampled periodically but write a new value only after it changes by more than a threshold. Communication losses and variable delays can add further gaps. These mechanisms produce irregular and asynchronous multivariate time series, even when some channels follow a fixed schedule. Accordingly, channel v reports at its own set of times Tv = {τv, 1 < τ v, 2 < . . . }. The times may be regularly spaced for one channel and irregular for another; timestamp jitter and event-triggered reporting are reflected in the reported measurement times τv,i . A report is represented as 
+
+rv,i =(︁ v, τ v,i , α v,i , y v,i )︁ (3) where yv,i is the value reported by channel v at measurement time τv,i . The signal sv(t) in Eq. (2) is the underlying channel quantity of interest. Each report is associated with that quantity for the same channel and time, but we leave the measurement process relating them unspecified; in particular, we assume neither additive noise nor a specific noise distribution. The availability time 
+
+αv,i ≥ τv,i is when the report reaches the consumer. We use the reported measurement time in this formulation and do not estimate timestamp error separately. Input channels can also carry command knots logged before their effective time; these planned records are excluded from the estimator’s evidence. The distinction between measurement and availability times matters because a delayed observation cannot be used before it arrives. The union T =⋃︁ v Tv defines the event times of the IMTS; typically, only a subset of channels reports at any event time. Our estimator’s objective then is to estimate the current value of every channel from the readings available up to that time only. 43 Proposed Causal State Estimation Framework 
+
+This section presents our framework for causal state estimation. At each event time t ∈ T , it takes the reports that have been both measured and received by t, and estimates the full sensor state s(t)
+
+of Eq. (2), returning for every channel a set of quantiles of its current value rather than a single number. The framework is pre-trained once on a synthetic corpus of controlled and autonomous dynamical systems (Section 4.1.1) and is then applied to new systems without further training. Section 3.1 defines the representation that the framework produces at each event time. Section 3.2 describes how each report becomes a token. Section 3.3 presents the estimator, which encodes the recent reports of each channel causally, lets the channels exchange information, and outputs the quantiles, and Section 3.4 gives the objective it is trained with. 
+
+3.1 Framework Overview 
+
+Our framework turns an irregular stream of sensor reports into an estimate of the full sensor state at every event time. It has two learned parts, shown in Fig. 2. The first is a value embedding 
+
+(Section 3.2), which encodes each report on its own into a token, from its value read relative to its channel’s history. It holds no parameters tied to a particular channel, so the same weights apply to any set of sensors, including those of systems never seen in training. The second is a causal state estimator (Section 3.3). It reads the tokens of each channel’s recent reports together with how long ago each was measured, summarizes each channel’s recent history, lets the channels exchange information through attention, and returns quantiles of every channel’s current value. Before either part runs, a selection step keeps only the reports available at the estimation time t, those with 
+
+τv,i ≤ t and αv,i ≤ t, so that no later report can influence the estimate. 
+
+Target Event-Time Representation. At each event time t ∈ T , the framework outputs for every channel v a vector of K quantiles of its value sv(t),
+
+ˆqv(t) = [︁ ˆqv(t; p1), . . . , ˆqv(t; pK )]︁ , pk = kK + 1 , (4) with K = 21 in our experiments. A channel that reports at t keeps its reported value in every quantile, so observed values are retained exactly and excluded from the loss and metrics, while every other channel receives an estimate. Stacking the channels gives the estimated state ˆS(t) ∈ RV ×K ,whose median column is a point estimate of s(t) and whose spread expresses the uncertainty of each estimate. Because ˆS(t) depends only on reports available at t, it can be computed online as new reports arrive. Algorithm 1 summarizes the procedure for one event time. 
+
+3.2 Value Embedding 
+
+A reading such as 6.7 means little on its own: it may be large for one channel and negligible for another. Since the estimator must handle sensors it has never seen, it cannot learn this context from channel identities. Instead, each report is embedded by its value, read relative to its own channel’s history. The token of a report rv,i is 
+
+ev,i = Eval (︁ ˜yv,i , μ v, σ v)︁ , (5) 5Figure 2: Overview of the framework. At an event time t, only the reports measured and received by t are kept. Each report is embedded by its value, and the causal state estimator encodes each channel’s recent reports, exchanges information across channels and outputs quantiles of every channel’s value at t. A channel that reports at t keeps its value; the others receive an estimate whose spread shows its uncertainty. where ˜yv,i = ( yv,i − μv)/σ v, and μv and σv are the time-weighted running mean and standard deviation of channel v over its reports available at t, so channels of very different magnitudes share one scale. Eval encodes ˜yv,i with random Fourier features followed by a linear layer, and also receives 
+
+μv and σv in compressed form, so that the absolute magnitude is not lost. The embedding holds no parameters tied to a particular channel, so the same weights apply to any set of sensors, including those of systems never seen in training. It holds no timestamp; the estimator adds each report’s age (Section 3.3). All statistics use only the reports available at t, so the embedding adds no look-ahead. 
+
+3.3 Causal State Estimation Architecture 
+
+With the report tokens defined above, the estimator first forms, for each channel, a sequence from its 
+
+L = 64 most recent reports admitted at event time t (Section 3.1), ordered from newest to oldest. Each slot combines the report token from Section 3.2, an occupancy indicator, the standardized value ˜yv,i , and its age ∆v,i = t − τv,i .
+
+Age encoding. To represent elapsed times across systems with different time scales, define ¯∆ = max(1 ms , max v,i ∆v,i ) and ˜∆ = ∆ / ¯∆. The age encoding combines this relative age, a Time2Vec representation [5], and an embedding of the span: 
+
+ψ(∆) = [︁ ω0 ˜∆ + φ0; sin( ωl ˜∆ + φl)15 
+
+> l=1
+
+; Wspan log (︁ 1 + ¯∆/∆ref )︁]︁ , (6) where ωl and φl are learned frequencies and phases, Wspan produces four span features, and ∆ref =100 ms. The age, token, and value features are concatenated and layer-normalized before encoding. 
+
+Temporal and cross-channel encoding. A four-layer pre-norm Transformer [6] with D = 64 
+
+and four heads processes each channel’s slots independently. Learned slot-position embeddings distinguish positions in the history, and a causal mask restricts each slot to itself and older reports; Section 4.3 compares these embeddings with GRAPE, which reads each slot’s age inside attention. A learned seed query pools the encoded slots into a channel representation zv; a learned recency bias lets its heads emphasize different history lengths [7]. A Transformer layer then maps {zv}v∈V 
+
+6Algorithm 1: Causal state estimation at an event time t
+
+Input: reports {rv,i }, event time t
+
+Output: estimated state ˆS(t) ∈ RV ×K 
+
+> 1
+
+Et ← { rv,i : τv,i ≤ t, α v,i ≤ t}; // available reports only  
+
+> 2
+
+foreach report rv,i ∈ E t do  
+
+> 3
+
+ev,i ← Embed( rv,i ); 
+
+> 4
+
+foreach channel v ∈ V do  
+
+> 5
+
+zv ← Encode (︁ {(ev,i , t − τv,i )}i)︁ ; // recent reports of v 
+
+> 6
+
+{z′
+
+> v
+
+}v∈V ← CrossChannel (︁ {zv}v∈V )︁ ; 
+
+> 7
+
+foreach channel v ∈ V do  
+
+> 8
+
+if v reports at t, with value yv,i then  
+
+> 9
+
+ˆqv(t) ← yv,i 1K ; // keep the observed value  
+
+> 10
+
+else  
+
+> 11
+
+ˆqv(t) ← QuantileHead( z′
+
+> v
+
+); 
+
+> 12
+
+return ˆS(t) = [︁ ˆq1(t), . . . , ˆqV (t)]︁ ⊤;to {z′
+
+> v
+
+}v∈V = CrossChannel( {zv}v∈V ) without positional encodings. This exchange is permutation-equivariant and lets each channel’s estimate use evidence from the others. Summarizing each channel before the exchange gives every channel the same budget of L recent reports, so a channel that reports often does not crowd out one that reports rarely, and it keeps the cost of the exchange quadratic in the number of channels rather than in the total number of reports. The exchange thus compares channels through fixed-size summaries that already encode each channel’s own dynamics. The price is that the timing of one channel’s reports relative to another’s reaches the exchange only through these summaries, which can limit how well the estimator exploits a tight coupling with a short delay between channels. Quantile head. For each channel without a report at t, a two-layer head maps its cross-channel representation z′ 
+
+> v
+
+to an ordered quantile ladder at levels pk defined in Section 3.1. From its outputs av, 1, . . . , a v,K , it forms an unconstrained first value and positive increments: 
+
+ρv, 1 = av, 1, ρv,k = ρv,k −1 + softplus( av,k ), k = 2 , . . . , K. (7) The ladder is anchored at the channel’s latest reported value and rescaled by its history scale: 
+
+ˆqv(t; pk) = ylast  
+
+> v
+
++ σv ρv,k . (8) 
+
+3.4 Training Objective 
+
+Clean-state supervision. The value embedding and the estimator are trained jointly from scratch on the synthetic corpus of Section 4.1.1, and are frozen afterwards. A training example is an event time t together with the reports available at t. The loss is applied to the stale channels of the example: continuous channels that observe the plant and are not inputs, that have at least one available observation before t, that do not report at t, and whose clean value at t is defined. Because the simulator saves the noise-free trajectory beside the reports, the target of a stale channel is its clean value sv(t), not a noisy reading. A channel that reports at t keeps its reported value (Section 3.1) and contributes no loss. 7Loss. Each quantile is scored with the pinball loss ℓp(u) = u(︁ p − 1[u < 0] )︁ . Twice its mean over the level grid approximates the continuous ranked probability score (CRPS) [8]. The pinball loss is minimized by the true quantiles, but a low value alone does not establish calibrated intervals. Errors are divided by a per-channel scale so that channels of very different magnitudes contribute comparably, 
+
+βv = max (︁ σv, 10 −2 |ylast  
+
+> v
+
+|, 10 −2)︁ , (9) where σv and ylast  
+
+> v
+
+are the scale and the latest observation that anchor the ladder in Eq. (8). The two floors keep a channel that barely moved in its history from dominating the loss. With B the set of stale channel instances in a batch, the objective is 
+
+L(θ) = 2
+
+|B| K∑︂ (t,v )∈B 
+
+> K
+
+∑︂ 
+
+> k=1
+
+ℓpk(︂ sv(t) − ˆqv(t; pk)
+
+βv)︂ . (10) The ladder is monotone by construction (Eq. (7)), so no quantile-crossing penalty is needed. 
+
+Event-time sampling. Each episode is divided into 32 cells of equal length. In every epoch, one issue time is drawn uniformly within each cell, and the example’s event time t is the latest report time available at that issue time. Each active episode thus yields 32 examples whose histories, report ages and sets of stale channels change from epoch to epoch. Validation uses the centre of each cell instead, so its examples stay fixed across epochs. 
+
+# 4 Experimental Study 
+
+4.1 Experimental Setup 
+
+4.1.1 Pretraining Dataset 
+
+The corpus consists of synthetic trajectories of controlled and autonomous dynamical systems, built to resemble industrial telemetry. Every system is drawn from one of eighteen families with randomized physical parameters. 
+
+Families. 
+
+• Linear Time-Invariant (LTI) plants: random stable linear systems, in which each eigenvalue pair oscillates with probability 0.5; lumped thermal RC networks over random graph topologies; and armature-controlled DC motors [9]. • Mechanical systems: mass-spring-damper chains of random length, and cart-pole rigs [10]. • Process and energy plants: an exothermic continuous stirred-tank reactor (CSTR) [11], a reactor-separator plant of two CSTRs and a flash separator, and a single-shaft gas turbine [12]. • Nonlinear and chaotic systems: classical oscillators (Van der Pol [13], Duffing [14] and the double pendulum); Kuramoto phase-oscillator networks [15] on random Erdős-Rényi graphs [16]; Lorenz-96 lattices [17], with a forcing drawn from 1 to 10 that spans the periodic and chaotic 8regimes; chaotic flows from the dysts catalog [18]; and published ODE models (a damped oscillator and Lotka-Volterra [19, 20]). • Composite systems: pairs of linear, thermal, electrical or mechanical systems joined by cou-pling, cascade or feedback, and systems with bilinear control-state coupling, Aeff (u) = A +∑︁  
+
+> i
+
+uiGi.• Spatially distributed systems: the 1-D heat and viscous Burgers [21] equations on a Dirichlet interval, and the chaotic Kuramoto-Sivashinsky equation [22, 23] on a periodic ring with domain length 22 to 40. All three are discretized by the method of lines, with a grid spacing of 0.45 to 0.6 for Kuramoto-Sivashinsky. • Tokamak core transport: plasma scenarios simulated with the external solver TORAX [24], with the plasma current drawn from 8 to 12 MA. Each scenario reports four core profiles on the radial grid. 
+
+Control. Directly driven systems receive sinusoidal or step inputs, or run in closed loop under PID or LQR control. In some families the PID gains stay untuned. A separate set of the non-PDE families runs under a sampled setpoint cascade. There, the excitation (sinusoid, step, APRBS or none) acts on the setpoint and the cascade closes the loop. TORAX scenarios receive APRBS inputs only. Some systems receive no input: the dysts flows and part of the heat and Burgers draws evolve autonomously. The Duffing oscillator also receives a periodic drive that is not recorded as a channel. 
+
+Solvers. The choice of integrator follows the stiffness and structure of each family. The non-PDE families are integrated with fixed-step fourth-order Runge-Kutta in batched PyTorch [25]. The PDE families are stiff, so we integrate them with the adaptive LSODA solver [26]. For the three LTI families, a further set of systems is discretized exactly by zero-order hold and driven by process noise of intensity Qc = 0 .05 2I. The noise is discretized exactly as Qd =∫︁ ∆t 
+
+> 0
+
+eAs QceA⊤s ds , so its stationary statistics stay correct. It is the only part of the corpus with process noise. TORAX advances with its own solver and is sampled every 64 ms. In all other families, each system’s time step is set to about one eighth of its fastest time constant, snapped to 64 ms · 2k with k ∈ [−6, 6] ,so steps range from 1 ms to about 4 s. 
+
+Observation layer. We built the corpus in two stages. First, we simulated each system and saved its clean states and commands at every step. Second, we realized an observation layer over these states that reproduces the irregularity of plant historians. With probability 0.5, a system is under-observed and keeps a random 50 to 100% of its states; otherwise it keeps all of them. If the kept states leave a mode unobservable at the operating point, the selection is redrawn, and the system is rejected after repeated failures. TORAX scenarios skip this check. Plant states carry additive Gaussian noise with standard deviation 0.02. Measured actuator positions carry noise with standard deviation 0.01, and commands are recorded without noise. Both standard deviations are fixed and the same for every channel, in the channel’s own units. Each measured channel has candidate report times every 1 to 8 steps. At a candidate time, the channel reports if its clean value has moved by more than 0.5% of its episode range since its last report, or if 32 or more steps have passed without a report. Each channel reports with a delay of 8 to 64 steps with probability 0.15, 9and starts partway through the first half of the episode with probability 0.1. With probability 0.2, an episode holds its control input at its initial value. Under a cascade, the hold acts on the setpoint, and the inner loops keep regulating. With probability 0.25, an episode receives one event: a control step, a sensor bias or a stuck sensor. We also add derived channels (totals, differences, averages, products and ratios of visible states), numbering about 20% of each system’s state and command count. No observation step feeds back into the dynamics, so the clean trajectories give the value of nearly every channel at every step, including the steps where the channel does not report. The corpus has 77,000 systems and 135,137 episodes of 2,048 steps, split by system into 96,590 training, 12,167 validation and 26,380 test episodes. The oscillator and coupled families appear only in the test split. The campaigns that contain the linear family were drawn twice, with new plants in the second draw. 
+
+4.2 Results 
+
+To evaluate the estimator and its uses, we divide the evaluation into three tasks; in all of them, its pre-trained weights stay frozen. Section 4.2.1 tests zero-shot state estimation : the estimator reconstructs readings withheld from public plant recordings, using only the readings available up to that time. Section 4.2.2 uses it to supply the current state at the last step of the input of a Time-Series Foundation Model (TSFM) forecasting zero-shot, and Section 4.2.3 trains only a small 
+
+read-out on top of it for forecasting. Every metric below is macro-averaged over channels: it is first averaged over the test points of each channel and then across channels, so that a densely sampled sensor does not outweigh a sparsely sampled one. For a score ej computed at each test point j,
+
+M[ej ] = 1
+
+|V e|∑︂ v∈V e
+
+1
+
+|I v|∑︂ j∈I v
+
+ej , (11) where Ve ⊆ V is the set of evaluated channels and Iv is the set of test points of channel v, that is, the times at which its value is predicted and compared with the recorded value. Mean squared error (MSE) measures the squared deviation of the point estimate ˆyj (the median, for a quantile model) from the recorded value yj , and weighs large errors most: 
+
+MSE = M[︁ (ˆ yj − yj )2]︁ . (12) 
+
+Mean absolute error (MAE) measures the absolute deviation, and is less sensitive to a few large errors: 
+
+MAE = M[︁ |ˆyj − yj |]︁ . (13) 
+
+Continuous ranked probability score (CRPS) scores the whole predictive distribution of a model that outputs a quantile qj (p) at each level p. Since the models output quantiles at different levels, we score all of them at the same levels, the deciles D = {0.1, . . . , 0.9}. The TSFMs output the deciles directly. The 21 levels pk = k/ 22 of our estimator (Eq. (4)) contain only one decile, the median, so we obtain each other decile by linear interpolation between the two neighbouring levels; for example, qj (0 .1) lies between qj (2 /22) and qj (3 /22) . The same applies to every other model with a 21-quantile head (our read-out, Hi-Patch and ASTGI), and coverage and the Winkler score below use the same deciles. We approximate the CRPS by twice the mean pinball loss ℓp of Section 3.4 over the deciles: 
+
+CRPS = M[︂ 2
+
+|D| ∑︂ p∈D 
+
+ℓp(︁ yj − qj (p))︁]︂ . (14) 10 Coverage is the share of recorded values inside the central 80% interval [qj , q j ] = [ qj (0 .1) , q j (0 .9)] ;a calibrated model reaches 0.8: 
+
+Cov 80 = M[︁ 1[qj ≤ yj ≤ qj ]]︁ . (15) 
+
+Winkler score adds to the width of the same interval a penalty of 2/(1 − 0.8) times the distance of each value that falls outside it, so a lower score is better: 
+
+W80 = M[︂ (qj − qj ) + 20.2 (qj − yj ) 1[yj < q j ] + 20.2 (yj − qj ) 1[yj > q j ]]︂ . (16) 
+
+Scoring against recorded readings. In pre-training, the target is the true, noise-free value of a channel, which the simulator provides (Section 3.4). On real systems this value is not known, so every metric compares the estimate with the recorded reading, which also contains measurement noise. Two consequences follow. First, even an exact estimate of the true value has a nonzero squared error, equal on average to the noise variance for zero-mean measurement noise. Second, our intervals describe the uncertainty about the true value, not about the noisy reading, which may reduce empirical coverage of the recorded readings below 80% when the noise is large compared with that uncertainty; the TSFMs, which forecast the recorded readings themselves, do not have this disadvantage. On the four systems of Table 1, our intervals cover fewer than 80% of the recorded readings on three, and most clearly on ball-and-beam and winding; this is consistent with the effect, although we do not separate it from miscalibration. 
+
+4.2.1 Zero-Shot State Estimation 
+
+State estimation asks for the current value of every sensor, including sensors that have not reported recently. We denote by t0 the time of the state to estimate. At t0, a subset St0 ⊆ V of the channels has no reading, because these channels report at a lower rate or because their readings were withheld. For each v ∈ S t0 , the model estimates sv(t0) only from the reports available at t0,
+
+ˆsv(t0) = Φ (︁ v, Et0)︁ , Et0 = {rv′,i : τv′,i ≤ t0, α v′,i ≤ t0}, (17) that is, the set Et of Algorithm 1 at t = t0. On a real system the true value sv(t0) is not known, so we score the estimate against the recorded reading that was withheld. Since Et0 holds no report after t0, the estimate is causal and can be made online. Our estimator reads Et0 as it is, without resampling it to a grid, and returns 21 quantiles of sv(t0) for every channel in St0 ; nothing is trained on the evaluation data. Persistence, which holds each channel’s last reading, is the reference. 
+
+State estimation using TSFMs. TSFMs are built to forecast, so we pose the estimate as a forecast with covariates. For each channel v ∈ S t0 , Chronos-2 [27], TimesFM-3 [28] and Timestral-209M [29] forecast the value of v at t0 from its own history, and receive the readings of every other channel up to and including t0 as covariates, so they see the same reports Et0 as our estimator. TimesFM-3 accepts at most 31 covariates. All three run zero-shot with their published weights, and their point estimate is the median of their predicted deciles. 11 Sampling each channel at its own rate. How sparsely a channel can be read depends on how fast it changes. Thinning all channels by the same factors makes the task trivial for slow channels, which persistence already tracks, and ill-posed for fast ones, whose withheld values are no longer determined by the readings that remain. We therefore thin each channel according to its own bandwidth. On the training split, we estimate the power spectrum of each measured channel 
+
+v with Welch’s method and take its bandwidth Bv as the frequency below which 95% of its energy above zero frequency lies. Reading the channel at its Nyquist rate 2Bv would preserve this band, and with a margin γ = 2 the channel keeps one of every 
+
+Nv = min (︂⌊︂ fv
+
+2γB v⌋︂ , N max )︂ (18) of its own readings, where fv is its native sampling rate and Nmax is half the history length, so that every window holds at least two readings of each channel. Each channel starts at a random phase, so the channels report at different times. A channel with Nv = 1 changes too fast to be thinned and is kept whole as context, as are the control inputs. The remaining readings thus carry each channel’s dominant dynamics, but recovering a withheld value from past readings alone, without the reading that follows it, remains a challenging task. 
+
+Results on public benchmarks. We apply this task to four public benchmark systems, all recordings of physical systems: Silverbox, an electronic implementation of a nonlinear mass–spring– damper oscillator [30]; the PRONTO multiphase flow facility [31]; and the ball-and-beam and industrial winding systems of the DaISy database [32]. Each test window asks, at its last step t0,for every thinned channel whose reading at t0 was withheld, given 64 steps of history. Test windows are drawn at random among such steps, and we repeat the evaluation on three test draws, each of which redraws the phase of every channel’s thinning and the sample of test windows. Table 1 shows that our estimator attains the lowest MSE, CRPS and Winkler score on all four systems, and the lowest MAE on three, although the TSFMs read the same history and are far larger. Its intervals cover fewer than 80% of the readings on ball-and-beam and winding, yet remain closer to calibrated than those of TimesFM-3, which are too narrow on every system, while those of Timestral-209M are far too wide on PRONTO. Since our estimator was pre-trained only on simulated systems, these results show that what it learned about dynamical systems transfers to recorded systems it has never seen, without any training on them. 
+
+4.2.2 Enhancing TSFM Forecasts 
+
+Each TSFM has its own mechanism for missing values, so an IMTS history can be passed to it directly: we place each channel’s readings on the time grid of the recording and leave every step without a reading missing. Chronos-2 masks the missing steps out of its input, Toto-2.0 [33] masks them except in its final 32-step patch, where they hold the last reading, Timestral-209M marks them as missing and carries the last reading into them, and TimesFM-3 interpolates linearly across each gap, which uses the next reading after the gap and is therefore not causal. We ask whether filling these steps with our estimates of the state improves the forecast. Three inputs differ only in the values of the missing steps, with the TSFM itself unchanged and zero-shot: native , where they are left to the model; zero-order hold (ZOH), where each holds the channel’s last reading; and ours ,where each holds our estimate of the channel at that step, made only from the readings up to that step. Because our estimator returns 21 quantiles, we build 21 histories, one per quantile level, run 12 Table 1: Zero-shot state estimation on four public benchmark systems, with each channel thinned at its own bandwidth. Each entry is the mean and standard deviation over three test draws. Lower is better, except for coverage, whose target is 80%. The best value per system and metric is in bold. 
+
+Metric Model Silverbox PRONTO Ball-and-beam Winding MSE Persistence 1.03 ±0.02 0.0403 ±0.0024 0.156 ±0.016 0.184 ±0.006 
+
+Chronos-2 0.737 ±0.008 0.0459 ±0.0016 0.126 ±0.029 0.184 ±0.016 
+
+TimesFM-3 0.413 ±0.010 0.0427 ±0.0018 0.178 ±0.050 0.182 ±0.015 
+
+Timestral-209M 0.608 ±0.007 0.0412 ±0.0010 0.127 ±0.028 0.175 ±0.012 
+
+Ours 0.350 ±0.007 0.0363 ±0.0007 0.106 ±0.024 0.164 ±0.003 
+
+MAE Persistence 0.714 ±0.006 0.0670 ±0.0011 0.307 ±0.011 0.274 ±0.011 
+
+Chronos-2 0.610 ±0.004 0.0716 ±0.0005 0.281 ±0.024 0.300 ±0.008 
+
+TimesFM-3 0.458 ±0.005 0.0667 ±0.0011 0.288 ±0.060 0.251 ±0.010 
+
+Timestral-209M 0.572 ±0.003 0.0694 ±0.0032 0.269 ±0.012 0.271 ±0.010 
+
+Ours 0.416 ±0.004 0.0638 ±0.0008 0.234 ±0.027 0.259 ±0.009 
+
+CRPS Chronos-2 0.474 ±0.003 0.0640 ±0.0005 0.274 ±0.009 0.241 ±0.007 
+
+TimesFM-3 0.367 ±0.004 0.0596 ±0.0013 0.249 ±0.047 0.216 ±0.009 
+
+Timestral-209M 0.439 ±0.002 3.04 ±0.03 0.317 ±0.013 0.226 ±0.007 
+
+Ours 0.328 ±0.003 0.0528 ±0.0006 0.197 ±0.019 0.215 ±0.009 
+
+Cov 80 (%) Chronos-2 75.4 ±0.5 88.8 ±0.3 89.5 ±3.9 81.8 ±0.4 
+
+TimesFM-3 57.7 ±0.4 36.8 ±2.0 35.9 ±14.6 53.4 ±0.8 
+
+Timestral-209M 81.2 ±0.2 89.9 ±1.6 100.0 ±0.0 90.9 ±0.5 
+
+Ours 74.5 ±0.3 79.8 ±0.3 53.6 ±8.1 60.9 ±3.0 
+
+W80 Chronos-2 2.72 ±0.02 0.513 ±0.003 2.28 ±0.12 1.51 ±0.05 
+
+TimesFM-3 2.27 ±0.04 0.482 ±0.018 1.87 ±0.28 1.58 ±0.06 
+
+Timestral-209M 2.45 ±0.01 107 ±2 3.53 ±0.26 1.58 ±0.05 
+
+Ours 1.98 ±0.02 0.359 ±0.005 1.34 ±0.20 1.48 ±0.07 
+
+the TSFM on each, and average the 21 forecasts quantile by quantile, so that the uncertainty of the estimate reaches the forecast. We evaluate Chronos-2, TimesFM-3, Toto-2.0 and Timestral-209M on the four systems of Section 4.2.1, with the same thinning and on the forecasting windows of Section 4.2.3: 64 steps of history and 16 steps ahead, without the future control inputs. Table 2 shows that filling the history with our estimates improves zero-shot TSFMs on most systems without modifying them. On Silverbox and PRONTO, it lowers the MSE, MAE and CRPS of all four models relative to both ZOH and native handling, most on Silverbox. Since ZOH reads the same past readings as our estimator, this gain comes from a better estimate of the missing values rather than from additional information. On winding, our estimate improves TimesFM-3 and Timestral-209M, and Chronos-2 in MAE and CRPS, but not Toto-2.0. On ball-and-beam, whose 70 test windows make it the smallest test set, it lowers the CRPS of three models, but the native handling of Chronos-2 and TimesFM-3 attains a lower MSE and MAE. Overall, our estimate lowers the CRPS in 14 of the 16 model–system pairs, and it brings the intervals of TimesFM-3, which are too narrow with native handling, closer to 80% coverage on every system. 
+
+4.2.3 Small Read-out Forecasting 
+
+To test whether the estimator’s output is a useful representation for forecasting, we keep it frozen and train only a small residual read-out on top of it. The state estimate alone describes only the 13 Table 2: Zero-shot forecasts, 16 steps ahead, of four TSFMs whose missing history steps hold the channel’s last reading (ZOH), are left to the model (Nat.), or hold our causal estimate (Ours), on the four systems of Table 1. Lower is better, except for coverage, whose target is 80%. The best input per model, system and metric is in bold.                                                                                                                                                                                                                                                      
+
+> Silverbox PRONTO Ball-and-beam Winding Metric Model ZOH Nat. Ours ZOH Nat. Ours ZOH Nat. Ours ZOH Nat. Ours MSE Chronos-2 1.06 1.05 0.719 0.142 0.152 0.133 0.729 0.558 0.711 1.24 1.20 1.20
+> TimesFM-3 0.958 0.831 0.746 0.132 0.144 0.128 0.751 0.574 0.659 1.17 1.16 1.08
+> Toto-2.0 0.982 1.01 0.712 0.127 0.131 0.126 0.570 0.563 0.584 1.09 1.01 1.05 Timestral-209M 0.949 0.816 0.705 0.128 0.138 0.126 0.542 0.599 0.470 0.993 1.03 0.955
+> MAE Chronos-2 0.733 0.752 0.615 0.130 0.139 0.125 0.705 0.607 0.638 0.844 0.852 0.829
+> TimesFM-3 0.708 0.659 0.629 0.127 0.128 0.123 0.713 0.608 0.650 0.794 0.789 0.775
+> Toto-2.0 0.715 0.726 0.613 0.122 0.125 0.120 0.607 0.612 0.598 0.797 0.767 0.785 Timestral-209M 0.706 0.662 0.610 0.123 0.125 0.120 0.593 0.649 0.540 0.740 0.754 0.729
+> CRPS Chronos-2 0.577 0.583 0.481 0.110 0.113 0.104 0.567 0.578 0.514 0.672 0.661 0.650
+> TimesFM-3 0.555 0.525 0.492 0.116 0.109 0.106 0.643 0.551 0.556 0.633 0.633 0.603
+> Toto-2.0 0.569 0.575 0.482 0.102 0.105 0.0992 0.510 0.549 0.489 0.621 0.596 0.606 Timestral-209M 0.548 0.514 0.477 0.105 0.167 0.0998 0.509 0.514 0.467 0.583 0.591 0.568
+> Cov 80 (%) Chronos-2 67.3 82.0 73.1 65.1 80.5 72.3 48.1 57.7 69.4 63.8 69.2 68.3 TimesFM-3 68.7 63.0 71.2 71.0 44.0 78.1 34.2 20.6 45.9 69.5 65.5 74.9
+> Toto-2.0 65.7 68.7 68.4 66.6 57.0 73.8 48.3 46.5 56.9 70.6 74.5 74.2 Timestral-209M 73.1 79.5 74.1 64.5 83.8 74.3 55.4 89.7 69.5 75.5 81.1 77.6 W80 Chronos-2 3.44 3.39 2.81 0.785 0.781 0.722 3.68 4.85 3.32 4.12 3.78 3.82 TimesFM-3 3.26 3.19 2.86 1.00 0.787 0.825 4.99 4.62 3.91 3.88 3.97 3.48
+> Toto-2.0 3.50 3.48 2.86 0.706 0.722 0.669 3.09 4.38 3.05 3.65 3.45 3.46 Timestral-209M 3.13 2.94 2.79 0.775 3.01 0.699 3.27 3.26 3.34 3.47 3.53 3.31
+
+present, while a forecast also needs to know how the system arrived there. For every channel, the read-out therefore takes both the estimator’s 21 quantiles of the present value and its internal state at the newest reading, which summarizes the channel’s past readings and their relation to the other channels. It projects the two linearly and, with a three-layer MLP that also reads an embedding of the lead time, predicts a correction to each of the 21 quantiles at each requested lead time. The corrections are added to the estimator’s quantiles of the present value, and the sums are sorted so that the quantiles stay monotone. Since the last layer of the MLP starts at zero, the untrained read-out holds the current state estimate over the whole horizon, and training only has to learn how the state moves away from it. The read-out is trained on the pinball loss, stops early on its validation loss and is tested at the weights with the lowest validation loss. We forecast the four systems of Section 4.2.1, with each channel thinned at its own bandwidth as there. Each window holds 64 steps of history up to t0 and asks for every measured channel at each of the 16 steps after t0; the control inputs after t0 are not given. We compare the read-out with two groups of baselines. Hi-Patch [34] and ASTGI [35] are IMTS forecasters whose every weight is trained on the plant, with the same 21-quantile output, loss and stopping rule as our read-out; we ran them on every system except Silverbox. Chronos-2, TimesFM-3, Toto-2.0 and Timestral-209M forecast zero-shot from every channel’s history, with the missing steps left to their native handling (Section 4.2.2). Table 3 shows that a small read-out on the frozen estimator forecasts more accurately than every zero-shot TSFM on Silverbox, ball-and-beam and winding, by a wide margin, and is close to the 14 best of them on PRONTO, where it attains the lowest CRPS and Winkler score. It also outperforms ASTGI on every system where ASTGI was run, and Hi-Patch on PRONTO, while Hi-Patch, trained in full on the plant, is the most accurate model on ball-and-beam and winding. Adapting the estimator to forecasting thus costs only the training of a small read-out, which already surpasses general-purpose forecasters that are orders of magnitude larger, although a forecaster trained in full can still be more accurate on some plants. 
+
+4.3 Ablation Study 
+
+Time embedding. Our estimator reads where each slot sits in the history through learned slot-position embeddings, and reads its age only as an input feature (Eq. (6)). An alternative is to read age inside attention: GRAPE [36] extends rotary position embeddings [37] from token indices to any scalar phase. In a variant of our estimator, each layer of the per-channel Transformer replaces the slot-position embeddings with the phase ϕv,i = log(1 + ∆ v,i /τ ), with τ = 100 ms, and applies both forms of GRAPE: it rotates the queries and keys by angles proportional to the phase, and adds to each attention score a non-positive bias, linear in the phase gap and gated by the query and the key. Attention then depends on the ratio of two slots’ ages rather than on their positions. The variant keeps the age features, is pre-trained from scratch on the same corpus with the same recipe, and is then trained further, so it receives more training than our estimator. Table 4 shows that our design is more accurate. It attains a lower MAE, CRPS and Winkler score than the GRAPE variant on all four systems, a lower MSE on three, and coverage closer to 80% on all four; only on winding is the MSE of the GRAPE variant lower, by less than the spread across draws. One explanation is that the slot index tells attention how many reports separate two slots, which the ratio of their ages does not, while the age features already give each slot its own age. 15 Table 3: Forecasting 16 steps ahead on the four systems of Table 1, with the same thinning. Hi-Patch and ASTGI train every weight on the plant and were not run on Silverbox (–); the TSFMs forecast zero-shot; our read-out trains only a small head on the frozen estimator. Every trained model uses the weights with the lowest validation loss, except for the entries marked †, which were scored only at the final weights. Lower is better, except for coverage, whose target is 80%. The best value per system and metric is in bold. 
+
+Metric Model Silverbox PRONTO Ball-and-beam Winding MSE Hi-Patch – 0.640 0.104 0.276 
+
+ASTGI – 1.74 1.15 1.05 Chronos-2 1.05 0.152 0.558 1.20 TimesFM-3 0.831 0.144 0.574 1.16 Toto-2.0 1.01 0.131 0.563 1.01 Timestral-209M 0.816 0.138 0.599 1.03 Ours 0.537 0.133 0.319 0.552 MAE Hi-Patch – 0.279 0.252 0.369 
+
+ASTGI – 0.461 0.925 0.840 Chronos-2 0.752 0.139 0.607 0.852 TimesFM-3 0.659 0.128 0.608 0.789 Toto-2.0 0.726 0.125 0.612 0.767 Timestral-209M 0.662 0.125 0.649 0.754 Ours 0.536 0.127 0.470 0.553 CRPS Hi-Patch – 0.253 0.193 0.318 †
+
+ASTGI – 0.420 0.649 † 0.587 †
+
+Chronos-2 0.583 0.113 0.578 0.661 TimesFM-3 0.525 0.109 0.551 0.633 Toto-2.0 0.575 0.105 0.549 0.596 Timestral-209M 0.514 0.167 0.514 0.591 Ours 0.432 0.102 † 0.366 0.431 Cov 80 (%) Hi-Patch – 57.3 80.6 45.3 †
+
+ASTGI – 58.7 93.0 † 76.4 †
+
+Chronos-2 82.0 80.5 57.7 69.2 TimesFM-3 63.0 44.0 20.6 65.5 Toto-2.0 68.7 57.0 46.5 74.5 Timestral-209M 79.5 83.8 89.7 81.1 
+
+Ours 83.9 74.1 † 72.1 84.9 W80 Hi-Patch – 2.11 1.12 2.26 †
+
+ASTGI – 3.66 2.73 † 3.38 †
+
+Chronos-2 3.39 0.781 4.85 3.78 TimesFM-3 3.19 0.787 4.62 3.97 Toto-2.0 3.48 0.722 4.38 3.45 Timestral-209M 2.94 3.01 3.26 3.53 Ours 2.64 0.679 † 1.93 2.54 
+
+16 Table 4: Ablation of the time embedding on the four systems of Table 1, with the same thinning. 
+
+Ours reads each slot’s position through learned embeddings, as in Table 1; GRAPE-M+A replaces them with both forms of GRAPE. Each entry is the mean and standard deviation over three test draws. Lower is better, except for coverage, whose target is 80%. The best value per system and metric is in bold. 
+
+Metric Model Silverbox PRONTO Ball-and-beam Winding MSE GRAPE-M+A 0.394 ±0.007 0.0410 ±0.0015 0.116 ±0.017 0.161 ±0.009 
+
+Ours 0.350 ±0.007 0.0363 ±0.0007 0.106 ±0.024 0.164 ±0.003 
+
+MAE GRAPE-M+A 0.440 ±0.004 0.0673 ±0.0008 0.249 ±0.015 0.265 ±0.012 
+
+Ours 0.416 ±0.004 0.0638 ±0.0008 0.234 ±0.027 0.259 ±0.009 
+
+CRPS GRAPE-M+A 0.351 ±0.003 0.0559 ±0.0005 0.212 ±0.014 0.225 ±0.010 
+
+Ours 0.328 ±0.003 0.0528 ±0.0006 0.197 ±0.019 0.215 ±0.009 
+
+Cov 80 (%) GRAPE-M+A 74.1 ±0.2 69.6 ±0.5 51.1 ±4.8 50.8 ±2.5 
+
+Ours 74.5 ±0.3 79.8 ±0.3 53.6 ±8.1 60.9 ±3.0 
+
+W80 GRAPE-M+A 2.18 ±0.02 0.379 ±0.003 1.47 ±0.16 1.63 ±0.07 
+
+Ours 1.98 ±0.02 0.359 ±0.005 1.34 ±0.20 1.48 ±0.07 
+
+17 5 Conclusions 
+
+We proposed to treat causal state estimation as an explicit intermediate task for IMTS: at every event time, estimate the current sensor state of every channel from the reports measured and received by that time, and express the uncertainty of each estimate as quantiles. Our estimator embeds each report by its value, summarizes each channel’s recent reports together with their ages, and lets the channels exchange information through attention, without resampling the readings to a grid. It is pre-trained once, on simulated controlled and autonomous dynamical systems, and applied to new systems without further training. Applied zero-shot to four public benchmark systems whose channels are thinned at their own band-width, the estimator attained a lower squared error than persistence, and a lower squared error and CRPS than TSFMs orders of magnitude larger, on every system, although the TSFMs read the same reports. Its estimates also serve downstream models. Filling the missing history of a zero-shot TSFM with them improved the probabilistic forecasts of four models on most systems, without retraining them. A small read-out trained on the frozen estimator forecast more accurately than every zero-shot TSFM on three of the four systems and than ASTGI on every plant where it was run, although Hi-Patch, trained in full, remained more accurate on two plants. Together, these results indicate that pre-training on simulated physical systems, with causal state estimation as the only objective, yields representations that transfer to unseen physical systems and downstream forecasting. 
+
+# 6 Future Work 
+
+Several directions follow from these results. • Online downstream tasks. Using the estimated state and its uncertainty as the input of soft sensing, fault detection and control, which may use only past reports; PRONTO, for instance, was recorded with induced faults for this purpose. • Deeper integration with TSFMs. Adapting TSFMs to read the estimator’s quantiles directly, rather than through one filled history per quantile level. • A foundation model for IMTS. Many general-purpose TSFMs expect a regular grid and handle missing values only by masking or interpolation. A natural next step is to scale our estimator, its pre-training corpus and its read-outs into a foundation model dedicated to IMTS: one that reads every report at its own time, estimates the current state causally, and serves forecasting, imputation and soft sensing from a single pre-trained representation, adapting with few examples when some data of the target system is available. 
+
+# References 
+
+[1] Yulia Rubanova, Ricky T. Q. Chen, and David K. Duvenaud. Latent ordinary differential equations for irregularly-sampled time series. In Advances in Neural Information Processing 
+
+18 Systems , volume 32, 2019. [2] Satya Narayan Shukla and Benjamin M. Marlin. Multi-time attention networks for irregularly sampled time series. In International Conference on Learning Representations , 2021. [3] W. Zhang, C. Yin, H. Liu, X. Zhou, and H. Xiong. Irregular multivariate time series fore-casting: A transformable patching graph neural networks approach. In Proceedings of the 41st International Conference on Machine Learning , volume 235 of Proceedings of Machine Learning Research , pages 60179–60196, 2024. [4] Steven L. Brunton and J. Nathan Kutz. Linear control theory. In Data-Driven Science and Engineering: Machine Learning, Dynamical Systems, and Control , pages 276–320. Cambridge University Press, 2019. [5] Seyed Mehran Kazemi, Rishab Goel, Sepehr Eghbali, Janahan Ramanan, Jaspreet Sahota, Sanjay Thakur, Stella Wu, Cathal Smyth, Pascal Poupart, and Marcus Brubaker. Time2vec: Learning a vector representation of time. arXiv preprint arXiv:1907.05321 , 2019. [6] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, and Illia Polosukhin. Attention is all you need. In Advances in Neural Infor-mation Processing Systems (NIPS) , pages 5998–6008, 2017. [7] Juho Lee, Yoonho Lee, Jungtaek Kim, Adam R. Kosiorek, Seungjin Choi, and Yee Whye Teh. Set transformer: A framework for attention-based permutation-invariant neural networks, 2019. [8] Tilmann Gneiting and Adrian E. Raftery. Strictly proper scoring rules, prediction, and esti-mation. Journal of the American Statistical Association , 102(477):359–378, 2007. [9] Gene F. Franklin, J. David Powell, and Abbas Emami-Naeini. Feedback Control of Dynamic Systems . Pearson, 8th edition, 2019. [10] Andrew G. Barto, Richard S. Sutton, and Charles W. Anderson. Neuronlike adaptive elements that can solve difficult learning control problems. IEEE Transactions on Systems, Man, and Cybernetics , SMC-13(5):834–846, 1983. [11] Michael A. Henson and Dale E. Seborg, editors. Nonlinear Process Control . Prentice Hall, 1997. [12] W. I. Rowen. Simplified mathematical representations of heavy-duty gas turbines. Journal of Engineering for Power , 105(4):865–869, 1983. [13] Balthasar van der Pol. On “relaxation-oscillations”. The London, Edinburgh, and Dublin Philo-sophical Magazine and Journal of Science , 2(11):978–992, 1926. [14] Georg Duffing. Erzwungene Schwingungen bei veränderlicher Eigenfrequenz und ihre technische Bedeutung . Vieweg, 1918. [15] Yoshiki Kuramoto. Self-entrainment of a population of coupled non-linear oscillators. In In-ternational Symposium on Mathematical Problems in Theoretical Physics , volume 39 of Lecture Notes in Physics , pages 420–422. Springer, 1975. [16] Paul Erdős and Alfréd Rényi. On random graphs I. Publicationes Mathematicae Debrecen ,6:290–297, 1959. 19 [17] Edward N. Lorenz. Predictability: A problem partly solved. In Proceedings of the Seminar on Predictability , volume 1. ECMWF, 1996. [18] William Gilpin. Chaos as an interpretable benchmark for forecasting and data-driven mod-elling. In Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks , volume 1, 2021. [19] Alfred J. Lotka. Elements of Physical Biology . Williams & Wilkins, 1925. [20] Vito Volterra. Fluctuations in the abundance of a species considered mathematically. Nature ,118:558–560, 1926. [21] J. M. Burgers. A mathematical model illustrating the theory of turbulence. Advances in Applied Mechanics , 1:171–199, 1948. [22] Yoshiki Kuramoto. Diffusion-induced chaos in reaction systems. Progress of Theoretical Physics Supplement , 64:346–367, 1978. [23] G. I. Sivashinsky. Nonlinear analysis of hydrodynamic instability in laminar flames I. derivation of basic equations. Acta Astronautica , 4(11–12):1177–1206, 1977. [24] Jonathan Citrin, Ian Goodfellow, Akhil Raju, Jeremy Chen, Jonas Degrave, Craig Donner, Federico Felici, Philippe Hamel, Andrea Huber, Dmitry Nikulin, David Pfau, Brendan Tracey, Martin Riedmiller, and Pushmeet Kohli. TORAX: A fast and differentiable tokamak transport simulator in JAX. arXiv preprint arXiv:2406.06718 , 2024. [25] John C. Butcher. Numerical Methods for Ordinary Differential Equations . John Wiley & Sons, Chichester, UK, 3 edition, 2016. [26] Linda Petzold. Automatic selection of methods for solving stiff and nonstiff systems of ordinary differential equations. SIAM Journal on Scientific and Statistical Computing , 4(1):136–148, 1983. [27] Abdul Fatir Ansari, Oleksandr Shchur, Jaris Küken, Andreas Auer, Boran Han, Pedro Mercado, Syama Sundar Rangapuram, Huibin Shen, Lorenzo Stella, Xiyuan Zhang, Mononito Goswami, Shubham Kapoor, Danielle C. Maddix, Pablo Guerron, Tony Hu, Junming Yin, Nick Erickson, Prateek Mutalik Desai, Hao Wang, Huzefa Rangwala, George Karypis, Yuyang Wang, and Michael Bohlke-Schneider. Chronos-2: From univariate to universal forecasting, 2025. [28] Google Research. TimesFM 3: A zero-shot foundation model for multivariate forecasting. https://research.google/blog/ timesfm-3-a-zero-shot-foundation-model-for-multivariate-forecasting/ , 2026. [29] Adrien Petralia et al. Timestral, 2026. [30] Torbjörn Wigren and Johan Schoukens. Three free data sets for development and benchmarking in nonlinear system identification. In Proceedings of the European Control Conference (ECC) ,pages 2933–2938, 2013. [31] Anna Stief, Ruomu Tan, Yi Cao, James R. Ottewill, Nina F. Thornhill, and Jerzy Baranowski. A heterogeneous benchmark dataset for data analytics: Multiphase flow facility case study. 
+
+Journal of Process Control , 79:41–55, 2019. 20 [32] Bart De Moor, Peter De Gersem, Bart De Schutter, and Wouter Favoreel. DAISY: A database for identification of systems. Journal A , 38(3):4–5, 1997. [33] Emaad Khwaja, Chris Lettieri, Gerald Woo, Eden Belouadah, Marc Cenac, Guillaume Jarry, Enguerrand Paquin, Xunyi Zhao, Viktoriya Zhukov, Othmane Abou-Amal, Chenghao Liu, Ameet Talwalkar, and David Asker. Toto 2.0: Time series forecasting enters the scaling era, 2026. [34] Yicheng Luo, Bowen Zhang, Zhen Liu, and Qianli Ma. Hi-patch: Hierarchical patch GNN for irregular multivariate time series. In Forty-second International Conference on Machine Learning , 2025. [35] Xvyuan Liu, Xiangfei Qiu, Hanyin Cheng, Xingjian Wu, Chenjuan Guo, Bin Yang, and Jilin Hu. Astgi: Adaptive spatio-temporal graph interactions for irregular multivariate time series forecasting, 2026. [36] Yifan Zhang, Zixiang Chen, Yifeng Liu, Zhen Qin, Huizhuo Yuan, Kangping Xu, Yang Yuan, Quanquan Gu, and Andrew Chi-Chih Yao. Group representational position encoding, 2026. [37] Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha, Bo Wen, and Yunfeng Liu. Roformer: Enhanced transformer with rotary position embedding, 2023. [38] Zichong Li, Liming Liu, Chen Liang, Weizhu Chen, and Tuo Zhao. NorMuon: Making muon more efficient and scalable. In Tong Zhang, Miroslav Dudik, Martin Jaggi, Alekh Agarwal, Sharon Li, Dale Schuurmans, Jerry Zhu, Felix Berkenkamp, Hanze Dong, and Alberto Bietti, editors, Proceedings of the 43rd International Conference on Machine Learning , volume 306 of 
+
+Proceedings of Machine Learning Research , pages 68514–68533. PMLR, 06–11 Jul 2026. [39] Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization, 2019. 
+
+# 7 Appendix 
+
+7.1 Training Configuration 
+
+The estimator has width D = 64 throughout. Each channel’s sequence holds its L = 64 most recent reports; the per-channel Transformer has four layers with four heads, the seed query that pools them has four heads, and one Transformer layer exchanges information across channels. The age encoding has 16 Time2Vec features and four span features (Eq. (6)), and the quantile head outputs 
+
+K = 21 quantiles. We pre-train with NorMuon [38] at a learning rate of 10 −3 for the weight matrices of the value embedding and the estimator, and with AdamW [39] at 10 −4 for the remaining parameters, including the quantile head, without weight decay. The set of active training episodes varies across training stages. Each step reads a batch of 64 examples, and training runs for 50 epochs of 5,000 steps, 250,000 steps in all, with the learning rate decayed to zero along a cosine schedule. Gradients are clipped to a norm of 1, and training runs in 32-bit floating point. We use the weights at the end of training. 21

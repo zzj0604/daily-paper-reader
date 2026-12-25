@@ -1,0 +1,1449 @@
+Title: Data-Driven Reachability with Closed-Loop PAC Guarantees
+
+URL Source: https://arxiv.org/pdf/2612.35190v1
+
+Published Time: Tue, 22 Dec 2026 07:43:58 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+# Data-Driven Reachability with Closed-Loop PAC Guarantees 
+
+## Mahdi Nazeri 1,2 , Sadegh Soudjani 2,3 and Alessandro Abate 11Department of Computer Science, University of Oxford, Oxford, United Kingdom 
+
+> 2
+
+## Max Planck Institute for Software Systems, Kaiserslautern, Germany 
+
+> 3
+
+## School of Computer Science, University of Birmingham, Birmingham, United Kingdom mahdi.nazeri@cs.ox.ac.uk, s.surname@bham.ac.uk, alessandro.abate@cs.ox.ac.uk 
+
+## Abstract 
+
+This paper addresses the computation of for-ward reachable sets for discrete-time stochastic dy-namical systems with unknown nonlinear dynam-ics and additive disturbances. While data-driven methods often use sampling techniques to derive probably approximately correct (PAC) guarantees, they typically assume identical design-time and deployment-time distributions. However, any feed-back controller induces a distribution over vis-ited states that generally differs from the open-loop distribution. This distribution shift can invali-date standard correctness guarantees, presenting a major limitation in data-driven controller synthe-sis. We propose a novel framework that leverages the smoothing induced by additive disturbances with bounded densities to derive closed-loop PAC guarantees. Crucially, our guarantees hold simul-taneously for all admissible feedback controllers, thereby enabling synthesis. To demonstrate the ef-fectiveness of our approach, we synthesize con-trollers with closed-loop PAC guarantees for non-linear stochastic systems without requiring Lips-chitz continuity of the dynamics or closed-loop tra-jectories. 
+
+## 1 Introduction 
+
+Formal verification of safety-critical systems—such as au-tonomous vehicles, power plants, and avionics—frequently relies on the computation of forward reachable sets (FRSs) —the set of states the dynamical system can reach from a given initial set under feasible control inputs. In practice, however, system dynamics are often complex and/or lack precise mod-els, making analytical computation of forward reachable sets intractable or expensive. To address this challenge, recent works focus on the data-driven construction of forward reachable sets (FRSs) with for-mal correctness guarantees, using matrix zonotopes [Alan-war et al. , 2023], ellipsoids [Park et al. , 2024], Christoffel functions [Tebjou et al. , 2023; Devonport et al. , 2023], neu-ral networks [Sun and Mitra, 2022], and Gaussian processes [Akametalu et al. , 2014; Griffioen and Arcak, 2023]. Statisti-cal learning methods such as conformal prediction [Hashemi 
+
+et al. , 2023; Muthali et al. , 2023], scenario optimization [Sar-tipizadeh et al. , 2019; Devonport and Arcak, 2020; Dietrich 
+
+et al. , 2024], and the holdout method [Dietrich et al. , 2025] have been shown to be promising, requiring minimal data and generalizing to many systems without restrictive assumptions such as linearity or Lipschitz continuity. Most recently, Dietrich et al. [2026] demonstrated that the well-known holdout method performs effectively despite its simplicity compared to existing methods. The holdout method splits the data into disjoint training and testing sets. Initially, the forward reachable set is computed from the train-ing data using any desired technique. The testing set is then used to evaluate the FRS through the standard binomial tail inversion [Clopper and Pearson, 1934], which provides prob-ably approximately correct (PAC) guarantees. Specifically, for a given confidence level 1 − β, one can derive a miscov-erage bound ϵ such that the FRS captures at least 1 − ϵ of the total probability mass. That is, the next state of the system lies within the FRS with a probability of at least 1 − ϵ at a confidence level of 1 − β.Despite these advances, statistical approaches remain fun-damentally vulnerable to distribution shift . The (1 −ϵ, 1−β)
+
+guarantee for the (probabilistic) forward reachable set relies on the assumption that the testing and deployment samples are realizations from the same distribution. In practice, how-ever, this assumption is often violated during closed-loop op-erations. For example, if realizations from a given (say, uni-form) distribution are initially used to compute the FRS and to synthesize a controller, the resulting closed-loop system during deployment is endowed with a different distribution that is a priori unknown at design time. Hence, because con-troller deployment changes the distribution of visited states, the probabilistic guarantees originally derived for the FRS— and, by extension, the safety guarantees on the dynamics— may no longer hold. Addressing this challenge requires bridging statistical learning theory with control theory. Prior work accounts for distribution shift using f -divergence bounds [Hashemi et al. , 2024], Wasserstein distance bounds [Pantazis and Chong, 2026], or importance weights [Park et al. , 2022], which re-quire knowledge or estimation of the shift with respect to the deployment distribution. In control settings, Coppola et al. [2022; 2026] rely on assumptions on the dynamics to ex-tend guarantees beyond the sampled horizon, while Ma et arXiv:2612.35190v1 [eess.SY] 21 Dec 2026 al. [2026] require closed-loop trajectories to provide closed-loop guarantees. In this work, we exploit the smoothing in-duced by the disturbances themselves to establish a direct link between the design-time and deployment-time distri-butions, enabling correct-by-construction synthesis without deployment-time samples or restrictive assumptions on the dynamics. We focus on discrete-time stochastic dynamical systems with additive disturbance and assume black-box access to the system dynamics and knowledge of the disturbance distribu-tion. The main contributions of this paper are as follows. 1. Closed-Loop PAC Guarantees. We demonstrate that the disturbance distribution is sufficient to obtain closed-loop PAC guarantees, eliminating the need to model, ap-proximate, or obtain samples from the closed-loop dy-namics. We provide generalized PAC bounds (1 −ϵ′, 1−
+
+β′) for disturbance distributions with bounded or un-bounded support. 2. End-to-End Formal Verification & Synthesis. We integrate our generalized PAC guarantees into an abstraction-based synthesis framework. This framework synthesizes controllers with closed-loop PAC guarantees for black-box nonlinear stochastic systems without as-suming linearity or Lipschitz continuity of the dynam-ics. 3. Empirical Validation. We evaluate the synthesized controller and its reach-while-avoid guarantees on mul-tiple stochastic systems, including the four-dimensional Dubins vehicle. The remainder of this paper is organized as follows. Sec-tion 2 introduces the preliminaries and formally states the problem. Section 3 presents our main closed-loop PAC guar-antee and a proof sketch. Section 4 formulates the two-player game abstraction and controller synthesis. Section 5 presents our experimental evaluations. Finally, Section 6 concludes the paper and discusses future research directions. 
+
+## 2 Preliminaries 
+
+Let R denote the set of real numbers, N0 the set of non-negative integers, and N the set of positive integers. A prob-ability space (Ω , F, P) consists of a sample space Ω, a σ-algebra F, and a probability measure P : F → [0 , 1] . For a measurable set B ⊂ Rd with a finite volume Vol( B) > 0, the density function of the uniform distribution Unif( B) is 
+
+pUnif( B)(x) = 1Vol( B) 1B (x),
+
+where 1B (x) = {︃ 1 if x ∈ B, 
+
+0 if x / ∈ B. 
+
+Stochastic systems. A discrete-time (possibly nonlinear) stochastic system with an additive disturbance is given by 
+
+xt+1 = f (xt, u t) + wt, xt ∈ X , t ∈ N0, (1) where xt ∈ X ⊂ Rd is the state, ut ∈ U is the symbolic control input, and wt ∈ Rd is a realization of the additive disturbance Wt at time step t. The positive integer d denotes the state dimension. The state space is partitioned into an operating region X and an absorbing region Xout such that if xt ∈ X out , then xt+i = xt ∈ X out for all i ∈ N without further disturbance. The set of permissible control inputs U
+
+is of finite cardinality. The measurable transition function f : X × U → X ∪ X out 
+
+captures the deterministic component of the dynamics by mapping each state-input pair (xt, u t) to the nominal next state, ˆxt+1 = f (xt, u t). Let ζt = (x0, x 1, . . . , x t) rep-resent a finite state trajectory up to time step t. Let Z =⋃︁  
+
+> t∈N0
+
+(X ∪ X out )t+1 be the space of all finite trajectories. A feedback controller π : Z → U is a measurable function that maps a given trajectory ζt to a control input ut = π(ζt). A controller π is called memoryless (or Markovian) if the con-trol input depends solely on the current state, i.e., ut = π(xt)
+
+for all t ∈ N0.The initial state x0 is sampled from an initial distribution, represented by the random variable X0. For a system op-erating in closed loop under controller π, let Xt and ˆXt de-note the random variables representing the actual and nominal states at time step t ∈ N, with ˆXt = Xt−1 if Xt−1 ∈ X out .The actual state has (sub-)probability density function pπXt on 
+
+X .We partition the operating region X ⊂ Rd into N ∈ N
+
+measurable regions of positive finite volume, denoted by 
+
+X1, . . . , XN , satisfying two conditions: (i) For any i̸ = j,the regions do not intersect ( Xi ∩ X j = ∅), and (ii) The union of them covers the entire operating region ( ⋃︁ Ni=1 Xi =
+
+X = Rd \ X out ). We define the mapping ι : X ∪ X out →{1, . . . , N, s out } by ι(x) = i if and only if x ∈ X i, where 
+
+Xsout = Xout . A feedback controller π is called admissible 
+
+if, for each fixed past trajectory (x0, . . . , x t−1), it applies the same control input for all states xt within any given region Xi.The past trajectory is empty at t = 0 . Let Π denote the set of all admissible controllers. For each region–input pair (Xs, u ),let D(Xs, u ) denote the random dataset and D(Xs, u ) its ob-served realization, and write D and D for their collections across all pairs. Following the holdout method, we partition 
+
+D(Xs, u ) into disjoint training and testing sets Dtrain (Xs, u )
+
+and Dtest (Xs, u ) of sizes ntrain and ntest , respectively. 
+
+Assumption 1 (Black-box Dynamics) . The transition func-tion f is analytically unknown, but we have black-box access (e.g., via a simulator or experimental setup) to obtain one-step samples (xi, u i, x + 
+
+> i
+
+), where x+ 
+
+> i
+
+= f (xi, u i) + wi for a disturbance realization wi.
+
+Assumption 2 (Design-Time Sampling) . For each (Xs, u ),
+
+D(Xs, u ) consists of one-step transition samples (xi, u, x + 
+
+> i
+
+).The states xi ∼ pX,s (e.g., uniform on Xs) and disturbances 
+
+wi ∼ pW are mutually independent, and each is independent and identically distributed (i.i.d.). Samples are mutually in-dependent across all region–input pairs. The partition and training–testing split are fixed a priori. 
+
+Assumption 3 (Disturbance Process) . The additive distur-bances {Wt}t∈N0 are i.i.d. with a density pW defined on the 
+
+d-dimensional Euclidean space, and each Wt is independent of all prior randomness. We do not require the realizations 
+
+wt to be directly observable. Assumption 4 (Disturbance Distribution) . The disturbance density admits a known finite upper bound M ≥ ∥ pW ∥∞,where ∥pW ∥∞ denotes the essential supremum of pW . This covers common densities over Rd such as uniform, triangular, truncated Gaussian, and nonsingular Gaussian. 
+
+Forward reachable sets. Based on previous work [De-vonport and Arcak, 2020; Dietrich et al. , 2024; Dietrich 
+
+et al. , 2025], we provide ϵ-accurate forward reachable sets with PAC guarantees for unknown (nonlinear) systems. We compute an empirical forward reachable set based on the training set Dtrain (Xs, u ) = {(xi, u, x + 
+
+> i
+
+)}ntrain  
+
+> i=1
+
+. Let ¯ϵ ∈
+
+[0 , 1) be a user-defined probability hyperparameter that con-trols the inclusiveness of the FRS. We empirically compute 
+
+FRS D(Xs, u ) by taking the union of the minimum number of regions Xj to contain at least a 1 − ¯ϵ fraction of the next states from the training set (x, u, x +) ∈ Dtrain (Xs, u ). For-mally, 
+
+FRS D(Xs, u ) := ⋃︂ 
+
+> j∈Q∗
+
+Xj , (2) where Q∗ ∈ arg min Q⊆{ 1,...,N,s out } |Q| subject to ⃓⃓⃓ 
+
+{(xi, u, x + 
+
+> i
+
+) ∈ Dtrain (Xs, u ) | x+ 
+
+> i
+
+∈⋃︁ j∈Q Xj }⃓⃓⃓ 
+
+ntrain 
+
+≥ 1 − ¯ϵ. 
+
+We efficiently compute Q∗ by iterating over regions in de-scending order of the number of sampled next states they contain until the coverage constraint is met. In practice, ¯ϵ
+
+is typically set to zero (or near zero) 1 to capture all (or nearly all) sampled next states in the training set. We use the testing set Dtest (Xs, u ) to compute PAC guar-antees via the binomial tail inversion [Clopper and Pear-son, 1934]. Let k ∈ { 0, . . . , n test } be the number of test-ing samples with the next state contained in the computed FRS, i.e., x+ ∈ FRS D(Xs, u ). For any desired confidence 
+
+1 − β ∈ (0 , 1) , the miscoverage bound ϵ is 1 if k = 0 and otherwise the unique solution in [0 , 1] of 
+
+β =
+
+> ntest
+
+∑︂ 
+
+> i=k
+
+(︃ 
+
+ntest 
+
+i)︃ (1 − ϵ)iϵntest −i. (3) 
+
+Theorem 1 (Design-Time PAC Guarantees [Clopper and Pearson, 1934]) . For a fixed region–input pair (Xs, u ), let 
+
+FRS D(Xs, u ) be the empirical forward reachable set in Eq. (2) , and ϵ(D) the miscoverage bound computed via Eq. (3) from the testing count k(D). Let X+ = f (X, u ) + W
+
+be the next state induced by new independent samples of 
+
+X ∼ pX,s and W ∼ pW . Then, for any fixed β ∈ (0 , 1) ,
+
+PD(︁ PX+(︁ X+ ∈ FRS D(Xs, u ) | D)︁ ≥ 1 − ϵ(D))︁ ≥ 1 − β. 
+
+Remark 1. For a fixed empirical FRS and any fixed confi-dence parameter β ∈ (0 , 1) , the miscoverage bound ϵ derived via Theorem 1 converges almost surely to the true miscover-age probability ps,u := PX+ (X+ /∈ FRS D(Xs, u )) as more testing samples are collected. Figure 1 illustrates this con-vergence for ps,u ∈ { 0, 10 −5}.         
+
+> 10 110 210 310 410 510 610 710 810 910 10
+> 10 0
+> 10 −1
+> 10 −2
+> 10 −3
+> 10 −4
+> 10 −5
+> 10 −6
+> 10 −7
+> 10 −8
+> 10 −9
+> 10 −10
+> Miscoverage Bound ( ϵ)
+
+Sample Size ( ntest )
+
+ps,u = 10 −5        
+
+> ps,u  = 0
+> 1−10 −2
+> 1−10 −4
+> 1−10 −6
+> 1−10 −8
+
+Figure 1: The miscoverage bound ϵ for different testing sample sizes (ntest ) and confidence levels ( 1 − β). The empirical FRS captures all probability mass ( ps,u = 0 ) or 99 .999% of the probability mass (ps,u = 10 −5). We used the (rounded) expected number of suc-cesses as the number of successful samples k.
+
+Limitations. The design-time PAC guarantee in Theorem 1 applies directly to future (deployment-time) states sampled from the same distribution pX,s . However, the closed-loop state distribution pπXt usually diverges from the design-time distribution pX,s for t ∈ N. This distribution shift invalidates the probabilistic guarantees of the FRSs, and therefore the certificates established at design time may not hold at deploy-ment. Intuitively, the feedback controller can steer trajecto-ries into parts of the state space where the empirical FRS has high local miscoverage. To formalize this, recall that D denotes the collection of all random datasets and D its observed realization, and let Ut =
+
+π(X0, . . . , X t) be the applied input. Define the miscoverage event 
+
+Et =
+
+> N
+
+⋃︂ 
+
+> i=1
+
+{Xt ∈ X i, X t+1 /∈ FRS D(Xi, U t)}.
+
+Let Pπ 
+
+> D
+
+denote the probability measure over closed-loop tra-jectories under π for fixed data D. The core motivating prob-lem of this research is formally stated next. 
+
+Problem 1. Given the empirical FRSs and design-time PAC guarantees (ϵi,u , β i,u ) from Theorem 1, find (ϵ′, β ′)
+
+such that, with probability at least 1−β′ over the sampling of D, simultaneously for all admissible controllers π and 
+
+t ∈ N,
+
+Pπ
+
+> D
+
+(Et) ≤ ϵ′.
+
+In other words, 
+
+PD(∀π ∈ Π, ∀t ∈ N : Pπ
+
+> D
+
+(Et) ≤ ϵ′(D)) ≥ 1 − β′.
+
+> 1
+
+For disturbances with unbounded support (e.g., Gaussian), we use ¯ϵ > 0 to prevent the FRS from growing arbitrarily large. I. Take Samples                                   
+
+> One-step transition samples
+> X∼Unif( Xs)W∼pW
+> Xs
+> f(x, u ) + w
+> II. Compute the FRS
+> Design-Time PAC Guarantee
+> (1 −ϵ, 1−β)
+> FRS
+> III. Closed-Loop PAC Guarantee
+> With confidence at least 1−β′
+> Pπ
+> D(Et)≤ϵ′∀π∈Π,∀t∈N
+> κ= sup
+> ˆx∈Rd
+> N∑︂
+> i=1
+> Vol( Xi)Mi(ˆ x)
+> ϵ′=κϵ, β′= max
+> i,u βi,u
+> IV. Robust Policy Synthesis
+> Policy πwith Correctness Guarantee
+> Pπ
+> D(reach-while-avoid )≥pK∗(s0)
+> XU
+> XT
+
+Figure 2: Overview of our approach. Orange denotes Xs and blue denotes the FRS. (I) A state X ∼ Unif( Xs) and a disturbance W ∼ pW
+
+generate the observed transition (x, u, x +) with x+ = f (x, u ) + w. (II) The FRS computed via Eq. (2), with a design-time PAC guarantee from Theorem 1. (III) The closed-loop miscoverage bound accounts for the shift from the uniform density pUnif( Xs) to the closed-loop state density pπXt . (IV) Synthesize a controller π with a certified lower bound on the satisfaction probability. 
+
+## 3 Robust Closed-Loop PAC Guarantee 
+
+To address Problem 1, we exploit the structure that is in-duced by the additive disturbance to bound the deviation of the closed-loop state distribution pπXt from pUnif( Xs) on each region Xs, and use this bound to derive correctness guaran-tees under any admissible controller. The primary challenge here is that even a smooth density of bounded support can be shifted so that its support overlaps a region in an arbitrarily small set. This is problematic because conditioning on the region concentrates the entire probability mass on this arbi-trarily small set and therefore prevents the potential of any non-trivial guarantees without additional information. We circumvent this problem by instead bounding the un-conditional probability that the transition at time step t ∈
+
+N misses its corresponding FRS. The key observation is that, conditioned on any fixed (arbitrary) nominal state, the bounded disturbance density prevents probability mass from concentrating on an arbitrarily small subset of a region. For each region, the induced state distribution either covers a sub-stantial portion of it (where the design-time PAC guarantee remains informative) or overlaps only a small subset of it, in which case the system is unlikely to land there. This section uses this observation to provide our solution to Problem 1. Because our guarantee holds simultaneously over all admis-sible controllers π ∈ Π and time steps t ∈ N, it remains valid when π is synthesized from the collected data D and can be composed across steps for finite-horizon verification. To bound closed-loop miscoverage, we compare the closed-loop state density on each region Xi with the uni-form design-time density 1/ Vol( Xi). Let ϵ = max i,u ϵi,u 
+
+denote the maximum design-time miscoverage bound over all region–input pairs. For a transition from X with nominal next state ˆx ∈ Rd, the next-state density is the shifted disturbance density pW (x − ˆx). Its local peak over Xi is 
+
+Mi(ˆ x) := ess sup 
+
+> x∈X i
+
+pW (x − ˆx) ≤ M. 
+
+On Xi, the ratio between the closed-loop and uniform den-sities is at most Vol( Xi) Mi(ˆ x). Combining these regional bounds gives our main closed-loop PAC guarantee for all ad-missible controllers. 
+
+Theorem 2 (Closed-Loop PAC Guarantees) . Under Assumptions 1–4, let (ϵi,u , β i,u ) be the design-time PAC guarantees from Theorem 1 under uniform sam-pling within each region, and let ϵ = max i,u ϵi,u .Then, with probability at least 1 − β′ over the sam-pling of D, simultaneously for all time steps t ∈ N
+
+and all admissible controllers π,
+
+Pπ
+
+> D
+
+(Et) ≤ ϵ′ = κ ϵ, 
+
+where 
+
+κ := sup 
+
+> ˆx∈Rd
+> N
+
+∑︂ 
+
+> i=1
+
+Vol( Xi) Mi(ˆ x) and β′ = max  
+
+> i,u
+
+βi,u .
+
+Proof sketch. Let pi,u denote the true design-time miscov-erage probability of the empirical FRS for pair (i, u ). To show that the common bound ϵ holds for every pair, it suf-fices to bound the largest pi,u . Let (i∗, u ∗) attain this maxi-mum. Whenever its design-time miscoverage bound is valid, we have pi,u ≤ pi∗,u ∗ ≤ ϵi∗,u ∗ ≤ ϵ for all (i, u ). Only the middle inequality requires a PAC guarantee. Given the training data, the maximizing pair is fixed before we observe any testing data. Its independent testing set therefore en-sures that the middle inequality holds with probability at least 
+
+1 − βi∗,u ∗ ≥ 1 − β′.On this data-only event, uniform design-time sampling bounds the total volume-weighted risk within each region Xi
+
+by Vol( Xi)ϵ. During deployment, conditioning on any past trajectory fixes the nominal next state ˆx and (by admissibil-ity) a single input per region, while the additive disturbance spreads Xt according to the shifted density pW (x − ˆx) ≤
+
+Mi(ˆ x) on Xi. Compared to the uniform design-time density 
+
+1/ Vol( Xi), this scales the miscoverage contribution of Xi by at most the density ratio Vol( Xi)Mi(ˆ x). Summing across all regions and taking the supremum over ˆx ∈ Rd removes all dependence on the past trajectory, providing an uncondi-tional bound that holds simultaneously for every admissible controller and time step. See Appendix A for the complete proof, and Appendix E for an example where the bound is tight. Remark 2. Theorem 2 provides closed-loop PAC guarantees together with two essential properties: (i) the penalty factor κ, which quantifies the cost of gener-alizing from design-time sampling to closed-loop oper-ation, does not need to be computed exactly, since any upper bound on κ gives a conservative (yet valid) guar-antee; and (ii) in contrast to typical union-bound arguments, the confi-dence 1 − β′ = 1 − max i,u βi,u does not depend on the number of regions (or inputs), allowing finer partitions that can reduce κ (see Remark 3). 
+
+Proposition 1 (Upper Bounds on κ). While Assumption 4 alone gives κ ≤ M Vol( X ), additional structure of pW gives tighter bounds on κ in Theorem 2. Parts (ii) and (iii) assume a regular axis-aligned partition with side lengths h1, . . . , h d.(i) Bounded-support disturbances (e.g., uniform, triangu-lar, truncated Gaussian): if the support overlaps at most 
+
+L ≤ N regions in positive volume under any shift, then 
+
+κ ≤ M∑︂ 
+
+> i∈IL
+
+Vol( Xi) ≤ M L max  
+
+> i
+
+Vol( Xi),
+
+where IL indexes the L largest values of Vol( Xi).(ii) Independent Gaussian components : if Wt ∼ N (μ, Σ) 
+
+with Σ = diag( σ21 , . . . , σ 2
+
+> d
+
+), then 
+
+κ ≤
+
+> d
+
+∏︂ 
+
+> j=1
+
+(︄√︃ 
+
+2
+
+πhj
+
+σj
+
+> ∞
+
+∑︂ 
+
+> k=0
+
+e−k2h2  
+
+> j/(2 σ2
+> j)
+
+)︄ .
+
+(iii) Independent unimodal components : if the components 
+
+Wj are independent and unimodal with finite density peaks mj = ∥pWj ∥∞, then 
+
+κ ≤
+
+> d
+
+∏︂ 
+
+> j=1
+
+(1 + 2 hj mj ).
+
+See Appendix B for proofs and further discussion. 
+
+Remark 3. Two design choices effectively reduce ϵ′ = κϵ :(i) Increasing sample size (reduces ϵ). For a fixed parti-tion, each empirical FRS almost surely has true miscov-erage probability at most ¯ϵ (freely chosen by the user) for all sufficiently large ntrain . Given each FRS, ϵi,u is almost surely arbitrarily close to this probability for all sufficiently large ntest .(ii) Increasing partition resolution (reduces κ). Smaller regions capture variations in disturbance density less conservatively. For independent unimodal components with finite density peaks mj , Proposition 1(iii) gives 
+
+κ ≤
+
+> d
+
+∏︂ 
+
+> j=1
+
+(1 + 2 hj mj ) −→ 1 as max  
+
+> j
+
+hj → 0.
+
+See Appendix C for numerical analysis. 
+
+## 4 End-to-End Synthesis and Verification 
+
+Existing approaches for data-driven control synthesis often rely on Lipschitz continuity [Lavaei et al. , 2022; Kazemi 
+
+et al. , 2024; Nazeri et al. , 2025a; Nazeri et al. , 2025b; Gracia and Lahijanian, 2026], which (i) excludes discontin-uous dynamics and (ii) requires knowing a valid Lipschitz constant. To overcome these limitations, we use our one-step closed-loop PAC guarantees—which hold simultaneously for all ad-missible controllers—to construct a finite two-player game abstraction, where the controller selects discrete inputs and an adversary resolves the nondeterminism within each empir-ical FRS. We then apply backward dynamic programming to synthesize an optimal abstract policy and refine it into a state-feedback controller for the concrete system in Eq. (1) with a certified lower bound on the satisfaction probability. 
+
+Two-Player Game. Given a reach-while-avoid specification with target region XT ⊆ X and unsafe region XU ⊇ X out ,where XT ∩ X U = ∅, we construct a finite two-player reach-while-avoid game G = ( S, U, T , S T , S U ) over the partition 
+
+{X s}Ns=1 as follows. (i) States. S = {1, . . . , N } ∪ { sout }, where each s ∈{1, . . . , N } represents Xs and sout represents Xout .(ii) Players and transitions. From state s /∈ ST ∪ SU ,Player 1 (the controller) selects an input u ∈ U , and Player 2 (the adversary) selects a successor state s′ ∈T (s, u ) := {s′ ∈ S : Xs′ ⊆ FRS D(Xs, u )}. State sout 
+
+is absorbing. (iii) Labels. Target states are ST := {s : Xs ⊆ X T } and unsafe states are SU := {sout } ∪ { s : Xs ∩ X U̸ = ∅} .
+
+Synthesis and Certified Guarantees. We use backward dynamic programming to synthesize a memoryless abstract policy ˜π : S → U (with refined concrete controller π(x) = ˜π(ι(x)) ). To minimize the worst-case number of steps to reach ST while avoiding SU , let K(0) (s) = 0 on ST and 
+
+∞ elsewhere. Keep the values on ST ∪ SU fixed and update all other states by 
+
+K(k+1) (s) = 1 + min  
+
+> u∈U
+
+max   
+
+> s′∈T (s,u )
+
+K(k)(s′).
+
+Theorem 3 (Finite Convergence) . The sequence K(k) con-verges to K∗ within N iterations. Each K∗(s) is the shortest winning horizon (worst-case under uncertainty) from s, or ∞
+
+if none exists. 
+
+At each nonterminal state s, let ˜π(s) select an input that minimizes the worst-case value of K∗ over all succes-sors. Suppose X0 has a density pX0 supported on Xs0 with 
+
+∥pX0 ∥∞ ≤ M0, and let κ0 := M0 Vol( Xs0 ).
+
+Theorem 4 (Reach-While-Avoid Synthesis) . Under the as-sumptions of Theorem 2, with confidence at least 1 − β′, the refined controller π reaches XT before XU with probability at least pK∗(s0), where 
+
+p0 = 1 , p1 = max {0, 1 − κ0ϵ}, p∞ = 0 ,pk+1 = max {0, p k − ϵ′pk−1}, k ≥ 1.
+
+See Appendix D for further discussion. 5 Experimental Evaluation 
+
+We implemented our framework in Python with JAX. We ran the experiments on a machine with two 64 -core processors and 32 GB of RAM. We demonstrate the effectiveness of our approach via the four-dimensional Dubins vehicle. Impor-tantly, the Dubins vehicle has discontinuous dynamics, and thus the state-of-the-art data-driven methods [Badings et al. ,2026; Nazeri et al. , 2026] are not directly applicable. Then, we provide comprehensive results over an underpowered pen-dulum that requires multiple swings to lift up. We vary the partition resolution, the number of samples per region–input pair, and the disturbance distribution. We used the system dynamics only for transition sampling and closed-loop eval-uation. For each configuration, we evaluated the synthesized controller over 10 000 Monte Carlo rollouts: all simulated tra-jectories satisfied the reach-while-avoid specification, which is consistent with the certified lower bounds of Theorem 4. 
+
+5.1 Dubins Vehicle 
+
+System Dynamics. We consider the 4D Dubins vehicle, where the state vector xt = ( px,t , p y,t , θ t, v t)⊤ denotes the position (px,t , p y,t ) = ( x(1)  
+
+> t
+
+, x (2)  
+
+> t
+
+), heading angle θt, and lin-ear velocity vt. The control input is given by ut = ( at, ω t)⊤,where at is the linear acceleration and ωt is the commanded angular velocity at time step t. The operating region is 
+
+X = [0 , 10] × [0 , 10] × [−π, π ) × [0 , 3] , and control inputs are chosen from the discrete set U = {− 2, 2} × { 0, ±1, ±2}.The effective angular velocity is 
+
+˜ωt ={︃ ωt, vt < 1.75 ,
+
+clip [−1.5,1.5] (ωt), vt ≥ 1.75 .
+
+Here clip [a,b ](z) := min(max( z, a ), b ). For |ωt| > 1.5, the heading update is discontinuous at vt = 1 .75 . With ∆t =0.5, the midpoint heading and speed are 
+
+¯θt = θt + ∆t 
+
+> 2
+
+˜ωt,
+
+¯vt = clip [0 ,2.5] (︁ vt + ∆t 
+
+> 2
+
+at)︁ .
+
+The system evolves according to the discrete-time dynamics 
+
+px,t +1 = px,t + ∆ t ¯vt cos( ¯θt) + w1,t ,py,t +1 = py,t + ∆ t ¯vt sin( ¯θt) + w2,t ,θt+1 = wrap( θt + ∆ t ˜ωt + w3,t ) ,vt+1 = clip [0 ,2.5] (vt + ∆ t a t) + w4,t .
+
+Here wrap( ϕ) = (( ϕ + π) mod 2 π) − π maps the heading to 
+
+[−π, π ).2 The components of Wt are uniformly and indepen-dently sampled with zero mean and support [−0.1, 0.1] .
+
+Specification. We consider a probabilistic reach-while-avoid specification, which requires the system to visit the tar-get region XT = [8 , 10] × [8 , 10] × [−π, π ) × [0 , 3] before visiting the unsafe region XU = Xout ∪ ([4 , 6) × [4 , 6) ×
+
+[−π, π ) × [0 , 3]) .
+
+Hyperparameters. We partition the operating region into 
+
+N = 50 × 50 × 30 × 10 regions. For each region–input pair, 0 2 4 6 8 10      
+
+> x(1)
+> 0246810
+> x(2)
+> 0.00 0.75 0.80 0.85 0.90 0.95 1.00 0246810
+> x(1)
+> 0246810
+> x(2)
+
+Figure 3: (Left) Certified lower bound on the satisfaction probabil-ity from Theorem 4 for each initial region (maximum over the initial heading and speed). (Right) 100 closed-loop trajectories with ini-tial states sampled uniformly from [0 .4, 1.6) 2 × [−π/ 15 , π/ 15) ×
+
+[0 , 0.3) .
+
+we take ntrain = ntest = 200 000 samples. We set β = 10 −3
+
+and ¯ϵ = 0 .
+
+Results. The game has 750 001 states (including the ab-sorbing state). The end-to-end sampling and synthesis took around 15 minutes. The game abstraction is correct with con-fidence at least 1 − β′ = 1 − 10 −3. With M = 625 and 
+
+L = 16 , Proposition 1(i) gives κ ≤ 8π, so the maximum design-time miscoverage bound ϵ = 2 .74 × 10 −4 via Theo-rem 1 gives ϵ′ = κϵ ≤ 6.90 × 10 −3. Figure 3 shows certified lower bounds on the satisfaction probability for uniform starts in each region ( κ0 = 1 ) and sample closed-loop trajectories. 
+
+5.2 Pendulum 
+
+System Dynamics. The state xt = ( θt, ω t)⊤ ∈ X =[−π, π ) × [−8, 8] consists of the angle measured from the downward equilibrium and the angular velocity. The applied torque is ut ∈ U = {0, ±2.5, ±5}. We discretize ˙θ = ω
+
+and ˙ω = u − 9.81 sin θ using the forward Euler method with 
+
+∆t = 0 .1. The dynamics are therefore 
+
+θt+1 = wrap( θt + ∆ t ω t + w1,t ),ωt+1 = ωt + ∆ t (ut − 9.81 sin θt) + w2,t .
+
+We consider two disturbance models in which the com-ponents of Wt are independent and either uniform on 
+
+[−0.05 , 0.05] or Gaussian with σ1 = σ2 = 0 .01 . Although the pendulum dynamics are Lipschitz continuous, they are unknown to our method and are used only for sampling. 
+
+Specification. The initial set XI =[︁ − π 
+
+> 25
+
+, π
+
+> 25
+
+)︁ ×[−0.128 ,0.128) 
+
+is centered at the downward equilibrium (0 , 0) . The controller is required to swing up the pendulum to reach the upright tar-get region XT = {(θ, ω ) ∈ X : |θ| ≥ 15 π/ 16 , |ω| ≤ 1}
+
+without leaving X (i.e., XU = Xout ). Because the avail-able torque is insufficient to lift the pendulum directly against gravity, the controller must build momentum with swings. 
+
+Hyperparameters. We use 250 ×250 , 500 ×500 , and 750 ×
+
+750 regions, with ntrain = ntest ∈ { 25 , 50 , 100 , 200 , 500 } × 
+
+10 3 samples per region–input pair. We set β = 10 −3 in every run. The nominal coverage rate 1 − ¯ϵ is set to 100% under uniform disturbance ( ¯ϵ = 0 ) and 99 .999% under Gaussian disturbance ( ¯ϵ = 10 −5). 
+
+> 2
+
+Our approach naturally extends to periodic state dimensions; see Appendix F. −π −π/ 2 0 π/ 2 π    
+
+> θ
+> 8
+> 4
+> 048
+> ω
+> 0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π−π/ 20π/ 2π
+> θ
+> 8
+> 4
+> 048
+> ω
+
+Figure 4: Pendulum swing-up with uniform disturbance using 500 ×
+
+500 regions and ntrain = ntest = 50 000 . (Left) Certified lower bound on the satisfaction probability for each initial region. (Right) 
+
+100 closed-loop trajectories. 
+
+250 × 250 500 × 500 750 × 750 
+
+ntrain = ntest (κ ≤ 2.42 ) (κ ≤ 1.81 ) (κ ≤ 1.40 )
+
+min Xs0 ⊆X I pK∗(s0)
+
+25 000 89 .87% 90 .97% 92 .82% 50 000 94 .21% 95 .48% 96 .35% 100 000 97 .48% 97 .98% 98 .07% 200 000 98 .84% 98 .89% 99 .03% 500 000 99 .49% 99 .59% 99 .62% 
+
+ϵ / ϵ′ (×10 −3)
+
+25 000 1.36 / 3.28 1.89 / 3.42 1.99 / 2.78 50 000 0.76 / 1.84 0.89 / 1.62 1.00 / 1.39 100 000 0.33 / 0.79 0.39 / 0.71 0.52 / 0.73 200 000 0.15 / 0.36 0.22 / 0.39 0.26 / 0.36 500 000 0.07 / 0.16 0.08 / 0.14 0.10 / 0.14 
+
+Table 1: Pendulum synthesis with uniform disturbance ( ¯ϵ = 0 ). Each run has confidence at least 1 − β′ = 99 .9% .
+
+Results. Tables 1 and 2 report the maximum design-time miscoverage bound ϵ (Theorem 1), the closed-loop miscover-age bound ϵ′ = κϵ (Theorem 2), and the minimum certified lower bound on the satisfaction probability from Theorem 4 over all initial regions Xs0 ⊆ X I . These lower bounds assume uniform sampling within each initial region ( κ0 = 1 ). We re-port the upper bounds on κ rounded upward to two decimal places. It took around four hours to run all 15 experiments in each table. 
+
+Uniform disturbance. With M = 100 and maximum overlap L ∈ { 15 , 45 , 78 }, Proposition 1(i) gives the bounds on κ in Table 1. The lower bound over XI increases from 
+
+89 .87% at the coarsest resolution with 25 000 samples per region–input pair to 99 .62% at the finest resolution with 
+
+500 000 . Figure 4 shows the bounds and sample trajectories for 500 × 500 regions and ntrain = ntest = 50 000 .
+
+Gaussian disturbance. We compute the bounds on κ
+
+in Table 2 using Proposition 1(ii). The minimum certified lower bound increases with both partition resolution and sam-ple size. Figure 5 shows the Gaussian results for the same partition and sample size as Figure 4. Appendix G shows heatmaps for both disturbance models. −π −π/ 2 0 π/ 2 π    
+
+> θ
+> 8
+> 4
+> 048
+> ω
+> 0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π−π/ 20π/ 2π
+> θ
+> 8
+> 4
+> 048
+> ω
+
+Figure 5: Pendulum swing-up with Gaussian disturbance ( σ1 =
+
+σ2 = 0 .01 ) using 500 × 500 regions and ntrain = ntest = 50 000 .
+
+(Left) Certified lower bound on the satisfaction probability for each initial region. (Right) 100 closed-loop trajectories. 
+
+250 × 250 500 × 500 750 × 750 
+
+ntrain = ntest (κ ≤ 10 .68 ) (κ ≤ 3.86 ) (κ ≤ 2.51 )
+
+min Xs0 ⊆X I pK∗(s0)
+
+25 000 68 .95% 86 .06% 89 .06% 50 000 83 .21% 92 .59% 94 .41% 100 000 90 .63% 95 .80% 96 .82% 200 000 94 .88% 97 .72% 98 .37% 500 000 97 .34% 98 .85% 99 .18% 
+
+ϵ / ϵ′ (×10 −3)
+
+25 000 1.41 / 15 .09 1.73 / 6.68 2.14 / 5.37 50 000 0.71 / 7.55 0.89 / 3.44 1.02 / 2.56 100 000 0.38 / 4.06 0.50 / 1.92 0.57 / 1.44 200 000 0.20 / 2.17 0.27 / 1.03 0.29 / 0.73 500 000 0.10 / 1.12 0.13 / 0.52 0.15 / 0.37 
+
+Table 2: Pendulum synthesis with Gaussian disturbance ( ¯ϵ = 10 −5). Each run has confidence at least 1 − β′ = 99 .9% .
+
+## 6 Conclusion 
+
+We presented our novel framework for data-driven controller synthesis for discrete-time stochastic dynamical systems. Crucially, we demonstrated that the stochasticity of the sys-tem itself smooths the closed-loop state distribution, enabling us to bridge design-time and deployment-time distributions and obtain rigorous closed-loop PAC guarantees without as-suming linearity or Lipschitz continuity of the dynamics, or requiring closed-loop trajectories. We further demonstrated how these certified reachable sets can be used to construct fi-nite two-player abstractions whose solutions provide correct-by-construction feedback controllers satisfying the specifi-cation. While we focused on reach-while-avoid specifica-tions, our framework naturally extends to more general finite-horizon specifications, such as linear temporal logic over fi-nite traces ( LTL f ). The main limitation of our current frame-work, similar to other data-driven formal methods, is the large number of observations required. Although our open-loop samples are simple to obtain, improving sample efficiency re-mains essential for scalability. In future work, we aim to re-duce this sample complexity using compression methods, and to extend this core principle—exploiting the smoothing effect of system stochasticity—to non-additive disturbance settings. References 
+
+[Akametalu et al. , 2014] Anayo K Akametalu, Jaime FFisac, Jeremy H Gillula, Shahab Kaynama, Melanie N Zeilinger, and Claire J Tomlin. Reachability-based safe learning with Gaussian processes. In 53rd IEEE Confer-ence on Decision and Control , pages 1424–1431. IEEE, 2014. [Alanwar et al. , 2023] Amr Alanwar, Anne Koch, Frank Allg¨ ower, and Karl Henrik Johansson. Data-driven reach-ability analysis from noisy data. IEEE Transactions on Automatic Control , 68(5):3054–3069, 2023. [Badings et al. , 2026] Thom Badings, Ibon Gracia, Mahdi Nazeri, Morteza Lahijanian, and Alessandro Abate. DARSY: A tool for data-driven abstraction and policy synthesis for stochastic systems with unknown dynamics. 
+
+arXiv preprint arXiv:2611.25654 , 2026. [Clopper and Pearson, 1934] Charles J Clopper and Egon S Pearson. The use of confidence or fiducial limits illustrated in the case of the binomial. Biometrika , 26(4):404–413, 1934. [Coppola et al. , 2022] Rudi Coppola, Andrea Peruffo, and Manuel Mazo, Jr. Data-driven abstractions for ver-ification of deterministic systems. arXiv preprint arXiv:2211.01793 , 2022. [Coppola et al. , 2026] Rudi Coppola, Andrea Peruffo, and Manuel Mazo, Jr. Data-driven abstractions for control sys-tems via random exploration. Automatica , 191:113129, 2026. [Devonport and Arcak, 2020] Alex Devonport and Murat Arcak. Estimating reachable sets with scenario optimiza-tion. In Learning for Dynamics and Control , pages 75–84. PMLR, 2020. [Devonport et al. , 2023] Alex Devonport, Forest Yang, Lau-rent El Ghaoui, and Murat Arcak. Data-driven reacha-bility and support estimation with Christoffel functions. 
+
+IEEE Transactions on Automatic Control , 68(9):5216– 5229, 2023. [Dietrich et al. , 2024] Elizabeth Dietrich, Alex Devonport, and Murat Arcak. Nonconvex scenario optimization for data-driven reachability. In 6th Annual Learning for Dy-namics & Control Conference , pages 514–527. PMLR, 2024. [Dietrich et al. , 2025] Elizabeth Dietrich, Rosalyn Devon-port, Stephen Tu, and Murat Arcak. Data-driven reacha-bility with scenario optimization and the holdout method. In 2025 IEEE 64th Conference on Decision and Control (CDC) , pages 3925–3931. IEEE, 2025. [Dietrich et al. , 2026] Elizabeth Dietrich, Hanna Krasowski, and Murat Arcak. Probably approximately correct (PAC) guarantees for data-driven reachability analysis: A theoretical and empirical comparison. arXiv preprint arXiv:2604.02953 , 2026. [Gracia and Lahijanian, 2026] Ibon Gracia and Morteza Lahijanian. Asymptotically optimal control synthesis for unknown stochastic systems via interval set-valued MDP abstraction. arXiv preprint arXiv:2612.20254 , 2026. [Griffioen and Arcak, 2023] Paul Griffioen and Murat Ar-cak. Data-driven reachability analysis for Gaussian pro-cess state space models. In 2023 62nd IEEE Conference on Decision and Control (CDC) , pages 4100–4105. IEEE, 2023. [Hashemi et al. , 2023] Navid Hashemi, Xin Qin, Lars Linde-mann, and Jyotirmoy V Deshmukh. Data-driven reachabil-ity analysis of stochastic dynamical systems with confor-mal inference. In 2023 62nd IEEE Conference on Decision and Control (CDC) , pages 3102–3109. IEEE, 2023. [Hashemi et al. , 2024] Navid Hashemi, Lars Lindemann, and Jyotirmoy V. Deshmukh. Statistical reachability anal-ysis of stochastic cyber-physical systems under distribu-tion shift. IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems , 43(11):4250–4261, 2024. [Kazemi et al. , 2024] Milad Kazemi, Rupak Majumdar, Mahmoud Salamati, Sadegh Soudjani, and Ben Wooding. Data-driven abstraction-based control synthesis. Nonlin-ear Analysis: Hybrid Systems , 52:101467, 2024. [Lavaei et al. , 2022] Abolfazl Lavaei, Sadegh Soudjani, Emilio Frazzoli, and Majid Zamani. Constructing MDP abstractions using data with formal guarantees. IEEE Con-trol Systems Letters , 7:460–465, 2022. [Ma et al. , 2026] Xinhang Ma, Junlin Wu, Yiannis Kantaros, and Yevgeniy Vorobeychik. Conformal reachability for safe control in unknown environments. In Proceedings of the 25th International Conference on Autonomous Agents and Multiagent Systems , pages 192–201, 2026. [Muthali et al. , 2023] Anish Muthali, Haotian Shen, Sam-pada Deglurkar, Michael H Lim, Rebecca Roelofs, Alek-sandra Faust, and Claire Tomlin. Multi-agent reachability calibration with conformal prediction. In 2023 62nd IEEE Conference on Decision and Control (CDC) , pages 6596– 6603. IEEE, 2023. [Nazeri et al. , 2025a] Mahdi Nazeri, Thom Badings, Anne-Kathrin Schmuck, Sadegh Soudjani, and Alessandro Abate. Data-driven abstraction and synthesis for stochas-tic systems with unknown dynamics. In 2025 IEEE 64th Conference on Decision and Control (CDC) , pages 6754– 6759. IEEE, 2025. [Nazeri et al. , 2025b] Mahdi Nazeri, Thom Badings, Sadegh Soudjani, and Alessandro Abate. Data-driven yet for-mal policy synthesis for stochastic nonlinear dynamical systems. In Proceedings of the 7th Annual Learning for Dynamics & Control Conference (L4DC) , volume 283 of 
+
+Proceedings of Machine Learning Research , pages 1550– 1564. PMLR, 2025. [Nazeri et al. , 2026] Mahdi Nazeri, Frederik Baymler Math-iesen, Sadegh Soudjani, and Alessandro Abate. Data-driven factored abstractions of stochastic systems. arXiv preprint arXiv:2611.24663 , 2026. [Pantazis and Chong, 2026] Georgios Pantazis and Michelle S. Chong. Data-driven reachable set estimation with tunable adversarial and Wasserstein distributional guarantees. arXiv preprint arXiv:2604.12654 , 2026. [Park et al. , 2022] Sangdon Park, Edgar Dobriban, Insup Lee, and Osbert Bastani. PAC prediction sets under covari-ate shift. In International Conference on Learning Repre-sentations , 2022. [Park et al. , 2024] Hyunsang Park, Vishnu Vijay, and Inseok Hwang. Data-driven reachability analysis for nonlinear systems. IEEE Control Systems Letters , 8:2661–2666, 2024. [Sartipizadeh et al. , 2019] Hossein Sartipizadeh, Abraham P Vinod, Behc ¸et Ac ¸ikmes ¸e, and Meeko Oishi. Voronoi partition-based scenario reduction for fast sampling-based stochastic reachability computation of linear systems. In 
+
+2019 American Control Conference (ACC) , pages 37–44. IEEE, 2019. [Sun and Mitra, 2022] Dawei Sun and Sayan Mitra. NeuReach: Learning reachability functions from sim-ulations. In International Conference on Tools and Algorithms for the Construction and Analysis of Systems ,pages 322–337. Springer, 2022. [Tebjou et al. , 2023] Abdelmouaiz Tebjou, Goran Frehse, and Fa¨ ıcel Chamroukhi. Data-driven reachability using Christoffel functions and conformal prediction. In Pro-ceedings of the Twelfth Symposium on Conformal and Probabilistic Prediction with Applications , volume 204, pages 194–213. PMLR, 2023. A Proof of Theorem 2 
+
+Proof. We first establish a data-only event of probability at least 1 − β′ on which every empirical FRS has design-time miscoverage probability at most ϵ, avoiding a union bound by conditioning on the training data. On this event, we con-vert each design-time PAC guarantee into an integral bound over its region, bound the one-step closed-loop miscoverage probability conditioned on any past trajectory (which fixes the nominal state and thus the shifted disturbance density), and finally take the expectation over past trajectories to ob-tain an unconditional guarantee holding simultaneously for all admissible controllers and time steps. 
+
+Step 1: Simultaneous design-time PAC guarantee. Let Dtrain 
+
+denote the collection of all training datasets. For each region– input pair (Xi, u ), let pi,u := PX+(︁ X+ /∈ FRS D(Xi, u ) |
+
+Dtrain )︁ denote the true design-time miscoverage probability of the empirical FRS, and define the event 
+
+A := {︁ ∀i ∈ { 1, . . . , N }, ∀u ∈ U : pi,u ≤ ϵ}︁ .
+
+Conditioned on Dtrain , every empirical FRS—and hence ev-ery pi,u —is fixed. Let (i∗, u ∗) ∈ arg max i,u pi,u (break-ing ties deterministically). Since (i∗, u ∗) depends only on 
+
+Dtrain , Assumption 2 implies that Dtest (Xi∗ , u ∗) remains i.i.d. conditioned on Dtrain . Applying Eq. (3) (Theorem 1) to (Xi∗ , u ∗) conditioned on Dtrain gives 
+
+PD(︁ A | Dtrain )︁ = PD(︁ pi∗,u ∗ ≤ ϵ | Dtrain )︁ 
+
+≥ PD(︁ pi∗,u ∗ ≤ ϵi∗,u ∗ | Dtrain )︁ 
+
+≥ 1 − βi∗,u ∗ ≥ 1 − β′.
+
+Taking expectation over Dtrain gives PD(A) ≥ 1 − β′. Cru-cially, A depends only on the dataset D and not on the con-troller π or time step t. Therefore, fixing an arbitrary dataset realization D ∈ A and proving Pπ
+
+> D
+
+(Et) ≤ ϵ′ for every admis-sible π and t ∈ N gives a guarantee that holds simultaneously for all π and t.
+
+Step 2: Converting the uniform-sampling bound into an inte-gral bound. Fix any D ∈ A . For each (Xi, u ) and x ∈ X i,let qi,u (x) := PW (f (x, u ) + W / ∈ FRS D(Xi, u )) denote the one-step miscoverage probability starting from x under input 
+
+u, where W ∼ pW is a new disturbance realization. At design time, X ∼ Unif( Xi) has density pUnif( Xi)(x) = 1 / Vol( Xi)
+
+on Xi, so the design-time miscoverage probability is 
+
+PX+(︁ X+ /∈ FRS D(Xi, u ) | D = D)︁ 
+
+= 1Vol( Xi)∫︂ Xi
+
+qi,u (x) dx. 
+
+Since D ∈ A , this probability is at most ϵ. Multiplying both sides by Vol( Xi) gives ∫︂ 
+
+> Xi
+
+qi,u (x) dx ≤ Vol( Xi) ϵ. (4) Intuitively, this bounds the total volume-weighted risk of states in Xi that can transition outside the empirical FRS. 
+
+Step 3: Bounding the miscoverage probability given the past trajectory. Now fix any admissible controller π and time step t ∈ N, and condition on the past trajectory Zt−1 := (X0, . . . , X t−1). For this fixed past, admissibility gives a sin-gle input ui ∈ U for all states within each region Xi. We consider two cases: • If Xt−1 ∈ X out , then Xt = Xt−1 ∈ X out because Xout 
+
+is absorbing. Thus Xt cannot lie in any Xi, so Et cannot occur and Pπ
+
+> D
+
+(Et | Zt−1) = 0 ≤ ϵ′.• If Xt−1 ∈ X , then Zt−1 fixes Ut−1 = π(Zt−1) and hence the nominal state ˆx := f (Xt−1, U t−1) ∈ Rd, giv-ing Xt = ˆ x + Wt−1. Because Zt−1 depends only on 
+
+X0 and W0, . . . , W t−2 for fixed data and controller, As-sumption 3 implies that Wt−1 is independent of Zt−1
+
+and D, so Xt | Zt−1 has the shifted density pW (x − ˆx).Moreover, whenever Xt = x ∈ X i, the controller ap-plies Ut = ui, and Wt is independent of (Zt−1, X t, D),so the probability of missing FRS D(Xi, u i) given Zt−1
+
+and Xt = x ∈ X i is qi,u i (x).Since X1, . . . , XN are disjoint (and Et cannot occur if Xt ∈Xout ), applying pW (x − ˆx) ≤ Mi(ˆ x) almost everywhere and Eq. (4) gives, in the case Xt−1 ∈ X ,
+
+Pπ
+
+> D
+
+(Et | Zt−1) = 
+
+> N
+
+∑︂ 
+
+> i=1
+
+∫︂ Xi
+
+pW (x − ˆx) qi,u i (x) dx 
+
+≤
+
+> N
+
+∑︂ 
+
+> i=1
+
+Mi(ˆ x)∫︂ Xi
+
+qi,u i (x) dx 
+
+≤ ϵ
+
+> N
+
+∑︂ 
+
+> i=1
+
+Vol( Xi) Mi(ˆ x).
+
+Intuitively, each term Vol( Xi)Mi(ˆ x)ϵ = Mi(ˆ x)1/ Vol( Xi) ϵ scales the design-time miscoverage bound ϵ by the worst-case ratio between the deployment density pW (x − ˆx) and the uniform design-time density 1/ Vol( Xi) on Xi. Taking the supremum over all ˆx ∈ Rd gives Pπ
+
+> D
+
+(Et | Zt−1) ≤ ϵ′ in both cases. 
+
+Step 4: Removing the conditioning. Since ϵ′ is fixed for the given data D, the law of total expectation gives 
+
+Pπ
+
+> D
+
+(Et) = Eπ
+
+> D
+
+[Pπ
+
+> D
+
+(Et | Zt−1)] ≤ ϵ′.
+
+This step requires no density for the nominal state ˆXt. Be-cause D ∈ A was arbitrary and A is independent of π and t,the theorem follows. 
+
+## B Proof of Proposition 1 
+
+By Theorem 2, it suffices to bound the sum defining κ uni-formly over all shifts ˆx ∈ Rd. Since Mi(ˆ x) ≤ M for every region, 
+
+> N
+
+∑︂ 
+
+> i=1
+
+Vol( Xi)Mi(ˆ x) ≤ M
+
+> N
+
+∑︂ 
+
+> i=1
+
+Vol( Xi).
+
+(i) Limited overlap. At most L regions overlap the shifted support in positive volume. For all others, Mi(ˆ x) = 0.Bounding the nonzero peaks by M and taking the L largest values of Vol( Xi) gives 
+
+κ ≤ M∑︂ 
+
+> i∈IL
+
+Vol( Xi) ≤ M L max  
+
+> i
+
+Vol( Xi).(ii) Independent Gaussian components. Because the com-ponents of Wt are independent, the essential supremum of the shifted density on each hyperrectangle Xi equals the product of its marginal essential suprema along each coordinate. The sum of Vol( Xi)Mi(ˆ x) over all regions of the regular parti-tion of Rd therefore factors into a product of one-dimensional sums. Restricting the sum to X can only decrease it. For a single coordinate, partition R into intervals of width 
+
+h with endpoints in hZ without loss of generality. Let z be the shifted mean and ϕσ the centered Gaussian density with stan-dard deviation σ. The interval containing z has peak ϕσ (0) .On every other interval, the essential supremum equals the density at the endpoint closest to z. Summing over all inter-vals gives 
+
+hϕ σ (0) + h∑︂ 
+
+> k∈Z
+
+ϕσ (kh − z).
+
+By the Poisson summation formula, the second term equals 
+
+1 + 2 
+
+> ∞
+
+∑︂ 
+
+> n=1
+
+e−2π2n2σ2/h 2
+
+cos(2 πnz/h ),
+
+which is maximized at z = 0, giving a one-dimensional bound of 2h∑︁ ∞ 
+
+> k=0
+
+ϕσ (kh ) = √︂ 2
+
+> πhσ
+
+∑︁ ∞ 
+
+> k=0
+
+e−k2h2/(2 σ2).
+
+(iii) Independent unimodal components. As in (ii), inde-pendence lets us factor the sum over all regions of Rd into a product of one-dimensional sums. For coordinate j, let g be the shifted density of Wj , and define the piecewise-constant upper envelope r taking the value ess sup x∈I g(x) on each partition interval I of width hj . The one-dimensional sum then equals ∫︁ R r(x) dx .For any level t ∈ (0 , m j ), unimodality implies that the superlevel set {x ∈ R : g(x) > t } is a single interval up to a set of measure zero. A partition interval I satisfies r > t 
+
+on I only if it intersects this superlevel set in positive length, so {x ∈ R : r(x) > t } extends {x ∈ R : g(x) > t } by at most hj at each endpoint. Integrating the length bound over 
+
+t ∈ (0 , m j ) gives ∫︂ 
+
+> R
+
+r(x) dx ≤∫︂ R
+
+g(x) dx + 2 hj mj = 1 + 2 hj mj .
+
+Taking the product over j = 1 , . . . , d and restricting the sum to regions in X gives ∑︁ Ni=1 Vol( Xi)Mi(ˆ x) ≤∏︁ dj=1 (1 + 2hj mj ) for all ˆx ∈ Rd, establishing (iii). 
+
+## C Effect of the Disturbance Distribution 
+
+We compare the three upper bounds on the penalty factor 
+
+κ from Proposition 1 across commonly used distributions on a four-dimensional example with i.i.d. unit-variance dis-turbance and equal region widths hj . For bounded-support densities of width w and peak m per coordinate, Part (i) gives κ ≤(︁ mh j (⌈w/h j ⌉ + 1) )︁ 4; for Gaussian disturbances, Part (ii) gives the series bound; and for all unimodal densities, Part (iii) gives κ ≤ (1 + 2 hj mj )4.                                            
+
+> Distribution hj= 1 hj= 0 .5hj= 0 .25 hj= 0 .125
+> Proposition 1(i): bounded support
+> Uniform 4.34 1.78 1.37 1.20
+> Proposition 1(ii): independent Gaussian
+> Gaussian 3.83 2.07 1.46 1.21
+> Proposition 1(iii): independent unimodal
+> Uniform 6.19 2.76 1.71 1.32
+> Truncated Gaussian 10 .25 3.78 2.06 1.46
+> Gaussian 10 .45 3.83 2.07 1.46
+> Symmetric triangular 10 .89 3.93 2.10 1.48
+> Logistic 13 .22 4.46 2.26 1.54
+> Laplace 33 .97 8.49 3.36 1.92
+> Exponential 81 .00 16 .00 5.06 2.44
+
+We truncate the Gaussian at ±3 standard deviations before rescaling to unit variance. Part (i) is tightest for uniform dis-turbances (where the density is flat and the bound converges to 1), whereas for non-uniform bounded-support densities it plateaus above 1 as hj → 0 because every overlapping re-gion is bounded by the global peak M . Part (ii) is substan-tially tighter than Part (iii) for Gaussian disturbances, match-ing Part (iii) at half the region width. In all cases, refining the partition drives the penalty factor close to 1 for all distribu-tions. 
+
+## D Proofs of Theorems 3 and 4 
+
+Proof of Theorem 3. We prove by induction on k that 
+
+K(k)(s) equals the shortest winning horizon from s when-ever it is at most k, and ∞ otherwise. At k = 0 , only states in 
+
+ST win in zero steps, matching the initialization K(0) . As-suming the claim holds at iteration k, a nonterminal state 
+
+s / ∈ ST ∪ SU can reach ST while avoiding SU in at most 
+
+k + 1 steps if and only if there exists an input u ∈ U such that every successor s′ ∈ T (s, u ) wins within k steps; taking the minimum over u of 1+max s′∈T (s,u ) K(k)(s′) therefore gives the shortest winning horizon up to k + 1 . Once a state attains a finite value, that value remains unchanged in all subsequent iterations. Consequently, every iteration that modifies K(k)
+
+assigns a finite value to at least one previously non-winning state, so the sequence must terminate in at most N iterations. 
+
+Proof of Theorem 4. Fix a dataset realization D ∈ A and let H = K∗(s0). When H = ∞, the lower bound p∞ = 0 
+
+holds trivially, so we assume H < ∞. For any nonterminal state s with 0 < K ∗(s) < ∞, the choice of ˜π(s) ensures that 
+
+K∗(s′) ≤ K∗(s) − 1 for all s′ ∈ T (s, ˜π(s)) .
+
+Whenever a transition is covered by the empirical FRS, the abstract state moves along a game edge in T and strictly de-creases K∗. Because unsafe states in SU have K∗(s) = ∞,any trajectory with no miscoverage during the first H steps must reach XT within H steps without entering XU .To bound the probability of this event, define Ak =⋂︁  
+
+> k−1
+> t=0
+
+Ect and pk = Pπ
+
+> D
+
+(Ak) for k ≥ 0 (with p0 = 1 ). At 
+
+t = 0 , using ∥pX0 ∥∞ ≤ M0 together with Eq. (4) gives 
+
+Pπ
+
+> D
+
+(E0) ≤ M0∫︂ Xs0
+
+qs0,˜π(s0)(x) dx ≤ κ0ϵ, 
+
+and hence p1 = 1 − Pπ
+
+> D
+
+(E0) ≥ max {0, 1 − κ0ϵ} = p1.For any k ≥ 1, the event Ak−1 is determined by the past trajectory Zk−1. Since Ak ⊆ Ak−1, conditioning on Zk−1
+
+and applying Step 3 in the proof of Theorem 2 gives 
+
+pk − pk+1 = Pπ
+
+> D
+
+(Ak ∩ Ek) ≤ Pπ
+
+> D
+
+(Ak−1 ∩ Ek) ≤ ϵ′pk−1.
+
+If pH = 0 , the inequality pH ≥ pH is immediate. Otherwise 
+
+pH > 0, which implies pk > 0 for all 0 ≤ k ≤ H since the sequence is nonincreasing. Defining rk = pk/p k, we have 
+
+r1 ≥ r0 = 1 . Whenever rk ≥ rk−1 for some 1 ≤ k < H , it follows that 
+
+pk+1 ≥ pk − ϵ′pk−1 ≥ rk(pk − ϵ′pk−1) = rkpk+1 ,
+
+so rk+1 ≥ rk. By induction, rH ≥ 1, which means pH ≥
+
+pH . Since this holds for every D ∈ A and PD(A) ≥ 1 − β′,the theorem follows. 
+
+Remark. For H ≥ 1, a direct union bound over the first step and the remaining H − 1 closed-loop steps bounds the probability of at least one miscoverage by κ0ϵ + ( H − 1) ϵ′.Because pk−1 ≤ 1 for every k ≥ 1, the resulting lower bound 
+
+max {0, 1 − κ0ϵ − (H − 1) ϵ′} never exceeds pH from Theo-rem 4. The two coincide for H ∈ { 1, 2}, while Theorem 4 is strictly tighter for H ≥ 3 whenever pH > 0.
+
+## E Distribution Shift in Closed Loop 
+
+Feedback increases the miscoverage probability from 5% to 
+
+50% in the following example. For the empirical FRSs speci-fied below, the bounds in Theorem 2 and Proposition 1(i) are tight as ntest → ∞ .
+
+System and controller. Partition X = [0 , 3) into 
+
+X1 = [0 , 1) , X2 = [1 , 2) , X3 = [2 , 3) .
+
+Consider Xt+1 = f (Xt, U t) + Wt with i.i.d. Wt ∼
+
+Unif([0 , 0.2]) and U = {0, 1}. Let 
+
+f (x, 0) = 0 .9, f (x, 1) = max {0, 1 − 2|x − 1|} .
+
+The memoryless controller applies input 0 in X3 and input 1
+
+in X1 ∪ X 2.
+
+Design time. For each i ∈ { 1, 2, 3}, assume that the empiri-cal FRSs are 
+
+FRS D(Xi, u ) = {︃ X1 ∪ X 2, u = 0 ,
+
+X1, u = 1 .
+
+Under input 1, a successor lies outside X1 exactly when it reaches or exceeds 1. The probability of this event at state x
+
+is 
+
+q(x) = P(W ≥ 2|x − 1|) = max {0, 1 − 10 |x − 1|} .
+
+For uniform sampling in either X1 or X2, symmetry gives ∫︂ 
+
+> Xi
+
+q(x) dx =∫︂ 
+
+> 0.10
+
+(1 − 10 z) dz = 0 .05 , i = 1 , 2.
+
+All other region–input pairs have zero miscoverage. Input 1
+
+maps X3 into X1, and input 0 maps every region into X1 ∪X 2.
+
+Deployment. Start uniformly in X3. Then U0 = 0 gives 
+
+X1 = 0 .9 + W0 ∼ Unif([0 .9, 1.1]) . The controller applies 
+
+U1 = 1 on both sides of the region boundary. The interval 
+
+[0 .9, 1.1] contains all states where q is positive, so 
+
+Pπ
+
+> D
+
+(E1) = 5 ∫︂ 
+
+> 1.10.9
+
+q(x) dx = 5(0 .05 + 0 .05) = 0 .5.
+
+Tightness of the correction. A shifted disturbance interval overlaps at most two unit regions in positive length. At ˆx =0.9, both local peaks equal 5, so 
+
+κ = sup 
+
+> ˆx∈R
+> 3
+
+∑︂ 
+
+> i=1
+
+Vol( Xi)Mi(ˆ x) = 5 + 5 = M L = 10 .
+
+By Remark 1, ϵ → 0.05 almost surely as ntest → ∞ for these FRSs. Hence 
+
+ϵ′ = κϵ = 10 ϵ −→ 0.5 = Pπ
+
+> D
+
+(E1).
+
+## F Periodic State Coordinates 
+
+In our benchmarks, the Dubins heading (Section 5.1) and the pendulum angle (Section 5.2) are wrapped into [−π, π ) at both design and deployment time. We explain below why our main results still hold for any coordinate j with period T .The same logic holds when multiple coordinates are periodic. 
+
+Theorem 2 (Wrapped Density). Wrapping coordinate j
+
+folds the real line onto one period of length T . Thus, the wrapped state lands in a measurable set B within one period if and only if the unwrapped state lands in one of the disjoint shifted copies B +kT e j (k ∈ Z), where ej is the jth standard basis vector. Summing the unwrapped transition density over all periodic shifts gives the wrapped transition density for a fixed nominal next state ˆx:
+
+˜pW (x − ˆx) = ∑︂ 
+
+> k∈Z
+
+pW (x − ˆx + kT e j ).
+
+Because wrapping is a deterministic map, design-time sam-ples remain i.i.d., so Eq. (4) still holds for wrapped transi-tions. Whenever ˜pW has a known finite upper bound, re-placing pW by ˜pW in Step 3 of Appendix A gives the same closed-loop miscoverage bound in Theorem 2 (and the same conditional bound used in Appendix D). 
+
+Proposition 1(i) (Bounded Support). Suppose one period of length T is partitioned into n intervals of width h = T /n .Before wrapping, an interval of length w can overlap at most 
+
+⌈w/h ⌉ + 1 partition intervals in positive length. Wrapping maps those intervals onto the n intervals of one period, so the wrapped support overlaps at most min {n, ⌈w/h ⌉ + 1 } in-tervals. Moreover, when w ≤ T , the shifted copies of the disturbance support do not overlap each other (except possi-bly at endpoints), so summing over k ∈ Z does not increase the peak density: ∥˜pW ∥∞ = ∥pW ∥∞ ≤ M .
+
+Proposition 1(ii) and (iii) (Gaussian and Unimodal Marginals). For a 1D marginal on the unwrapped line R,Appendix B upper-bounds the shifted density on each parti-tion interval of width h = T /n by a piecewise-constant en-velope r(x) whose integral ∫︁ R r(x) dx gives the 1D factor in Proposition 1(ii)–(iii). After wrapping, the marginal density is ∑︁ k∈Z pWj (x − ˆxj + kT ), which is upper-bounded on each interval by the wrapped envelope ˜r(x) = ∑︁ k∈Z r(x + kT ).Because T = nh is an integer multiple of the interval width 
+
+h, ˜r is still constant on each interval of the partition. Integrat-ing ˜r over one period simply adds up the integrals of r over all periods: ∫︂ 
+
+> T / 2
+> −T / 2
+
+˜r(x) dx =∫︂ R
+
+r(x) dx. 
+
+Hence, the wrapped 1D factor is no larger than the unwrapped one, so both bounds in Proposition 1(ii) and (iii) remain valid without modification. G Pendulum Heatmaps 
+
+G.1 Uniform Disturbance 
+
+ntrain = ntest 250 × 250 500 × 500 750 × 750 25 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+50 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+100 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+200 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+500 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+Figure 6: Certified lower bounds on the satisfaction probability for the pendulum with uniform disturbance. Each row gives the training and testing sample size ntrain = ntest per region–input pair. Columns give the partition resolution. G.2 Gaussian Disturbance 
+
+ntrain = ntest 250 × 250 500 × 500 750 × 750 25 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+50 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+100 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+200 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+500 000 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 −π −π/ 2 0 π/ 2 π
+
+θ
+
+8
+
+4
+
+048
+
+ω
+
+0.00 0.75 0.80 0.85 0.90 0.95 1.00 
+
+Figure 7: Certified lower bounds on the satisfaction probability for the pendulum with Gaussian disturbance. Each row gives the training and testing sample size ntrain = ntest per region–input pair. Columns give the partition resolution.

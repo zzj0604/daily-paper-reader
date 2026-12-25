@@ -1,0 +1,41 @@
+{
+  "date": "20261225",
+  "date_label": "",
+  "generated_at": "2026-12-25 23:24:58 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.35190v1",
+      "route": "202612/25/2612.35190v1-data-driven-reachability-with-closed-loop-pac-guarantees",
+      "title": "Data-Driven Reachability with Closed-Loop PAC Guarantees",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "switched-ets"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向未知动力学与有界加性扰动的数据驱动可达集PAC保证",
+      "first_seen_at": "2026-12-25 23:24:58 UTC",
+      "updated_at": "2026-12-25 23:24:58 UTC"
+    },
+    {
+      "paper_id": "2612.38200v1",
+      "route": "202612/25/2612.38200v1-causal-zero-shot-state-estimation-for-irregular-multivariate-time-series",
+      "title": "Causal Zero-Shot State Estimation for Irregular Multivariate Time Series",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "switched-ets"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "通信约束下基于异步事件触发传感器读数的因果状态估计",
+      "first_seen_at": "2026-12-25 23:24:58 UTC",
+      "updated_at": "2026-12-25 23:24:58 UTC"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-25T23:24:35.088581+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 0,
+    "deep_cap": 6,
+    "deep_selected": 0,
+    "quick_candidates": 2,
+    "quick_skim_target": 11,
+    "quick_selected": 2
+  },
+  "deep_dive": [],
+  "quick_skim": [
+    {
+      "id": "2612.35190v1",
+      "source": "arxiv",
+      "title": "Data-Driven Reachability with Closed-Loop PAC Guarantees",
+      "abstract": "This paper addresses the computation of forward reachable sets for discrete-time stochastic dynamical systems with unknown nonlinear dynamics and additive disturbances. While data-driven methods often use sampling techniques to derive probably approximately correct (PAC) guarantees, they typically assume identical design-time and deployment-time distributions. However, any feedback controller induces a distribution over visited states that generally differs from the open-loop distribution. This distribution shift can invalidate standard correctness guarantees, presenting a major limitation in data-driven controller synthesis. We propose a novel framework that leverages the smoothing induced by additive disturbances with bounded densities to derive closed-loop PAC guarantees. Crucially, our guarantees hold simultaneously for all admissible feedback controllers, thereby enabling synthesis. To demonstrate the effectiveness of our approach, we synthesize controllers with closed-loop PAC guarantees for nonlinear stochastic systems without requiring Lipschitz continuity of the dynamics or closed-loop trajectories.",
+      "authors": [
+        "Mahdi Nazeri",
+        "Sadegh Soudjani",
+        "Alessandro Abate"
+      ],
+      "primary_category": "eess.SY",
+      "categories": [
+        "eess.SY",
+        "cs.LG"
+      ],
+      "published": "2026-12-21T16:50:17+00:00",
+      "link": "https://arxiv.org/pdf/2612.35190v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Data-driven forward reachable sets with PAC guarantees for unknown dynamics and bounded additive disturbances",
+      "llm_evidence_cn": "面向未知动力学与有界加性扰动的数据驱动可达集PAC保证",
+      "llm_evidence": "面向未知动力学与有界加性扰动的数据驱动可达集PAC保证",
+      "canonical_evidence": "面向未知动力学与有界加性扰动的数据驱动可达集PAC保证",
+      "llm_tldr_en": "Data-driven reachable-set computation relies on sampling-based PAC guarantees that assume identical design-time and deployment distributions; feedback controllers shift state distributions and invalidate them. The authors exploit smoothing from bounded-density additive disturbances to derive closed-loop PAC guarantees for forward reachable sets of unknown nonlinear stochastic systems.",
+      "llm_tldr_cn": "数据驱动可达集计算常依赖采样给出PAC保证，但隐含假设设计与部署分布一致，反馈控制引起的分布偏移会使保证失效。本文利用有界密度加性扰动带来的平滑性，提出闭环PAC保证框架，用于计算未知非线性随机系统的前向可达集。该工作为数据驱动控制器合成提供在分布偏移下仍可靠的安全验证工具。",
+      "llm_tldr": "数据驱动可达集计算常依赖采样给出PAC保证，但隐含假设设计与部署分布一致，反馈控制引起的分布偏移会使保证失效。本文利用有界密度加性扰动带来的平滑性，提出闭环PAC保证框架，用于计算未知非线性随机系统的前向可达集。该工作为数据驱动控制器合成提供在分布偏移下仍可靠的安全验证工具。",
+      "llm_title_zh": "具有闭环PAC保证的数据驱动可达性分析",
+      "llm_motivation_cn": "数据驱动可达集方法依赖采样PAC保证，但反馈控制导致的分布偏移会使标准正确性保证失效。",
+      "llm_method_cn": "利用有界密度加性扰动带来的平滑性，构造面向闭环的PAC保证框架以计算前向可达集。",
+      "llm_result_cn": "在未知非线性随机动力学与加性扰动下得到具有闭环PAC保证的可达集计算结果。",
+      "llm_conclusion_cn": "为数据驱动控制器合成提供在分布偏移下仍有效的安全验证工具。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "zonotope-based state estimation with bounded disturbances",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.38200v1",
+      "source": "arxiv",
+      "title": "Causal Zero-Shot State Estimation for Irregular Multivariate Time Series",
+      "abstract": "Industrial sensor networks rarely produce synchronized, regularly sampled data. Channels report at different rates, on events or with delays, so at any moment only some sensors hold a current reading. Most forecasting models, however, expect a fully observed input on a regular grid. Mapping the readings onto a grid requires choices that change what a downstream model sees, and interpolation reads values that arrive later, which rules it out online. We propose to treat causal state estimation as an explicit intermediate task: at every event time, estimate the current value of every channel from the readings available up to that time only. Our framework is a causal estimator that embeds each reading by its value, summarizes each channel's recent readings and lets the channels exchange information through attention. Pre-trained once on a synthetic corpus of controlled and autonomous dynamical systems, it is applied to real systems without further training. To compare it with Time-Series Foundation Models (TSFMs), we recast state estimation as a forecasting problem with covariates; our estimator attains a lower mean squared error (MSE) and continuous ranked probability score (CRPS) than these models on all four public benchmark systems we evaluate, although they are orders of magnitude larger. Filling the missing history of four TSFMs with our causal estimates lowers their CRPS in 14 of 16 model-system pairs without retraining them, and a small read-out trained on the frozen estimator forecasts more accurately than every zero-shot TSFM on three of the four systems.",
+      "authors": [
+        "Omer Hazan",
+        "Zohar Sorek",
+        "Matan Pagi",
+        "Shahar Rapp",
+        "Hagai Ravid"
+      ],
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ],
+      "published": "2026-12-23T02:45:48+00:00",
+      "link": "https://arxiv.org/pdf/2612.38200v1",
+      "tags": [
+        "keyword:switched-ets",
+        "query:switched-ets"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Causal state estimation from asynchronous event-triggered sensor readings under communication constraints",
+      "llm_evidence_cn": "通信约束下基于异步事件触发传感器读数的因果状态估计",
+      "llm_evidence": "通信约束下基于异步事件触发传感器读数的因果状态估计",
+      "canonical_evidence": "通信约束下基于异步事件触发传感器读数的因果状态估计",
+      "llm_tldr_en": "Treats causal state estimation as an explicit intermediate task for irregular multivariate time series, estimating every channel at each event time using only past asynchronous readings, enabling online zero-shot estimation without interpolation.",
+      "llm_tldr_cn": "工业传感器网络常以不同速率、事件或延迟方式上报数据，导致多变量时间序列不规则且无法等待未来插值。本文将因果状态估计作为显式中间任务，在每个事件时刻仅利用截至当前可获得的读数估计所有通道的当前值，并设计嵌入与通道历史汇总的因果估计框架。该方法支持在线零样本状态估计，避免因网格化或插值引入未来信息。其意义在于为事件驱动通信约束下的状态估计提供了可直接部署的因果处理思路。",
+      "llm_tldr": "工业传感器网络常以不同速率、事件或延迟方式上报数据，导致多变量时间序列不规则且无法等待未来插值。本文将因果状态估计作为显式中间任务，在每个事件时刻仅利用截至当前可获得的读数估计所有通道的当前值，并设计嵌入与通道历史汇总的因果估计框架。该方法支持在线零样本状态估计，避免因网格化或插值引入未来信息。其意义在于为事件驱动通信约束下的状态估计提供了可直接部署的因果处理思路。",
+      "llm_title_zh": "面向不规则多变量时间序列的因果零样本状态估计",
+      "llm_motivation_cn": "工业传感器网络的事件触发与异步上报使多变量时间序列不规则，现有模型依赖规则网格和未来插值。",
+      "llm_method_cn": "将因果状态估计设为显式中间任务，在每个事件时刻仅用历史可用读数估计全部通道当前值。",
+      "llm_result_cn": "所提框架实现零样本在线状态估计，避免插值读取未来信息并适配不同上报速率与延迟。",
+      "llm_conclusion_cn": "为通信受限和事件驱动传感器网络中的在线状态估计提供了因果处理基础。",
+      "llm_tags": [
+        "query:switched-ets"
+      ],
+      "matched_query_tag": "query:switched-ets",
+      "matched_query_text": "event-triggered state observer design under communication constraints",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}
