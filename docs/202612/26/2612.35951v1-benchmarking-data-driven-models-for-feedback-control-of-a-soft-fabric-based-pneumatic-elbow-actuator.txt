@@ -1,0 +1,248 @@
+Title: Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator
+
+URL Source: https://arxiv.org/pdf/2612.35951v1
+
+Published Time: Wed, 23 Dec 2026 01:37:05 GMT
+
+Number of Pages: 8
+
+Markdown Content:
+# Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator 
+
+Mehrnoosh Ayazi 1 and Konstantinos Karydis 1
+
+Abstract — Soft pneumatic actuators are promising for wear-able assistive devices, but their nonlinear dynamics and hystere-sis make model-based control challenging. Data-driven models offer a practical alternative to analytical models, yet their predictive accuracy alone does not indicate how well they support feedback control. This work compares autoregressive models with exogenous input (ARX) and Koopman operator-based models within linear quadratic integral (LQI) and model predictive integral (MPCI) controllers, against a proportional-integral-derivative (PID) baseline. All controllers were tuned to a common closed-loop specification and evaluated in setpoint regulation, disturbance rejection, and step tracking experiments on an infant-scale elbow test rig with six fabric-based pneumatic actuators. At matched rise time and overshoot, the model-based controllers required up to 25% lower root-mean-square (RMS) pressure than PID during setpoint regulation and 7−15% lower during step tracking, consistent with their effort-penalizing costs. However, PID reached and held the target ( ±1.5◦) in the most tracking steps ( 52 .8% over 32 .8 − 41 .1% ), and no model-based controller recovered from disturbances faster than PID, with MPCI settling roughly three to four times more slowly. Although the ARX model predicted more accurately than the Koopman model over seven steps, neither model performed best across tests; their relative performance depended on the control formulation. 
+
+I. INTRODUCTION Assistive robots driven by soft pneumatic actuators offer a more comfortable and potentially safer alternative to rigid exoskeletons due to their lightweight, compliant construction and minimal restriction of movement [1], [2], [3]. These properties are particularly relevant for young children with motor impairments, for whom wearable assistive devices have shown potential to improve upper limb function and development through early intervention [4], [5]. However, the high compliance, distributed degrees of freedom, nonlinearities, and hysteresis of soft pneumatic actuators complicate accurate modeling [6], [7], [8], limiting the ability to predict actuator behavior and achieve the desired control performance. Modeling the dynamics of soft pneumatic actuators can be approached through analytical or data-driven methods. Analytical methods derive system dynamics from physical principles, but the complex deformation and actuation char-acteristics of soft actuators often make these models design-specific or computationally demanding [8], [9], [10]. Data-driven methods, in contrast, identify system behavior from                   
+
+> 1Dept. of Electrical and Computer Engineering, University of Cal-ifornia, Riverside, 900 University Ave, Riverside, CA 92521, USA. Email: {mayaz004, karydis }@ucr.edu . We gratefully acknowledge the support of NSF # CMMI-2133084. Any opinions, findings, and conclu-sions or recommendations expressed in this material are those of the authors and do not necessarily reflect the views of the National Science Foundation. IMUs
+> Encoder
+> Actuator
+> Fig. 1. Experimental setup for modeling and closed-loop control of the pneumatic elbow actuator, showing the actuator, IMU sensors, and encoder.
+
+experimentally measured input-output data without requir-ing detailed physical knowledge or extensive simplifying assumptions about the system structure [8], [10]. However, selecting a data-driven model for control requires balancing its ability to capture system dynamics with its suitability for controller design. Nonlinear models, such as neural networks, can represent complex behavior but typically function as black-box mappings, complicating their integration into con-ventional model-based control frameworks [11]. Conversely, linear models can be used directly in established linear control methods and, with an appropriate structure, can still represent the nonlinear dynamics of soft robots [11], [12]. Although data-driven models can characterize soft pneu-matic actuator dynamics, their predictive accuracy alone does not establish how effectively they support feedback control, which also depends on how the controller uses the model [13], [14]. For example, the linear quadratic regulator (LQR) uses the model offline to compute a fixed state-feedback gain [15], whereas model predictive control (MPC) uses multi-step predictions online to solve an optimization problem at each time step [16]. Consequently, the same model may perform differently across control frameworks, highlighting the need to evaluate models within closed-loop systems in addition to assessing their predictive accu-racy. Although data-driven models have been incorporated into feedback controllers for soft robots, existing studies have generally examined specific model-controller combina-tions [11], [17], [18], rather than systematically comparing different model representations across control structures. This work benchmarks data-driven model-based feedback controllers for a soft pneumatic actuator. We compare au-toregressive models with exogenous input (ARX), previously shown in our work to describe the angular response of fabric-based actuators to pressure inputs [7], and Koopman operator-based models, previously applied to feedback con-arXiv:2612.35951v1 [cs.RO] 21 Dec 2026 trol of other soft robots [17], [19]. Both models are incor-porated into linear quadratic integral (LQI) and model pre-dictive integral (MPCI) controllers. A proportional-integral-derivative (PID) controller, commonly used for pneumatic soft robots, serves as a model-free baseline. All controllers are tuned to a common closed-loop specification and eval-uated in setpoint regulation, disturbance rejection, and step trajectory tracking experiments using a test rig scaled to the anthropometrics of a 50th-percentile 12-month-old infant. Six nominally identical fabric-based bellow-type actuators are used to account for actuator-to-actuator variability. II. MATERIAL AND METHODS 
+
+A. Experimental Platform 
+
+A 3D-printed test rig was designed based on anthropo-metric data for a 50th-percentile 12-month-old infant [20], [21] (Fig. 1). It comprised a torso base, an upper arm (UA; 16.4 cm long, 14.7 cm in circumference), and a forearm (FA; 10.85 cm long, 14.51 cm in circumference), connected by revolute joints, with a 0.06 kg mass representing the hand at the distal FA. Sandbags inside the hollow UA and FA brought the combined upper-extremity mass to 0.432 kg, corresponding to anthropometrics of an infant of total body mass of 10.8 kg [22]. The soft, fabric-based pneumatic actuator comprised ten interconnected 3×3 cm square air pouches, with central connections serving as air passages. This design was se-lected from previously evaluated configurations [23] based on fabrication simplicity, range of motion, and repeatabil-ity. Mounted on the anterior aspect of the elbow, actuator deflation induced flexion, while inflation induced extension. Six nominally identical actuators were fabricated to evaluate actuator-to-actuator variability and the generalizability of the identified models and controllers. Pneumatic actuation was provided by an external board (Programmable-Air kit [24]), comprising two compres-sor/vacuum pumps, three valves, a pressure sensor (SMPP-03), and an Arduino Nano. The system provided an airflow rate of 2 L/min, through the pump duty cycle in [0 − 100] %, and a pressure range of [−50 , 50] kPa. The Arduino com-municated with the host computer via serial-to-USB for actuator control and data logging. An incremental rotary encoder (E6B2, SparkFun; 1024 pulses/revolution) at the elbow joint measured the joint angle and was connected to the pneumatic board. Two wireless inertial measurement units (IMUs; WT901BLECL 5.0), on the UA and FA es-timated the elbow angle from their relative orientations (98 Hz bandwidth, 100 Hz output). The encoder data was used for model identification (Section II-B), while IMU-derived angles were used for feedback, controller tuning, and angle metrics. This avoided encoder miscounts during small corrective movements in closed-loop control and was consistent with the intended wearable implementation, where joint angles are estimated using IMUs. 
+
+B. System Modeling 
+
+The pressure-to-angle dynamics were modeled by two discrete-time approaches identified from experimental input-output data: an ARX model and a Koopman-based model, which represents nonlinear dynamics linearly in a lifted observable space. To ensure persistent excitation, ten input sequences, each comprising 10 randomly selected pressure levels held for random dwell times bounded by the minimum and maximum transition times obtained in preliminary tests, were designed. For each sequence, three of six actuators were randomly selected, and the sequence was applied to each of those actuators on the test rig, yielding 30 trials. Data were acquired at 100 Hz and downsampled to 20 Hz for identification to reduce redundancy among highly correlated samples while retaining relevant dynamics. Of the 30 trials, 21 (7,758 samples), chosen at random, were used for identification and nine (3,328 samples) for validation. A single model of each type, identified from the pooled data, was used for all six actuators. The ARX model expresses the joint angle y(k) as a linear combination of its na past values and nb past actuator pressure values, with an input delay of nk samples. Its coefficients were estimated by linear least squares, and the model was converted to a controllable canonical state-space realization for controller implementation. For the Koopman-based model, the joint angle was lifted to the observable space ψ(y) = [1 y y 2 y3 sin y cos y]⊤ (si-nusoidal terms evaluated in radians). Polynomial terms were chosen for their demonstrated ability to capture the pressure-angle mapping of this actuator [7], and the sinusoidal terms represented the angular configuration as a point on the unit circle [25]. The lifted dynamics were approximated by z(k + 1) = AK z(k) + BK u(k), y(k) = CK z(k), with 
+
+z(k0) = ψ(y(k0)) . Following extended dynamic mode decomposition with control (EDMDc) [26], AK and BK
+
+were estimated by least-squares regression of z(k + 1) on 
+
+z(k) and u(k), and CK by regression of y(k) on z(k).To ensure comparability, the Koopman prediction horizon was set to the longest horizon achieving an average validation R2 over 0.80 . The simplest ARX structure that achieved the same threshold over a comparable or longer horizon was then selected. The resulting horizons were 9 steps for Koopman and 13 steps for ARX ( na = nb = 2 ,
+
+nk = 1). On validation trials, both models reached an average R2 of 0.99 for one-step-ahead prediction; for seven-step-ahead prediction ( 0.35 s at 20 Hz), the average R2 was 
+
+0.95 for the ARX model and 0.87 for the Koopman model. 
+
+C. Controller Design and Tuning 
+
+A two-level cascaded control architecture regulated the joint angle through actuator pressure (Fig. 2). The lower-level PI controller (100 Hz) tracked the reference pressure using the pressure sensor measurement by adjusting the pump duty cycle and switching the on/off valves. The higher-level controller (10 Hz, Ts = 0.1 s) regulated the joint angle using IMU feedback and generated the reference pressure for the lower-level controller. This 10:1 rate Angle Controller       
+
+> (PID/LQI/MPCI)
+> Outer loop
+> PI Pressure Controller
+> Inner loop
+> u(k)Pumps & Valves Actuator
+> r(k)
+> (IMUs) y(k)
+> (pressure sensor) pk
+> PWM Air
+> +
+> −Fig. 2. Two-level cascaded control architecture, with an outer PID, LQI, or MPCI loop for angle regulation and an inner PI loop for actuator pressure regulation.
+
+ratio was chosen because more frequent reference updates increased valve switching, and the valves could not support a faster lower-level loop. Three higher-level controllers were compared: a model-free PID controller as a baseline, an LQI controller, and an MPCI controller, all acting on the tracking error e(k) = 
+
+r(k) − y(k), where r(k) is the reference joint angle. Integral action was included in LQI and MPCI to address steady-state errors observed in preliminary experiments and com-pensate for mismatch between the identified linear models and nonlinear actuator dynamics. The LQI and MPCI con-trollers share the same tracking objective and integral-error formulation, allowing a direct comparison. Each model-based controller was implemented with both models, giving four model-based configurations. The state for the Koopman-based model was obtained by lifting the measured angle, ˆx(k) = ψ(y(k)) , whereas the ARX model state was estimated using a Kalman filter based on the mea-sured angle and applied input. The process and measurement noise covariances of the filter were tuned on the identification dataset to maximize agreement between its one-step-ahead angle predictions and measurements. Both models were identified at 20 Hz to retain the actuator dynamics and were applied at the 10 Hz control rate without conversion, which preserves their steady-state gains but extends their predicted transient responses by a factor of two in time. All controllers were experimentally tuned on the rig, with the models in the loop, to meet common rise-time and overshoot specifications. 
+
+1) PID Controller: The PID controller computes the reference pressure as 
+
+uPID (k) = −[︄ Kpe(k) + KiTsk∑︂ 
+
+> j=0
+
+e(j) + Kd
+
+e(k) − e(k − 1) 
+
+Ts]︄ 
+
+(1) 
+
+where Kp, Ki, and Kd are the proportional, integral, and derivative gains. The negative sign accounts for the fact that increasing actuator pressure causes joint extension, opposite to the positive flexion direction. 
+
+2) LQI Controller: Let (A, B, C ) denote the identified state-space model, with state x(k). Integral action was added through the integral state ξ(k + 1) = ξ(k) + Ts e(k), which augments the model with xaug (k) = [ x⊤(k) ξ(k)] ⊤:
+
+xaug (k +1) = [︃ A 0
+
+−TsC 1]︃ xaug (k)+ [︃ B
+
+0]︃ u(k)+ [︃ 0
+
+Ts]︃ r(k) (2) 
+
+The feedback gain K = [ Kx Kξ ] was obtained by solving the discrete-time LQR problem for this augmented system (dlqr , Python Control Systems Library), with the model state expressed as its deviation from the reference state, 
+
+˜x(k) = x(k) − xref (k), and the cost 
+
+J =
+
+> ∞
+
+∑︂ 
+
+> k=0
+
+[︁ 
+
+˜x⊤
+
+> aug
+
+(k) Qaug ˜xaug (k) + R u 2(k)]︁ ,Qaug =[︃ αC ⊤C 00 Qi]︃ 
+
+(3) where α, Qi, and R weight the tracking error, the integral error, and the control input, respectively. For the adopted 
+
+Qaug , the cost weights only the output and the integral state, so constant state components, such as the constant term in 
+
+ψ(y), do not contribute to the cost. The implemented control law was u(k) = −Kx[ˆ x(k) −
+
+xref (k)] − Kξ ξ(k + 1) , where xref (k) is the reference state corresponding to the desired joint angle. For the Koopman model, xref (k) = ψ(r(k)) , whereas for the ARX model, it was obtained by solving the equilibrium equations xref =
+
+Ax ref + Bu ss and Cx ref = r(k), where uss is the corre-sponding steady-state input. The term uss was omitted from the control law because preliminary experiments showed that its model-derived value did not match the pressure required to hold the target angle, resulting in undesirable control corrections. This mismatch likely reflects the limited accuracy of the models beyond short prediction horizons. Instead, integral action supplied the required steady-state pressure. Accordingly, the input penalty weighted by R in (3) applies to the actual pressure rather than its deviation from uss . Thus, the LQI results should be read as those of this uss -free formulation. 
+
+3) MPCI Controller: Unlike the LQI controller, which uses a fixed gain derived from an infinite-horizon cost, the MPCI controller optimizes a sequence of control inputs over a finite prediction horizon N at each sampling instant, subject to input constraints: 
+
+min   
+
+> u0,...,u N−1
+> N−1
+
+∑︂ 
+
+> j=0
+
+[︁ 
+
+Qy (yj − r(k)) 2 + Qi ξ2 
+
+> j
+
++ R u 2
+
+> j
+
+]︁ 
+
+s.t. xj+1 = Ax j + Bu j , yj = Cx j ,ξj+1 = ξj + Ts (r(k) − yj ) ,umin ≤ uj ≤ umax , x 0 = ˆ x(k), ξ 0 = ξ(k)
+
+(4) where Qy , Qi, and R weight the tracking error, integral state, and control effort, respectively. The reference is held constant over the horizon, and ξ(k) is the integral of the measured tracking error. The resulting quadratic program was solved at each sampling instant using OSQP [27] with abso-lute and relative tolerances of 10 −5. Only the first optimized input was applied, after which the optimization was repeated using updated measurements. The input bounds were set to 
+
+umin = −35 kPa and umax = 35 kPa, corresponding to the actuator pressure limits. 
+
+4) Controller Tuning: All controllers were tuned exper-imentally on the test rig to meet a common closed-loop specification for a 30 ◦ reference step: a 10–90% rise time of 0.5 ± 0.1 s and an overshoot below 5%. The 0.5 s rise time is about 25% of the duration of reaching movements in typically developing infants (less than 2 s) [28], allowing the TABLE I SET -POINT REGULATION PERFORMANCE COMPARISON (MEAN ± SD ACROSS SIX ACTUATORS , n = 6 , EACH THE AVERAGE OF THREE TRIALS )Controller Rise Time (s) Overshoot (%) Settling Time (s) Final Error ( ◦) Peak Control Effort (kPa) RMS Control Effort (kPa) PID 0.50 ± 0.05 0.34 ± 0.13 1.46 ± 0.29 0.06 ± 0.28 31 .70 ± 0.04 10 .00 ± 0.18                                                                              
+
+> LQI (ARX) 0.52 ±0.05 0.75 ±0.26 1.86 ±0.42 −0.51 ±0.18 18 .03 ±0.20 8.97 ±0.10
+> LQI (Koopman) 0.48 ±0.04 0.85 ±0.74 1.07 ±0.29 −0.08 ±0.27 21 .51 ±0.17 7.91 ±0.21
+> MPCI (ARX) 0.54 ±0.03 0.72 ±0.57 1.04 ±0.13 −0.52 ±0.41 17 .90 ±0.00 7.78 ±0.13
+> MPCI (Koopman) 0.52 ±0.02 1.02 ±0.85 1.27 ±0.18 −0.01 ±0.18 20 .31 ±0.09 7.51 ±0.19
+> Bold and underlining indicate the maximum and minimum absolute values for each metric, respectively. Rise time and overshoot, the tuning targets, are not marked. (a) (b) (c) (d) (e)
+> Fig. 3. Setpoint regulation performance of (a) PID, (b) LQI based on the ARX model, (c) LQI based on the Koopman model, (d) MPCI based on the ARX model, and (e) MPCI based on the Koopman model.
+
+response of the system to settle within the typical duration of a reach. Tuning to a common specification allowed controllers with different structures to be compared at equal speed of response. To avoid tuning to the behavior of a single actuator, which could be affected by creep from repeated use, the actuator was changed periodically during tuning. The PID gains were tuned manually. For the LQI and MPCI controllers, the angle and input weights were initial-ized using Bryson’s rule, based on a maximum acceptable angle deviation of 1◦ and pressure of 33 kPa, then refined experimentally. The final model-specific parameters, tuned to the same performance specification, are listed in Table II. Both MPCI controllers used a prediction horizon of N = 7 
+
+steps (0.7 s with Ts = 0 .1 s).                                       
+
+> TABLE II CONTROLLER TUNING PARAMETERS .Controller Parameters PID Kp= 0 .62 ,Ki= 0 .34 ,Kd= 0 .04
+> LQI (ARX) α= 0 .27 ,Qi= 0 .10 ,R= 0 .826
+> LQI (Koopman) α= 0 .07 ,Qi= 0 .36 ,R= 8 .54
+> MPCI (ARX) Qy= 1 ,Qi= 0 .50 ,R= 0 .817
+> MPCI (Koopman) Qy= 1 ,Qi= 0 .80 ,R= 0 .597
+> Kalman filter (ARX only) Qn= 0 .03 I,Rn= 5 ×10 −4
+
+D. Experimental Protocol and Metrics 
+
+Three experiments were conducted to assess complemen-tary aspects of controller performance: setpoint regulation, disturbance rejection, and step trajectory tracking. For each controller configuration, three trials per experiment were conducted on each of the six actuators. The three trials were averaged per actuator for each metric, and results are reported as mean ± standard deviation across the six actuator means (n = 6 ). Before data collection, each actuator underwent two unrecorded warm-up trials, in which the joint was driven to 
+
+30 ◦, to establish a consistent mechanical state, as actuator response varied after initial mounting and long periods without actuation. Actuator and controller testing orders were randomized, with rest periods between tests to minimize creep carryover between trials. All angle-based metrics were computed via the IMU-based joint angle used for feedback. Controllers were compared with a separate linear mixed-effects model for each performance metric fitted to the per-actuator means, with controller as a fixed effect and actuator as a random intercept (statsmodels, Python). Eight pair-wise comparisons were then performed: each model-based controller against PID, ARX against Koopman within each controller formulation, and LQI against MPCI within each model. Holm correction was applied within each metric, and all reported p-values are adjusted. For settling time and reach rate, the number of actuators on which each model-based controller outperformed the PID controller is also reported. 
+
+1) Setpoint Regulation Test: It was used to tune the controllers and assess their ability to reach and maintain a target angle of 30 ◦ elbow flexion relative to the initial joint position, defined with the actuator mounted and no actuation input applied. This target lies approximately midway within the range of motion of the actuator. In each trial, the controller drove the joint toward the target angle, with the entire trial lasting 5 s to capture both the transient response and steady-state regulation. Controller performance was evaluated using rise time, overshoot, settling time, final error, and peak and root-mean-square (RMS) control effort. Rise time and overshoot char-acterized the transient response and verified compliance with the tuning criteria. Rise time was defined as the time to reach 90% of the target angle from 10%, and overshoot as the peak response above the achieved final value (the mean angle over the last second of the trial), expressed as a percentage of that value. Settling time was the time required to enter and remain within a ±5% band around the target. Final error was the difference between the target and the mean measured angle during the final second of each trial. Peak and RMS control effort were defined as the maximum absolute commanded pressure and its RMS over the trial, respectively. 
+
+2) Disturbance Rejection Test: It evaluated controller robustness to external loads that may be introduced through TABLE III DISTURBANCE REJECTION PERFORMANCE COMPARISON FOR THE WEIGHT -ON PHASE                                                                                                                                                                               
+
+> (MEAN ±SD ACROSS SIX ACTUATORS ,n= 6 ,EACH THE AVERAGE OF THREE TRIALS )Controller Peak Deviation ( ◦)Settling Time (s) Final Error ( ◦)Peak Control Effort (kPa) IAE 8s (◦·s) PID 11 .03 ±1.37 5.25 ±1.18 0.33 ±0.17 14 .91 ±1.78 23 .76 ±0.75
+> LQI (ARX) 10 .81 ±1.40 5.70 ±1.19 0.12 ±0.19 14 .17 ±1.81 26 .95 ±3.06
+> LQI (Koopman) 11 .85 ±1.23 8.44 ±1.19 0.56 ±0.17 13 .86 ±0.77 34 .68 ±4.21
+> MPCI (ARX) 10 .10 ±1.12 20 .42 ±2.37 0.82 ±0.12 12 .55 ±0.95 59 .09 ±3.29
+> MPCI (Koopman) 12 .51 ±0.83 15 .05 ±3.14 0.80 ±0.32 13 .79 ±1.49 49 .96 ±1.72
+> Bold and underlining indicate the maximum and minimum absolute values for each metric, respectively. TABLE IV DISTURBANCE REJECTION PERFORMANCE COMPARISON FOR THE WEIGHT -OFF PHASE
+> (MEAN ±SD ACROSS SIX ACTUATORS ,n= 6 ,EACH THE AVERAGE OF THREE TRIALS )Controller Peak Deviation ( ◦)Settling Time (s) Final Error ( ◦)Peak Control Effort (kPa) IAE 8s (◦·s) PID 7.84 ±1.99 6.06 ±1.42 −0.24 ±0.29 12 .68 ±1.92 26 .46 ±2.41
+> LQI (ARX) 7.94 ±2.32 6.42 ±1.19 0.04 ±0.30 13 .00 ±1.92 29 .66 ±2.10
+> LQI (Koopman) 7.63 ±1.48 9.53 ±1.50 −0.49 ±0.15 12 .25 ±1.26 38 .58 ±2.31
+> MPCI (ARX) 9.64 ±2.12 24 .39 ±3.24 −0.54 ±0.43 12 .31 ±1.02 67 .09 ±12 .01
+> MPCI (Koopman) 8.15 ±1.94 16 .66 ±4.10 −0.81 ±0.27 13 .22 ±2.02 48 .15 ±6.03
+> Bold and underlining indicate the maximum and minimum absolute values for each metric, respectively.
+
+physical interactions with the environment or the wearer. In each trial, the controller regulated the joint at the 30 ◦
+
+setpoint. After the response settled, a sand-filled cube weigh-ing approximately 60 g (about 30% of the combined FA and hand mass, ≈200 g) was attached to the distal FA (weight-on phase). Once the response settled, the mass was removed (weight-off phase). These two phases introduced disturbances in opposite directions. Settling was confirmed in real time by verifying that the tracking error remained stable for at least 10 s before proceeding to the next phase. Controller performance was evaluated for each disturbance phase using peak deviation, settling time, final error, peak control effort, and the integral of absolute error over the first 8 s after disturbance onset ( IAE 8s ). Peak deviation was defined as the maximum absolute deviation from the setpoint during the phase. Final error was calculated as the difference between the setpoint and the mean angle over the final 2 s of the phase. Settling time and peak control effort were defined as in the setpoint regulation test. The IAE 8s was calculated as ∫︁ td+8 s  
+
+> td
+
+|e(t)| dt , where td is the disturbance onset time and e(t) is the tracking error. The 8 s window exceeds the mean plus one standard deviation of the settling time of the fastest configuration (PID, weight-on). 
+
+3) Step Trajectory Tracking Test: It evaluated the ability of the controllers to track a sequence of target angles. In each trial, the controller followed a fixed sequence of ten step setpoints, each held for 2 s. This dwell time exceeded the av-erage duration of infant reaching movements [28], allowing each step transition to represent an individual reaching move-ment. Setpoints were randomly selected within [−10 , 50] ◦,a subset of the actuator-induced joint range of motion. The selected values were arranged in the fixed sequence 
+
+[−8, 12 , 35 , 8, 3, 28 , 45 , 15 , 50 , 22] ◦, which included both consecutive flexion or extension steps and direction reversals. Controller performance was evaluated using whole-trial root-mean-square error (RMSE), reach rate, and RMS control effort. Reach rate was defined as the percentage of steps in which the response entered and remained within ±1.5◦ of the reference angle until the end of the 2-s dwell. This fixed tolerance, equivalent to the ±5% settling band used in the two other tests, was chosen because a reference-proportional band becomes impractically narrow near 0◦.III. RESULTS AND DISCUSSION 
+
+A. Setpoint Regulation Test 
+
+All controllers achieved a rise time within 0.5 ± 0.1 sand an overshoot below 5%, satisfying the intended tuning criteria (Table I, Fig. 3). The ARX-based MPCI controller achieved the shortest mean settling time ( 1.04 ± 0.13 s) and settled faster than the PID baseline ( 1.46 ± 0.29 s) on all six actuators, as did the Koopman-based LQI and MPCI controllers on five; however, none of these differences was significant (all p ≥ 0.07 ). The ARX-based LQI controller had the longest mean settling time ( 1.86 ± 0.42 s), signif-icantly longer than those of the Koopman-based LQI and ARX-based MPCI controllers (by about 0.8 s, p < 0.001 ). The final errors of the Koopman-based controllers did not differ significantly from that of the PID baseline (0.06 ± 0.28 ◦; both p > 0.99 ), with Koopman-based MPCI achieving a mean error closest to zero ( −0.01 ± 0.18 ◦). In contrast, both ARX-based controllers exhibited negative mean final errors ( −0.51 ± 0.18 ◦ for LQI and −0.52 ± 0.41 ◦
+
+for MPCI), significantly larger than those of the PID baseline and their Koopman-based counterparts ( p < 0.05 ). The PID controller required the highest peak and RMS pressure ( 31 .70 ± 0.04 and 10 .00 ± 0.18 kPa, respectively), with all model-based controllers requiring significantly less ( p < 0.001 ). The PID peak pressure is its first-sample response to the 30 ◦ reference step. The proportional, integral, and derivative terms contribute 18 .6, 1.0, and 12 .0 kPa, respectively, ( 31 .6 kPa in total), so this peak is a property of the PID gains. Relative to it, ARX-based MPCI reduced peak pressure by 44 % ( 17 .90 ± 0.00 kPa), and Koopman-based MPCI reduced RMS pressure by 25 % ( 7.51 ± 0.19 kPa). Among the model-based controllers, the Koopman-based controllers required significantly higher peak but lower RMS pressure than their ARX-based counterparts ( p < 0.01 ). (a)  (b)  (c)  (d)  (e) Fig. 4. Disturbance rejection performance from 2 s before to 15 s after disturbance application, with an external weight attached to (top row) and detached from (bottom row) the FA for (a) PID, (b) LQI-ARX, (c) LQI-Koopman, (d) MPCI-ARX, and (e) MPCI-Koopman. 
+
+The lower pressure required by the model-based controllers likely reflects differences in the control objectives rather than the use of a model, since their cost functions penalize control effort whereas the PID controller has no such term. A PID tuned with an effort objective was not tested. The settling time of the ARX-based controllers was more sensitive to the control formulation, differing by 0.82 s between LQI and MPCI ( p < 0.001 ), whereas the 0.20 s difference between the Koopman-based controllers was not significant ( p = 0 .42 ). Since all controllers include integral action, the final offsets likely reflect residual errors not yet eliminated by the end of the 5-s trials rather than persistent bias. The larger offsets observed with both ARX-based controllers may be related to components shared by the two implementations, namely the ARX model and the Kalman filter. In contrast, the Koopman-based controllers construct their lifted states directly from the measured angle, avoiding the additional state-estimation errors associated with the Kalman filter. 
+
+B. Disturbance Rejection Test 
+
+The performance of all controllers during the weight-on and weight-off phases is included in Tables III and IV; mean responses during the first 15 s after each disturbance onset are shown in Fig. 4. Peak deviation ranged from 
+
+10 .10 ± 1.12 ◦ to 12 .51 ± 0.83 ◦ in the weight-on phase and from 7.63 ± 1.48 ◦ to 9.64 ± 2.12 ◦ in the weight-off phase. No significant differences were noted, except that Koopman-based MPCI deviated more than ARX-based MPCI in the weight-on phase (by 2.4◦, p = 0 .002 ; all other p ≥ 0.07 ). In contrast, recovery performance differed considerably. The PID controller had the shortest mean settling times in both phases; ARX-based LQI settled faster than PID on only one of six actuators in each phase, and the other model-based controllers on none. ARX-based LQI was the only model-based controller whose settling time and IAE 8s did not differ significantly from PID (all p ≥ 0.07 ), whereas Koopman-based LQI and both MPCI controllers had significantly longer settling times (by 3.2–18.3 s, p ≤ 0.01 ). The relative performance of the two models also depended on the control formulation: ARX-based LQI settled faster than Koopman-based LQI, whereas Koopman-based MPCI settled faster than ARX-based MPCI ( p ≤ 0.02 in both phases). Finally, mean settling time increased from the weight-on to the weight-off phase for all controllers despite the smaller peak deviations, with the largest increase for ARX-based MPCI (from 20 .42 ± 2.37 to 24 .39 ± 3.24 s). Final offsets were of similar magnitude in both phases, despite the opposite disturbance directions. The ARX-based LQI controller had the smallest mean errors in both phases (0.12 ± 0.19 ◦ in the weight-on and 0.04 ± 0.30 ◦ in the weight-off phase), although neither differed significantly from the PID controller (p ≥ 0.11 ). In contrast, both MPCI controllers had significantly larger errors than PID in the weight-on phase (0.82 ± 0.12 ◦ for ARX-based and 0.80 ± 0.32 ◦ for Koopman-based MPCI, p ≤ 0.002 ), as did Koopman-based MPCI in the weight-off phase (−0.81 ± 0.27 ◦, p = 0.001 ). Peak control effort ranged from 12.25 to 14.91 kPa across both phases and did not differ significantly from that of PID, except for ARX-based MPCI, which required 2.4 kPa less peak pressure in the weight-on phase ( p = 0 .002 ; all other p ≥ 0.25 ). The similar peak deviations suggest that the initial re-sponse to the disturbance was governed mainly by actuator dynamics, as the joint deflected before the controllers could substantially counteract the load. Peak control effort, which typically occurred shortly after disturbance onset, was also largely similar across controllers, reflecting the pressure required to maintain the joint at the setpoint. Controller differences emerged later during recovery, as reflected in settling time and IAE 8s . Maintaining the joint under asustained load requires a sustained pressure change, supplied primarily by integral action as the error approaches zero. Thus, recovery and the resulting final offset depend on the strength of integral action. In the MPCI controllers, the integral state influences the input only through the 7-step cost, without a terminal cost, limiting its effect compared with the direct integral action in the PID and LQI controllers. This is consistent with their slower recovery and residual offsets that follow the direction of the disturbance. The results show that recovery was slow for all controllers. Even the fastest controller needed about 5–6 s to settle after a deviation of about 10 ◦, which is longer than areaching movement of a typically developing infant (under TABLE V STEP TRAJECTORY TRACKING PERFORMANCE COMPARISON (MEAN ± SD ACROSS SIX ACTUATORS , n = 6 , EACH THE AVERAGE OF THREE TRIALS )Controller Whole-Trial RMSE ( ◦) Reach Rate (%) RMS Control Effort (kPa) PID 10 .02 ± 0.15 52 .78 ± 3.90 9.34 ± 0.14                                          
+
+> LQI (ARX) 11 .04 ±0.46 32 .78 ±7.72 8.66 ±0.37
+> LQI (Koopman) 10 .05 ±0.31 40 .56 ±4.91 7.98 ±0.11
+> MPCI (ARX) 11 .01 ±0.27 38 .33 ±8.63 8.25 ±0.13
+> MPCI (Koopman) 10 .86 ±0.22 41 .11 ±9.94 8.33 ±0.03
+> Bold indicates the maximum, and underlining indicates the minimum for each metric. (a) (b) (c) (d) (e)
+> Fig. 5. Step trajectory tracking performance for (a) PID, (b) LQI with the ARX model, (c) LQI with the Koopman model, (d) MPCI with the ARX model, and (e) MPCI with the Koopman model.
+
+2 s [28]), so none of the controllers as tuned here would correct a comparable load within a single reach. None of the model-based controllers recovered faster than PID, possibly because their models were identified without the added mass, which changes the system dynamics. Among the model-based controllers, ARX-based LQI came closest to PID in recovery and had the smallest mean offsets in both phases, while ARX-based MPCI (same model and Kalman filter) and Koopman-based LQI (same control formulation) both recovered more slowly. Because tuning matched only the reference-step response, the strength of sustained correction was not matched across controllers. 
+
+C. Step Trajectory Tracking Test 
+
+The performance of all controllers in the step trajectory tracking test is summarized in Table V. The PID and Koopman-based LQI controllers achieved the lowest whole-trial RMSE ( 10 .02 ± 0.15 ◦ and 10 .05 ± 0.31 ◦, respectively), with no significant difference between them ( p > 0.99 ). The other three model-based controllers had RMSE 0.8– 1.0 ◦ higher than PID ( p < 0.001 ). The PID controller also had the highest reach rate ( 52 .78 ± 3.90 % of steps, compared with 32.78–41.11%, p < 0.03 ), whereas reach rates did not differ significantly among the model-based controllers (all p ≥ 0.17 ). As in the setpoint regulation test, the PID controller required the highest RMS control effort ( 9.34 ± 0.14 kPa), while all model-based controllers required significantly less (p < 0.001 ), ranging from 
+
+7.98 ± 0.11 kPa for Koopman-based LQI to 8.66 ± 0.37 kPa for ARX-based LQI. On average, none of the controllers reached the two first setpoints ( −8◦ and 12 ◦) within the 2 s dwell time, which limits the maximum achievable reach rate and increases the RMSE of all controllers. Despite the common rise-time specification, the RMSE differences suggest that tuning at the 30 ◦ step did not carry over equally to the different operating points and step directions in this test. Similarly, the lower reach rates of the model-based controllers contrast with the setpoint regulation test, in which three of the four settled faster than PID on five or six actuators, and may reflect the wider range of operating points and step directions, over which the models may represent the actuator dynamics less accurately. Among the model-based controllers, Koopman-based LQI was the only one whose RMSE did not differ significantly from that of PID, while requiring about 15% less RMS pressure, and it achieved significantly lower RMSE and RMS pressure than both ARX-based LQI and Koopman-based MPCI. The ARX-based controllers exhibited larger overshoot and oscillation during step transitions (Fig. 5), which may stem from the estimation lag introduced by the Kalman filter, whereas the Koopman-based controllers construct their lifted states directly from the measured angle. 
+
+D. Limitations 
+
+The controllers were evaluated on a rigid rig without the soft-tissue compliance, joint impedance, or resistance of a human limb, so the results benchmark actuator control rather than human-device interaction. To compare controllers at the same speed of response, all were tuned at a single operating point (a 30 ◦ step), so their responses at the other operating points were not explicitly matched. Moreover, the PID was tuned for rise time and overshoot, whereas the LQI and MPCI cost functions also penalized pressure; therefore, the lower pressure of the model-based controllers may partly reflect differences in control objectives. Each formulation was evaluated in a single configuration: the LQI without the steady-state input uss , as described in Section II-C, and the MPCI with a prediction horizon of N = 7 . The ARX state was estimated using a Kalman filter, whereas the Koopman lifted state was constructed directly from the measured angle, so comparisons between the models also reflect differences in state estimation. The models, and the Kalman filter for the ARX model, were applied at half their identification rate without conversion; an exact conversion to 10 Hz for a held input was not evaluated and may change the relative performance of the model-based controllers. For a pediatric wearable device, the ability of model-based controllers to explicitly penalize pressure is attractive, since lower actuation pressure may improve comfort and safety on a small limb and allow a smaller pneumatic supply. At the same time, infant reaching movements last less than 2 s, so the device will need faster correction of sustained loads than the tested controllers provided. Because closed-loop performance depended on the paired model-controller system, the model and controller should be selected together, rather than choosing the model by prediction accuracy alone. On the identification trials, the IMU-derived angle used for feedback lagged the encoder angle used for identification by 
+
+0.37 ± 0.31 s, most likely due to the wireless IMU link, and differed from it by 5.2 ± 3.1◦ RMS after removing the lag (mean offset −0.2 ± 1.3◦). The models did not represent this delay, which may disadvantage the model-based controllers relative to PID, and the angle metrics describe regulation of the IMU-derived angle rather than the encoder angle. Finally, the models were identified and tested on the same six actuators, and the setpoint regulation and disturbance rejection tests each used a single target ( 30 ◦) and load ( 60 g). IV. CONCLUSION We benchmarked ARX- and Koopman-based LQI and MPCI controllers against a PID baseline for elbow angle control on an infant-scale test rig with six fabric-based pneumatic actuators. With all controllers tuned to the same rise time and overshoot, the main difference was control effort. All model-based controllers, whose costs penalize pressure, required significantly lower RMS pressure than PID during setpoint regulation and step tracking, whereas PID achieved the highest reach rate and recovered from disturbances at least as fast as all model-based controllers. Although the ARX model predicted more accurately over seven steps, neither model consistently outperformed the other, and their relative performance depended on the control formulation: under disturbances, ARX-based LQI recovered faster than Koopman-based LQI, whereas Koopman-based MPCI recovered faster than ARX-based MPCI. Because only the ARX-based controllers used a Kalman filter, these model differences also include the effect of state estimation. Future work will build on the Koopman-based controllers by ex-tending the memoryless lifting functions with autoregressive memory to account for the motion history, and investigating the effect of the MPCI prediction horizon. REFERENCES [1] N. G. Tsagarakis and D. G. Caldwell, “Development and control of a ‘soft-actuated’exoskeleton for use in physiotherapy and training,” 
+
+Auton. Robots , vol. 15, no. 1, pp. 21–33, 2003. [2] C. Walsh, “Human-in-the-loop development of soft wearable robots,” 
+
+Nat. Rev. Mater. , vol. 3, no. 6, pp. 78–80, 2018. [3] T. Proietti, C. O’Neill, L. Gerez, T. Cole, S. Mendelowitz, K. Nuckols, C. Hohimer, D. Lin, S. Paganoni, and C. Walsh, “Restoring arm function with a soft robotic wearable for individuals with amyotrophic lateral sclerosis,” Sci. Transl. Med. , vol. 15, no. 681, p. eadd1504, 2023. [4] I. Babik, A. B. Cunha, M. Moeyaert, M. L. Hall, D. A. Paul, A. Mack-ley, and M. A. Lobo, “Feasibility and effectiveness of intervention with the playskin lift exoskeletal garment for infants at risk,” Phys. Ther. ,vol. 99, no. 6, pp. 666–676, 2019. [5] D. Cardone, D. Perpetuini, M. Di Nicola, A. Merla, G. Morone, I. Ciancarelli, A. Moretti, F. Gimigliano, A. Cichelli, F. De Flaviis 
+
+et al. , “Robot-assisted upper limb therapy for personalized rehabil-itation in children with cerebral palsy: a systematic review,” Front. Neurol. , vol. 15, p. 1499249, 2025. [6] J. Zhang, J. Sheng, C. T. O’Neill, C. J. Walsh, R. J. Wood, J.-H. Ryu, J. P. Desai, and M. C. Yip, “Robotic artificial muscles: Current progress and future perspectives,” IEEE Trans. Robot. , vol. 35, no. 3, pp. 761–781, 2019. [7] M. Ayazi, I. Sahin, C. Mucchiani, E. Kokkoni, and K. Karydis, “Data-driven modeling of forces exerted by pneumatic actuators for a pediatric exosuit,” Adv. Intell. Syst. , vol. 8, no. 5, p. e202501162, 2026. [8] Z. Chen, F. Renda, A. Le Gall, L. Mocellin, M. Bernabei, T. Dangel, G. Ciuti, M. Cianchetti, and C. Stefanini, “Data-driven methods applied to soft robot modeling and control: A review,” IEEE Trans. Autom. Sci. Eng. , vol. 22, pp. 2241–2256, 2025. [9] J. Wang and A. Chortos, “Control strategies for soft robot systems,” 
+
+Adv. Intell. Syst. , vol. 4, no. 5, p. 2100165, 2022. [10] M. S. Xavier, C. D. Tawk, A. Fleming, A. Zolfagharian, J. Pinskier, D. Howard, T. Young, J. Lai, S. M. Harrison, Y. K. Yong et al. ,“Soft pneumatic actuators: A review of design, fabrication, modeling, sensing, control and applications,” IEEE Access , vol. 10, pp. 59 442– 59 485, 2022. [11] D. Bruder, X. Fu, R. B. Gillespie, C. D. Remy, and R. Vasudevan, “Data-driven control of soft robots using koopman operator theory,” 
+
+IEEE Trans Robot , vol. 37, no. 3, pp. 948–961, 2021. [12] L. Shi, Z. Liu, and K. Karydis, “Koopman operators for modeling and control of soft robotics,” Curr. Robot. Rep. , vol. 4, no. 2, pp. 23–31, 2023. [13] M. Gevers, “Identification for control: From the early achievements to the revival of experiment design,” Eur. J. Control , vol. 11, no. 4-5, pp. 335–352, 2005. [14] D. Uchida and K. Duraisamy, “Control-aware learning of koopman embedding models,” in American Control Conference (ACC) . IEEE, 2023, pp. 941–948. [15] B. D. Anderson and J. B. Moore, Optimal control: linear quadratic methods . Courier Corporation, 2007. [16] J. B. Rawlings, D. Q. Mayne, and M. M. Diehl, Model Predictive Control: Theory, Computation, and Design , 2nd ed. Madison, WI: Nob Hill Publishing, 2017. [17] L. Shi, C. Mucchiani, and K. Karydis, “Online modeling and control of soft multi-fingered grippers via koopman operator theory,” in IEEE Int. Conf. Automation Sci. Eng. (CASE) , 2022, pp. 1946–1952. [18] Y.-L. Park, B.-r. Chen, N. O. P´ erez-Arancibia, D. Young, L. Stirling, R. J. Wood, E. C. Goldfield, and R. Nagpal, “Design and control of a bio-inspired soft wearable robotic device for ankle–foot rehabilitation,” 
+
+Bioinspir. Biomim. , vol. 9, no. 1, p. 016007, 2014. [19] L. Shi, M. Haseli, G. Mamakoukas, D. Bruder, I. Abraham, T. Mur-phey, J. Cort´ es, and K. Karydis, “Koopman operators in robot learn-ing,” IEEE Trans. Robot. , vol. 42, pp. 1088–1107, 2026. [20] T. Edmond, A. Laps, A. L. Case, N. O’Hara, and J. M. Abzug, “Normal ranges of upper extremity length, circumference, and rate of growth in the pediatric population,” Hand , vol. 15, no. 5, pp. 713– 721, 2020. [21] C. D. Fryar, M. D. Carroll, Q. Gu, J. Afful, and C. L. Ogden, “Anthropometric reference data for children and adults: United States, 2015-2018,” Vital Health Stat. 3 , 2021. [22] K. Schneider and R. F. Zernicke, “Mass, center of mass, and moment of inertia estimates for infant limb segments,” J. Biomech , vol. 25, no. 2, pp. 145–148, 1992. [23] I. Sahin, M. Ayazi, C. Mucchiani, J. Dube, K. Karydis, and E. Kokkoni, “A fabric-based pneumatic actuator for the infant elbow: Design and comparative kinematic analysis,” IEEE ROBIO , pp. 1–6, 2023. [24] “Programmable-air,” https://github.com/Programmable-Air, accessed: 23-Nov-2025. [25] L. Shi and K. Karydis, “Acd-edmd: Analytical construction for dictio-naries of lifting functions in koopman operator-based nonlinear robotic systems,” IEEE Robot. Autom. Lett. , vol. 7, no. 2, pp. 906–913, 2022. [26] M. Korda and I. Mezi´ c, “Linear predictors for nonlinear dynamical systems: Koopman operator meets model predictive control,” Auto-matica , vol. 93, pp. 149–160, 2018. [27] B. Stellato, G. Banjac, P. Goulart, A. Bemporad, and S. Boyd, “Osqp: an operator splitting solver for quadratic programs,” Math. Program. Comput. , vol. 12, no. 4, pp. 637–672, 2020. [28] J. Zhou and B. A. Smith, “Infant reaching in the first year of life: A scoping review of typical development and examples of atypical development,” Phys. Occup. Ther. Pediatr. , vol. 42, no. 1, pp. 80–98, 2021.

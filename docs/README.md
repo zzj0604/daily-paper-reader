@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-12-25</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-26</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 2 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 3 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>0</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>2</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>3</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-25 23:24:58 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-26 23:04:15 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,9 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今天速读 2 篇，重点看闭环 PAC 可达性保障和因果零样本状态估计。</p>
-<p>两篇都是 6.0 分，其中《Data-Driven Reachability with Closed-Loop PAC Guarantees》值得先看，因为用数据驱动做闭环安全保证很实用。</p>
-<p>建议普通读者先浏览这两篇的摘要，判断是否与自己的场景相关，再决定要不要精读。</p>
+<p>今日速读 3 篇，聚焦控制与估计前沿：气动软体肘关节执行器的数据驱动反馈控制基准、隐藏马尔可夫信道下远程状态估计的传感器调度单调性，以及未知漂移与代价的奇异控制策略梯度算法。最值得看的是前两篇：软体执行器控制的可复现基准（7.0/10）和传感器调度单调性结论（7.0/10）。建议普通读者优先浏览前两篇摘要，关注“基准怎么搭”和“调度何时可简化”两个实用问题。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -93,12 +91,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">2 篇</strong>
+    <strong class="dpr-home-dashboard-count">3 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Data-Driven Reachability with Closed-Loop PAC Guarantees">Data-Driven Reachability with Closed-Loop PAC Guarantees</span></li><li><span class="dpr-home-dashboard-paper-title" title="Causal Zero-Shot State Estimation for Irregular Multivariate Time Series">Causal Zero-Shot State Estimation for Irregular Multivariate Time Series</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator">Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator</span></li><li><span class="dpr-home-dashboard-paper-title" title="Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels">Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels</span></li><li><span class="dpr-home-dashboard-paper-title" title="Policy gradient algorithm for optimal singular control problems with unknown drift and cost">Policy gradient algorithm for optimal singular control problems with unknown drift and cost</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">switched-ets <strong>2</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">switched-ets <strong>3</strong></span></div>
 </section>
 </div>
 

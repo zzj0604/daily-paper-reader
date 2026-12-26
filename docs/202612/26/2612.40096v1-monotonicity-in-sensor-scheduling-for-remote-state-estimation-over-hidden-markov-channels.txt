@@ -1,0 +1,905 @@
+Title: Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels
+
+URL Source: https://arxiv.org/pdf/2612.40096v1
+
+Published Time: Fri, 25 Dec 2026 01:35:25 GMT
+
+Number of Pages: 12
+
+Markdown Content:
+> IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 1
+
+# Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels 
+
+Koei Mitsuhashi and Hampei Sasahara, Member, IEEE 
+
+Abstract — This paper considers sensor scheduling for remote state estimation over an unreliable channel with a hidden Markovian mode. A scheduler selects actions based on the time elapsed since the last successful transmission (holding time), observed through acknowledgment feed-back from a remote estimator, to balance estimation perfor-mance and action cost. While structural monotonicity has been established in various settings with observable chan-nel modes, standard monotonicity arguments fail under partial observability because the holding-time transition kernel violates total positivity of order two. In this paper, we restore the order-preserving property of the transition kernel by introducing a novel technique called state-space folding. This enables us to prove that the value function is increasing in the holding time and in the belief with respect to the monotone likelihood ratio (MLR) order. Fur-thermore, in an optimal stopping formulation, we prove that the stopping region is an MLR upper set that expands with the holding time. Leveraging this structure, we develop a computationally efficient policy design algorithm that opti-mizes a low-dimensional family of structured policies via simultaneous perturbation stochastic approximation. Nu-merical examples demonstrate near-optimal performance with nearly constant training time as the number of channel modes increases and greater robustness to hyperparame-ters than unstructured policies. 
+
+Index Terms — Remote state estimation, sensor schedul-ing, partially observable Markov decision process, struc-tural monotonicity, threshold policy. 
+
+I. I NTRODUCTION 
+
+# NETWORKED control systems are now pervasive, render-ing remote state estimation over unreliable communica-tion channels a fundamental task [1], [2]. Since packet losses and communication delays degrade estimation performance, sensor scheduling, including channel selection, transmission decisions, and power allocation, plays a crucial role [3]. Chan-nel degradation arises from causes ranging from natural ones, such as equipment aging, to adversarial ones, such as denial-of-service (DoS) attacks, and has thus drawn attention from the security perspective [4]–[7]. A scheduler that intervenes 
+
+K. Mitsuhashi is with the Department of Systems and Control Engi-neering, School of Engineering, Institute of Science Tokyo, Tokyo, 152-8552 Japan; e-mail: mitsuhashi.k.b519@m.isct.ac.jp. H. Sasahara is with the Department of Information Physics and Computing, Graduate School of Information Science and Tech-nology, the University of Tokyo, Tokyo, 113-8656 Japan; e-mail: hsasahara@g.ecc.u-tokyo.ac.jp. This work was supported in part by JSPS KAKENHI Grant Number JP24K17296 and JST PRESTO Grant Number JPMJPR26K3. Manuscript received Xxx xx, 20xx; revised Xxx xx, 20xx. 
+
+too early incurs unnecessary costs, whereas one that intervenes too late suffers from deteriorating estimation performance. An important line of research on sensor scheduling con-cerns the structural properties of value functions and opti-mal scheduling policies in the underlying Markov decision processes (MDPs). In particular, the optimality of threshold policies has been established under independent and identi-cally distributed packet losses [8]. The underlying intuition is that estimation performance deteriorates as the holding time, i.e., the time elapsed since the last successful transmission, increases. Related structural results have been obtained for time-varying channels [9], [10], multiple sensors [11], un-certain channel statistics [12], and channel degradation due to wear [13]. Exploiting structural monotonicity narrows the policy search space and can substantially reduce the compu-tational cost of both policy design and implementation [14], [15]. However, existing analyses typically assume that the chan-nel mode is fully observable, which is often unrealistic in prac-tice. In such cases, the scheduler must infer the channel mode from available information, such as acknowledgment feedback from the remote estimator, leading to a partially observable Markov decision process (POMDP). A common approach to monotonicity analysis under partial observability relies on total positivity of order two (TP2) properties of the underlying transition kernels [16]. However, existing works [17], [18] have pointed out that this approach fails because the holding-time transition kernel violates TP2, posing a fundamental obstacle to extending monotonicity results. Furthermore, mod-eling gradual channel degradation or multi-stage threats may require more than two channel modes. In such cases, the monotone likelihood ratio (MLR) order on the belief simplex is only a partial order, complicating the characterization of threshold policies. Alternative approaches have been proposed, including rollout-based approximations [17] and two-stage approaches that explicitly estimate the channel mode prior to scheduling [19]. While the former relies on an approximation of the cost-to-go and the latter requires a separate channel-mode estimation step, establishing monotonicity directly for the underlying POMDP would provide a theoretical basis for efficient policy design. This study establishes structural monotonicity under partial observability by introducing a novel technique, referred to as 
+
+state-space folding . The key insight is that the violation of TP2 stems from the dependence of the support of the holding-time transition kernel on the current holding time. State-space folding exploits this observation by representing the possi-arXiv:2612.40096v1 [eess.SY] 24 Dec 2026 2 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+ble transitions on a common binary space corresponding to transmission success and failure. This transformation restores TP2 properties and enables monotonicity analysis under partial observability. In particular, we prove that the value function increases with the holding time and as the belief shifts toward less favorable channel modes in the MLR order, consistent with the results under full observation. We further investigate the implications of this monotonicity for optimal scheduling policies. To this end, we consider an optimal stopping formulation, in which the monotonicity of the continuation cost directly determines the structure of the optimal policy [16, Chap. 13]. We show that the optimal stopping region forms an MLR upper set on the belief simplex and expands with the holding time. This result generalizes the scalar threshold in the binary case [20] to a switching curve for each holding time. To exploit this structure, we construct a low-dimensional policy class by approximating the switching curves with parallel hyperplanes whose offsets vary mono-tonically with the holding time. We then optimize the policy parameters offline via simultaneous perturbation stochastic approximation (SPSA). Numerical examples demonstrate that the proposed method achieves near-optimal performance with nearly constant training time as the number of channel modes increases. The proposed policy class also exhibits greater robustness to the choice of a hyperparameter during training than unstructured policies. The contributions of this paper are as follows: i) establish-ing the monotonicity of the value function with respect to the holding time and the MLR order on beliefs via state-space folding; ii) characterizing the threshold structure of the optimal stopping policy and the nested structure of the stopping regions; iii) developing a computationally efficient SPSA-based algorithm for policy design that exploits these structural properties; iv) numerically evaluating the optimality gap, computational efficiency, and robustness of the proposed method. A preliminary version of this work appeared in [20], which considers only binary channel modes. The present paper extends the analysis to an arbitrary finite number of channel modes, addressing the additional difficulty arising from the partial nature of the MLR order on beliefs. Furthermore, this paper develops and numerically evaluates a policy design algorithm that exploits the established structural properties. 
+
+Organization and Notation 
+
+This paper is organized as follows. Section II formulates the problem. Section III establishes the monotonicity of the value function and Section IV analyzes the optimal stopping policy structure and develops a design algorithm. Section V presents numerical examples, and Section VI concludes the paper. We denote the sets of real numbers, integers, and non-negative integers by R, Z, Z+, respectively, the n-dimensional Euclidean space by Rn, the trace of a matrix M by Tr ( M ) ,
+
+the spectral radius of a matrix M by ρ(M ), the maximum singular value of a matrix M by ∥M ∥2, and the positive and negative definiteness of a symmetric matrix M by M ≻ 0
+
+and M ≺ 0, respectively. Throughout this paper, the terms “increasing” and “decreasing” are used in the weak sense to mean non-decreasing and non-increasing. A nonnegative function f (x, y ) is said to be TP2 if 
+
+f (x1, y 1)f (x2, y 2) − f (x1, y 2)f (x2, y 1) ≥ 0
+
+for any x1 < x 2 and y1 < y 2. For two probability mass functions p1 and p2, we write p1 ≤r p2 if f (i, x ) := pi(x) is TP2 in (i, x ). This order is called the MLR order. A function 
+
+v is said to be MLR increasing if p1 ≤r p2 implies v(p1) ≤
+
+v(p2). These notions are standard in stochastic order theory, and their relevant properties are reviewed in Appendix A. 
+
+II. P ROBLEM FORMULATION 
+
+A. Remote State Estimation, Sensor Scheduling, Hidden Markov Channel 
+
+Following the standard setting in remote state estimation [1], [2], we consider the discrete-time linear time-invariant system {︃ 
+
+xt+1 = Ax t + w t,
+
+yt = Cx t + v t,
+
+where xt ∈ Rn is the system state, yt ∈ Rm is the measured output, and wt and vt are independent and identically dis-tributed (i.i.d.) Gaussian random noises with zero mean and covariance matrices Q ⪰ 0 and R ≻ 0, respectively. As in standard Kalman filtering, we assume that the pair (A , C) is observable and (A , √Q) is controllable. The overall system architecture considered in this study is illustrated by Fig. 1. First, the local estimator, often referred to as a smart sensor [5], estimates the state xt at each time step according to the minimum mean-squared error (MMSE) criterion: 
+
+ˆxt := E [x t|y0, . . . , yt] ,
+
+which can be computed using the standard Kalman filter [21]. The corresponding error covariance matrix 
+
+ˆPt := E[︁ (x t − ˆxt)(x t − ˆxt)T|y0, . . . , yt]︁ 
+
+satisfies the recursion ˆPt+1 = ˜ g ◦ h(ˆPt) where 
+
+h(X) := AXA T + Q ,
+
+˜g(X) := X − XC T(CXC T + R) −1CX .
+
+Under the controllability and observability assumptions, the local estimation error covariance ˆPt converges exponentially to a steady-state value ¯P regardless of the initial covariance [21]. The steady-state covariance satisfies ˜g◦h(¯P) = ¯P. Throughout this paper, we assume that the local Kalman filter operates in steady state, i.e., ˆPt = ¯P for all t ∈ Z+. This assumption is standard in the literature on sensor scheduling for remote state estimation [8], [9]. It is a reasonable approximation when the local Kalman filter has been operating for a sufficiently long time before scheduling begins. The local estimator transmits the estimated state ˆxt to the remote estimator over an unreliable communication channel. Let γt = 1 and γt = 0 indicate successful and failed transmissions at time t, respectively. Denote by ˇxt the MMSE estimate of xt at the remote estimator: 
+
+ˇxt := E [x t|γ0, . . . , γ t, γ 0ˆx0, . . . , γ tˆxt] .MITSUHASHI et al. : MONOTONICITY IN SENSOR SCHEDULING FOR REMOTE STATE ESTIMATION OVER HIDDEN MARKOV CHANNELS 3 
+
+> Fig. 1 :Overall system architecture.
+
+This remotely estimated state and the corresponding error covariance matrix, defined by 
+
+Pt := E[(ˇ xt − xt)(ˇ xt − xt)T|γ0, . . . , γ t, γ 0ˆx0, . . . , γ tˆxt]
+
+evolve recursively according to 
+
+(ˇ xt+1 , Pt+1 ) = {︃ (ˆ xt+1 , ¯P) , if γt+1 = 1 ,
+
+(Aˇ xt, h (P t)) , otherwise .
+
+The estimation performance is evaluated using the trace of the error covariance matrix, which depends solely on the holding time τt ∈ T := Z+, defined as the number of time steps since the most recent successful transmission. The holding time evolves as 
+
+τt+1 ={︃ 0, if γt+1 = 1 ,τt + 1 otherwise .
+
+Consequently, the estimation error at time t can be expressed as 
+
+cs(τt) := Tr (P t) = Tr (︁ hτt (¯P) )︁ ,
+
+where hτ denotes the τ -fold composition of h. An important property is its monotonic dependence on the holding time [8, Lemma 4.1]. 
+
+Proposition 1: The estimation error cs(τ ) is increasing with respect to the holding time τ ∈ T .This property will be leveraged in our subsequent analysis of the monotonic structure. At every time step, the scheduler implemented with the local estimator observes the holding time τt through an acknowl-edgment (ACK) signal sent by the remote estimator indicating whether the most recent transmission was successful. Based on the received ACK, the local estimator updates its information regarding the transmission outcome and the holding time. We assume that the ACK link is reliable, which is standard in the remote estimation and scheduling literature [8], [9]. The scheduler selects a sensor scheduling action at ∈ A ,incurring an associated cost ca(at) ∈ R, based only on the ob-served trajectory of the holding time τt. This action influences the probability of successful transmission and the evolution of the channel mode, as described below. Typical examples of such actions include switching to another communication channel [22], [23], deciding whether to transmit a packet in a given time slot [8], and adjusting the transmission power to improve communication quality [17]. For simplicity, we assume the action set to be finite. The communication channel has a hidden mode θt ∈ Θ := 
+
+{0, 1, . . . , M } with M ≥ 1. This mode cannot be directly observed by the scheduler and transitions according to the transition probability Pc(θt+1 |θt, a t). The mode represents the degree of channel degradation, where θ = 0 and θ = M corre-spond to the most and the least favorable channel conditions, respectively. Let λ(θ, a ) ∈ (0 , 1) denote the probability of successful transmission under the mode θ and the action a.Consistently with this interpretation, we assume that 
+
+λ(θ1, a ) ≥ λ(θ2, a ) (1) for any a ∈ A and θ1 ≤ θ2. In the binary case M = 1 ,the model reduces to the setting in [20], which includes the Gilbert–Elliott (GE) channel [24] and persistent failure models with a geometrically distributed change time. On the other hand, the non-binary mode set enables us to describe, for example, gradual degradation of communication equipment and adversarial interference with multiple intensity levels [5]. Note that finite-state Markov channels with more than two states have been considered in the fully observable setting [10]. We make the following assumption. 
+
+Assumption 1: The channel mode transition kernel 
+
+Pc(θ′|θ, a ) is TP2 in (θ, θ ′) for any a ∈ A .Assumption 1 requires that, for any θ1 < θ 2, Pc(·| θ1, a ) ≤r
+
+Pc(·| θ2, a ); that is, the worse the current mode is, the more likely the next mode is to be worse in the sense of the MLR order. This assumption is satisfied by many commonly used channel models. For M = 1 , the TP2 property is equivalent to Pc(0 |0, a ) ≥ Pc(0 |1, a ). This condition holds for GE channels where the self-transition probabilities are dominant and for persistent failure models where Pc(0 |1, a ) = 0 . For general M , consider channels whose mode changes by at most one level per time step, i.e., Pc(θ′|θ, a ) = 0 whenever 
+
+|θ′ − θ| ≥ 2. Under this structure, one can easily verify that cross-differences can be negative only in adjacent 2×2 minors, and hence the kernel is TP2 if and only if 
+
+Pc(θ|θ, a )Pc(θ + 1 |θ + 1 , a ) ≥ Pc(θ + 1 |θ, a )Pc(θ|θ + 1 , a )
+
+for any θ ∈ { 0, . . . , M −1}. This condition holds, for instance, when Pc(θ|θ, a ) ≥ 1/2 for any θ ∈ Θ. In particular, a degra-dation chain in which the mode deteriorates by one level with a certain probability and otherwise remains unchanged, with the worst mode M being absorbing, satisfies Assumption 1. 
+
+B. POMDP Formulation 
+
+We formulate the sensor scheduling problem as a POMDP. The system state is given by the pair (τt, θ t). Accordingly, the state space is defined as X := T × Θ, the action space as 
+
+A, and the observation space as Y := T . At each time step, the channel mode evolves according to its Markov process, followed by a transmission attempt. The state transition kernel factorizes as 
+
+P (τ ′, θ ′|τ, θ, a ) = Ph(τ ′|τ, θ ′, a )Pc(θ′|θ, a ),
+
+where the holding-time transition kernel Ph is given by 
+
+Ph(τ ′|τ, θ ′, a ) := 
+
+⎧⎨⎩
+
+λ(θ′, a ), if τ ′ = 0 ,
+
+1 − λ(θ′, a ), if τ ′ = τ + 1 ,
+
+0, otherwise .
+
+The initial distributions are given by τ0 ∼ ph and θ0 ∼ pc,respectively. Since the holding time is perfectly observed through ACK, the observation kernel is deterministic and given 4 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+by B(y|τ, θ ) = I{y = τ }, where I denotes the indicator function. The instantaneous cost is defined as 
+
+c(τ, θ, a ) := cs(τ ) + ca(a),
+
+which captures the trade-off between estimation performance and the cost associated with the scheduling action. We consider an infinite-horizon discounted cost criterion with discount factor γ ∈ (0 , 1) . The resulting POMDP is fully characterized by the tuple (X , A, Y, P, B, c, γ, (ph, p c)) .To facilitate analysis, we consider the equivalent belief MDP formulation. Let ∆( Θ) := {β ∈ RM +1 : β(θ) ≥
+
+0,∑︁ θ∈Θ β(θ) = 1 } denote the probability simplex over Θ,and let ei ∈ ∆( Θ) denote the unit vector whose ith entry is one, i.e., the belief that the channel mode is i with probability one. The belief regarding the channel mode, βt ∈ ∆( Θ), is defined as the conditional distribution of θt given the holding time and action history, with the initial belief β0 = pc. Given the current state (τt, β t), action at, and observation yt = τt+1 ,the belief is updated by Bayes’ rule βt+1 = T (τt, β t, y t, a t)
+
+where 
+
+T (τ, β, y, a )( θ) := K(τ, θ, y, a ) ˆβ(θ; β, a )
+
+σ(τ, β, y, a )
+
+with the predictive belief, the composite kernel, and the observation likelihood 
+
+⎧⎨⎩
+
+ˆβ(θ; β, a ) := ∑︁ ϕ∈Θ Pc(θ|ϕ, a )β(ϕ),K(τ, θ, y, a ) := ∑︁ τ ′∈T B(y|τ ′, θ )Ph(τ ′|τ, θ, a ),σ(τ, β, y, a ) := ∑︁ θ∈Θ K(τ, θ, y, a ) ˆβ(θ; β, a ),
+
+respectively. The belief MDP has the augmented state space 
+
+Xb := T × ∆( Θ). Since the instantaneous cost is inde-pendent of θ, the expected instantaneous cost under be-lief β is given by c(τ, β, a ) := ∑︁ θ∈Θ c(τ, θ, a )β(θ) =
+
+cs(τ ) + ca(a). The belief MDP is thus described by the tuple 
+
+(Xb, A, Y, P, B, c, γ, (ph, β 0)) . Our objective is to find an optimal belief-dependent policy π(a|τ, β ) that minimizes the infinite-horizon discounted cumulative cost 
+
+J = Eπ [∑︁ ∞ 
+
+> t=0
+
+γtc(τt, β t, a t)] .
+
+A subtle technical issue arises from the fact that the state space is countably infinite and the cost function becomes unbounded when the system matrix A is unstable, i.e., ρ(A) >
+
+1. To keep the focus on our main objective, we impose the following assumption, which is standard in the literature to guarantee convergence in the fully observable setting (e.g., [10, Assumption 3]). 
+
+Assumption 2: Let λ := min θ∈Θ,a ∈A λ(θ, a ). The success-ful transmission probability satisfies (1 − λ)ρ(A) 2 < 1.
+
+Under Assumption 2, we can derive the corresponding Bell-man equation in the partially observable setting. 
+
+Proposition 2: Let Assumption 2 hold. Then there exists a 
+
+Q-function that satisfies the Bellman equation TQ = Q where 
+
+T denotes the Bellman operator defined by 
+
+(TQ)( τ, β, a ) := c(τ, β, a )+γ∑︁ y∈Y min a′∈A Q(y, T (τ, β, y, a ), a ′)σ(τ, β, y, a ).
+
+Accordingly, the value function and the optimal policy are given by V (τ, β ) = min a∈A Q(τ, β, a ) and π(τ, β ) =arg min a∈A Q(τ, β, a ), respectively. 
+
+Proof: The proof is provided in Appendix B. 
+
+III. M ONOTONICITY ANALYSIS 
+
+Existing studies have revealed that, under fully observable settings, the value function exhibits monotonicity proper-ties with respect to both the holding time and the channel mode [8]–[12], [19]. The underlying intuition is that the sys-tem performance degrades as the holding time becomes longer or as the channel mode deteriorates, which consequently wors-ens the value function. Such monotonicity properties often serve as a basis for establishing the threshold structure of optimal policies, whereby the optimal action switches when the system state crosses certain critical values. This structural result not only provides valuable insight into the nature of the optimal policy but also significantly reduces the computational complexity of policy computation and implementation [14], [15]. The objective of this section is to extend this line of analysis to our partially observable setting and investigate whether similar monotonicity properties can be established for the belief-state value function. 
+
+A. Failure of TP2 in Holding-Time Transition Kernel 
+
+A common approach to monotonicity analysis for POMDPs is to exploit the TP2 properties of the transition kernels. It is well known that, if the state transition kernel P and the observation kernel B are TP2 for all actions, then the value function inherits a monotonicity property, provided that the instantaneous cost function is monotone (see Prop. 1 for our setting) [16, Sec. 12.2]. Moreover, since the product of TP2 kernels remains TP2, it suffices to examine the TP2 properties of the individual kernels Ph, P c, B .However, as pointed out in [17], [18], the holding-time transition kernel Ph is never TP2 in (τ, τ ′). This fact can be readily verified by a simple counterexample. Specifically, consider (τ1, τ ′
+
+> 1
+
+) = (0 , 0) and (τ2, τ ′
+
+> 2
+
+) = (2 , 1) . Then 
+
+Ph(τ ′
+
+> 1
+
+|τ1)Ph(τ ′
+
+> 2
+
+|τ2) − Ph(τ ′
+
+> 2
+
+|τ1)Ph(τ ′
+
+> 1
+
+|τ2)= −(1 − λ)λ < 0 (2) where the dependence on θ and a is omitted for notational simplicity. Since TP2 requires this cross-difference to be nonnegative, the kernel Ph fails to satisfy the TP2 property. As a consequence, standard TP2-based monotonicity arguments do not directly apply, which has hindered the investigation of monotonicity properties in partially observable settings involving holding-time dynamics. 
+
+B. State-Space Folding 
+
+The key observation is that this non-TP2 behavior is not intrinsic to the transition kernel itself, but stems from the structure of supp Ph(·|· , θ, a ), as illustrated in the left part of Fig. 2, where ∆(0 ,0) ,(2 ,1) denotes the cross-difference in (2). Our core idea, termed state-space folding , is to fold the space of the subsequent state so as to collapse states outside 
+
+supp Ph(·|· , θ, a ) and to conduct the monotonicity analysis on the resulting folded space. Specifically, we introduce a binary set D := {0, 1}, representing transmission success and failure, MITSUHASHI et al. : MONOTONICITY IN SENSOR SCHEDULING FOR REMOTE STATE ESTIMATION OVER HIDDEN MARKOV CHANNELS 5 
+
+> Fig. 2 :State-space folding.
+
+respectively, and define the transition kernels on the folded space as 
+
+P fh(δ|τ, θ, a ) := {︃ Ph(0 |τ, θ, a ), if δ = 0 ,Ph(τ + 1 |τ, θ, a ), if δ = 1 ,Bf (ζ|δ, θ ) := {︃ 1, if δ = ζ, 
+
+0, otherwise .
+
+This construction yields the composite kernel 
+
+Kf (τ, θ, ζ, a ) := ∑︁ δ∈D Bf (ζ|δ, θ )P fh(δ|τ, θ, a ).
+
+The right part of Fig. 2 illustrates the folding operation that removes states outside the support. Note that the original observed signal is recovered by y = 0 if ζ = 0 and y = τ +1 if 
+
+ζ = 1 . We denote this value by y(τ, ζ ) with abuse of notation. The following proposition establishes the equivalence of the original and folded kernels under the above correspondence between observations. 
+
+Proposition 3: The kernels satisfy K(τ, θ, y (τ, ζ ), a ) =
+
+Kf (τ, θ, ζ, a ) for any τ ∈ T , θ ∈ Θ, ζ ∈ D , a ∈ A .
+
+Proof: From the definition of B, we have K(τ, θ, y, a ) = 
+
+Ph(y|τ, θ, a ). When ζ = 0 , Kf (τ, θ, 0, a ) = P fh(0 |τ, θ, a ) = 
+
+Ph(0 |τ, θ, a ). When ζ = 1 , Kf (τ, θ, 1, a ) = P fh(1 |τ, θ, a ) = 
+
+Ph(τ + 1 |τ, θ, a ).
+
+This transformed kernel induces the Bayesian update and the observation likelihood over the folded space given by 
+
+T f (τ, β, ζ, a )( θ) := Kf (τ, θ, ζ, a ) ˆβ(θ; β, a )
+
+σf (τ, β, ζ, a ) ,σf (τ, β, ζ, a ) := ∑︁ θ∈Θ Kf (τ, θ, ζ, a ) ˆβ(θ; β, a ).
+
+The Bellman operator can then be rewritten by 
+
+(TQ)( τ, β, a ) = c(τ, β, a )+γ∑︂ 
+
+> ζ∈D
+
+min  
+
+> a′∈A
+
+Q(y(τ, ζ ), T f (τ, β, ζ, a ), a ′)σf (τ, β, ζ, a ).
+
+(3) It should be noted that this folding operation does not transform the state space itself; rather, it only affects the subsequent state space and the observation space. Therefore, this is not a transformation of the POMDP itself, but merely a modification of the transition kernels. 
+
+C. Monotonicity of Value Function 
+
+We examine the TP2 properties of the transformed kernels. 
+
+Lemma 1: The kernel P fh(δ|τ, θ, a ) is TP2 in (δ, τ ) and 
+
+(δ, θ ). The kernel Bf (ζ|δ, θ ) is TP2 in (ζ, δ ). Further, the kernel Kf (τ, θ, ζ, a ) is TP2 in (τ, ζ ) and (θ, ζ ).
+
+Proof: The proof is provided in Appendix C. These properties lead to the monotonicity of the belief update and the observation likelihood. 
+
+Lemma 2: Let Assumption 1 hold. The Bayesian update over the folded space T f (τ, β, ζ, a ) is MLR increasing in β,and satisfies T f (τ1, β, ζ 1, a ) ≤r T f (τ2, β, ζ 2, a ) for τ1 ≤ τ2
+
+and ζ1 ≤ ζ2. The observation likelihood over the folded space satisfies σf (τ1, β 1, ·, a ) ≤r σf (τ2, β 2, ·, a ) for τ1 ≤ τ2 and 
+
+β1 ≤r β2.
+
+Proof: First, since T f is independent of τ , it is mono-tonically increasing with respect to τ . By Assumption 1 and Lemma 5, ˆβ(·; β, a ) is MLR increasing with respect to β.Since Kf is TP2 with respect to (θ, ζ ) by Lemma 1, it follows from Lemma 7 that T f is MLR increasing with respect to 
+
+β. Furthermore, by Lemma 7, T f is monotonically increasing with respect to ζ.Next, since Kf (τ, θ, ζ, a ) is independent of τ by construction, so is σf (τ, β, ζ, a ). Furthermore, since ∑︁  
+
+> ζ∈D
+
+Kf (τ, θ, ζ, a ) = 1, Kf (τ, ·, ·, a ) is a stochastic kernel from Θ to D, which is TP2 in (θ, ζ ) by Lemma 1. Since ˆβ(·; β, a ) is MLR increasing in β, it follows from Lemma 5 that σf (τ, β, ·, a ), the distribution induced by this kernel from ˆβ(·; β, a ), is also MLR increasing in β.Combining these observations yields the claim. From these results, we can derive the monotonicity of the value function, which is the main objective of this section. 
+
+Theorem 1: Under Assumptions 1 and 2, the value function 
+
+V (τ, β ) is increasing in τ and MLR increasing in β. Further-more, the Q-function Q(τ, β, a ) is also increasing in τ and MLR increasing in β for any a ∈ A .
+
+Proof: Let Q0 = 0 and define Qn+1 := TQn
+
+inductively. We will prove this by induction. Assume that 
+
+Qn(τ, β, a ) is monotonically increasing with respect to τ
+
+and MLR increasing with respect to β. Since T f (τ, β, ζ, a )
+
+is increasing with respect to (τ, β, ζ ) by Lemma 2 and 
+
+y(τ, ζ ) is monotonically increasing with respect to (τ, ζ ),
+
+Qn(y(τ, ζ ), T f (τ, β, ζ, a ), a ′) is monotonically increasing with respect to (τ, β, ζ ). Since minimization preserves monotonic-ity, min a′ Qn(y(τ, ζ ), T f (τ, β, ζ, a ), a ′) is also monotonically increasing with respect to (τ, β, ζ ). By Lemmas 4 and 2, 
+
+γ∑︁ ζ∈D min a′ Qn(y(τ, ζ ), T f (τ, β, ζ, a ), a ′)σf (τ, β, ζ, a )
+
+is monotonically increasing with respect to τ and MLR increasing with respect to β. Since summation preserves monotonicity, it follows from Prop. 1 and (3) that 
+
+Qn+1 (τ, β, a ) is monotonically increasing with respect to τ and MLR increasing with respect to β. Therefore, Q,which is the limit of Qn, is also monotonically increasing with respect to τ and MLR increasing with respect to β, and the same holds for V (τ, β ).
+
+IV. T HRESHOLD POLICIES FOR OPTIMAL STOPPING 
+
+Having established the monotonicity of the value function, we now investigate its implications for the structure of optimal scheduling policies. In general, monotonicity of the Q-function for each action alone does not guarantee monotonicity of the optimal policy, since the latter depends on the differences in the Q-function across actions. An important class of prob-lems in which the established monotonicity directly translates 6 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+into a structural property of the optimal policy is optimal stopping [16, Chap. 13]. In this section, we characterize the threshold structure of the optimal stopping policy and develop a policy design algorithm that exploits this structure. 
+
+A. Threshold Structure of Optimal Stopping Policy 
+
+We hereinafter consider a binary action space A = {0, 1},where 0 and 1 correspond to continuation and stopping, respectively. Once a = 1 is selected, the process terminates immediately and incurs a stopping cost ca(1) = cstop ∈ R.Without loss of generality, we assume ca(0) = 0 . Optimal stopping has been used to analyze channel switching in wire-less communications [25]. In the present setting, stopping can represent a permanent switch from an unreliable communica-tion channel to a reliable but more expensive backup channel. Switching too early incurs unnecessary communication costs, whereas delaying the switch exposes the remote estimator to prolonged packet losses. If switching immediately restores the estimation performance and the subsequent operating cost is independent of the current holding time and channel belief, the switching cost and the discounted cumulative cost of operating the backup channel can be incorporated into the constant stopping cost cstop .Under this setting, the Bellman equation is given by 
+
+⎧⎨⎩
+
+Q(τ, β, 0) := c(τ, β, 0) +γ∑︁ y∈Y min a′∈A Q(y, T (τ, β, y, 0) , a ′)σ(τ, β, y, 0) ,Q(τ, β, 1) := cstop .
+
+Accordingly, the optimal policy selects the action with the lower cost from the set {Q(τ, β, 0) , c stop }, with ties resolved in favor of stopping. As we show below, the monotonicity of the continuation cost, together with the constant stopping cost, implies a thresh-old structure of the optimal stopping policy. When M = 1 ,the belief is a scalar, and Theorem 1 yields a single threshold for each holding time [20]. On the other hand, when M ≥ 2,the MLR order is only a partial order on ∆( Θ). Therefore, monotonicity alone cannot reduce the optimal policy to a scalar threshold. Thus, following [16, Sec. 12.3], we consider a line segment on which the MLR order becomes a total order. For i ∈ { 0, M } and ¯β ∈ ∆( Θ) such that ¯β(i) = 0 , we define the line segment connecting ¯β and the vertex ei as 
+
+L(ei, ¯β) := {(1 − ϵ) ¯β + ϵe i : ϵ ∈ [0 , 1] }.
+
+Lemma 3: The following hold. (a) For any β ∈ ∆( Θ), e0 ≤r β ≤r eM .(b) e0 ≤r e1 ≤r · · · ≤ r eM .(c) Under the assumption that ¯β(M ) = 0 , let βϵ := (1 −
+
+ϵ) ¯β + ϵe M . Then if ϵ1 ≤ ϵ2, we have βϵ1 ≤r βϵ2 .Similarly, assuming ¯β(0) = 0 , let βϵ := (1 − ϵ) ¯β + ϵe 0.Then βϵ2 ≤r βϵ1 for any ϵ1 ≤ ϵ2.(d) For each i ∈ { 0, M }, any β ∈ ∆( Θ) \ { ei} lies on 
+
+L(ei, ¯β), where ¯β := ( β − β(i)ei)/(1 − β(i)) .
+
+Proof: The proof is provided in Appendix D. Let π(τ, β ) denote the optimal policy and define the stop-ping and continuation regions by 
+
+R1(τ ) := {β ∈ ∆( Θ) : π(τ, β ) = 1 }, R2(τ ) := ∆( Θ)\R 1(τ ).
+
+Theorem 2: Let Assumptions 1 and 2 hold. In the optimal stopping setting, the optimal strategy satisfies the following. (a) π(τ, ·) is increasing in ϵ on each line segment L(eM , ¯β)
+
+and decreasing in ϵ on each line segment L(e0, ¯β′).(b) If R1(τ ) is nonempty, then eM ∈ R 1(τ ), and R1(τ ) is path-connected. Similarly, if R2(τ ) is nonempty, then 
+
+e0 ∈ R 2(τ ), and R2(τ ) is path-connected. Further, for each line segment with R1(τ ) ∩ L(eM , ¯β)̸ = ∅, letting 
+
+ϵth (τ, ¯β) := inf {ϵ ∈ [0 , 1] : βϵ ∈ R 1(τ )}, we have 
+
+π(τ, β ϵ) = 1 if ϵ > ϵ th (τ, ¯β) and π(τ, β ϵ) = 0 if ϵ < ϵth (τ, ¯β).(c) If neither R1(τ ) nor R2(τ ) is empty, there exists 
+
+i∗(τ ) ∈ { 0, . . . , M −1} such that e0, . . . , e i∗(τ ) ∈ R 2(τ )
+
+and ei∗(τ )+1 , . . . , e M ∈ R 1(τ ).(d) If τ1 ≤ τ2, then R1(τ1) ⊂ R 1(τ2).
+
+Proof: The proof is provided in Appendix E. Theorem 2 shows that the optimal stopping policy is char-acterized by the thresholds ϵth (τ, ¯β) on each line segment. These thresholds define a switching curve Γ( τ ) on the belief simplex, replacing the scalar threshold in the binary case. Thus, stopping becomes optimal once the belief exceeds Γ( τ ).From Theorem 2 (d), ϵth (τ, ¯β) is decreasing in τ , and hence 
+
+Γ( τ ) moves monotonically toward e0 as τ increases, and the index i∗(τ ) in (c) represents how Γ( τ ) partitions the vertices of the simplex. From an implementation perspective, it is sufficient to maintain switching curves for each holding time rather than the optimal behavior across the entire belief space. 
+
+B. Structured Stopping Policy Design  
+
+> 1) Parameterized Family of Threshold Policies:
+
+The thresh-old structure established in Section IV-A not only provides insight into the optimal stopping policy but also offers a means of simplifying policy computation. In general, exact solution methods for finite-horizon POMDPs, such as value iteration with incremental pruning [26], can become computationally prohibitive as the number of states grows. One promising approach to alleviating this computational burden is to exploit known structural properties of optimal policies to restrict the policy search space [14], [15]. In particular, for POMDPs admitting threshold policies, a simulation-based approach has been proposed in which the search is restricted to a param-eterized family of threshold policies and the parameters are optimized using simulated sample paths [16]. Following this approach, we consider a parameterized fam-ily of stopping policies designed to preserve the monotonicity properties established in Theorem 2. For a weight function 
+
+η : Θ → R and a threshold function ψ : T → R, define 
+
+πη,ψ (τ, β ) := {︃ 1, if ⟨η, β ⟩ ≥ ψ(τ ),
+
+0, otherwise ,
+
+where ⟨η, β ⟩ := ∑︁ θ∈Θ η(θ)β(θ). The quantity ⟨η, β ⟩ can be regarded as a scalar metric representing the degree of channel degradation under the belief, and this policy stops when this metric reaches or exceeds a threshold depending on the holding time. This parameterization has two advantages. First, the monotonicity properties of the optimal policy can be enforced through simple constraints on η and ψ. Second, MITSUHASHI et al. : MONOTONICITY IN SENSOR SCHEDULING FOR REMOTE STATE ESTIMATION OVER HIDDEN MARKOV CHANNELS 7
+
+by sharing the weight function η across all holding times, the stopping boundaries on the belief simplex can be represented by a family of parallel hyperplanes, thereby substantially reducing the number of parameters to be optimized. To preserve the monotonicity properties established in The-orem 2, we require η to be increasing in θ and ψ to be decreasing in τ . These constraints can be enforced through an unconstrained parameterization using the softplus function 
+
+sp( z) := log(1 + ez ). Fix a truncation level τmax ∈ T . For a parameter vector ϑ := ( u1, . . . , u M , v 0, z 1, . . . , z τmax ) ∈ Rnϑ
+
+with nϑ := M + τmax + 1 , define 
+
+ηϑ(θ) := 
+
+> θ
+
+∑︂ 
+
+> k=1
+
+sp( uk), ψϑ(τ ) := v0 −
+
+> min {τ,τ max }
+
+∑︂ 
+
+> k=1
+
+sp( zk),
+
+where an empty sum is defined to be zero. Since sp( z) > 0,both functions satisfy the required monotonicity conditions for any ϑ. Moreover, ψϑ remains constant for τ ≥ τmax . The normalization ηϑ(0) = 0 removes the additive redundancy in the parameterization, since adding the same constant to both η
+
+and ψ leaves the policy unchanged by virtue of ∑︁ θ∈Θ β(θ) = 1.The resulting family of policies is given by 
+
+Π := {πϑ = πηϑ,ψ ϑ : ϑ ∈ Rnϑ }.
+
+For each τ ∈ T , let Rϑ 
+
+> 1
+
+(τ ) and Rϑ 
+
+> 2
+
+(τ ) denote the stopping and continuation regions of πϑ, respectively. The following proposition shows that every policy belonging to Π satisfies the structure described in Theorem 2. 
+
+Proposition 4: For any ϑ ∈ Rnϑ , Rϑ 
+
+> 1
+
+(τ ) and Rϑ 
+
+> 2
+
+(τ ) satisfy (a) through (d) of Theorem 2. 
+
+Proof: Let β1 ≤r β2. MLR dominance implies first-order stochastic dominance (FSD) [16, Theorem 11.3], and since ηϑ
+
+is monotonically increasing, by Lemma 4, ⟨ηϑ, β 1⟩ ≤ ⟨ ηϑ, β 2⟩.Therefore, if β1 ∈ R ϑ 
+
+> 1
+
+(τ ), then β2 ∈ R ϑ 
+
+> 1
+
+(τ ) and Rϑ 
+
+> 1
+
+(τ ) is an upper set, while Rϑ 
+
+> 2
+
+(τ ) is a lower set. Furthermore, since 
+
+ψϑ is monotonically decreasing, if β ∈ R ϑ 
+
+> 1
+
+(τ1), then for any 
+
+τ2 ≥ τ1, we have ⟨ηϑ, β ⟩ ≥ ψϑ(τ1) ≥ ψϑ(τ2), so β ∈ R ϑ 
+
+> 1
+
+(τ2).Since the proof of Theorem 2 relies solely on the facts that the stopping region is an upper set and that it is nested with respect to the holding time, the claim follows by the same line of reasoning. Note that, for each holding time τ , Rϑ 
+
+> 1
+
+(τ ) is the intersection of the belief simplex with a single half-space. Moreover, since the weight function ηϑ is shared across all holding times, the corresponding hyperplanes are parallel. For M ≥ 2, these geometric restrictions become stronger than the monotonicity properties established in Theorem 2. Accordingly, Π should be regarded as a structure-preserving approximation of the optimal policy. The performance of the resulting policies is evaluated numerically in Section V.  
+
+> 2) Smoothing of Threshold Policies:
+
+Since small perturba-tions of ϑ may leave all actions along simulated trajectories unchanged, we introduce a stochastic relaxation of πϑ to facilitate gradient estimation. Specifically, define 
+
+πϑ,ν (1 | τ, β ) := sig (︃ ⟨ηϑ, β ⟩ − ψϑ(τ )
+
+ν)︃ , (4) 
+
+Algorithm 1 Structured Policy Search via SPSA 
+
+Require: Initial parameter ϑ0, number of iterations K, gains 
+
+α0, κ 0, k 0, temperatures ν0, ν min  
+
+> 1:
+
+for k = 0 , . . . , K − 1 do  
+
+> 2:
+
+Compute νk by (5) and αk, κ k by (7)  
+
+> 3:
+
+Draw ξk ∈ {− 1, 1}nϑ uniformly at random  
+
+> 4:
+
+Evaluate ˆJ± 
+
+> k
+
+← ˆJνk (ϑk ± κkξk) 
+
+> 5:
+
+ˆgk ← ( ˆJ+ 
+
+> k
+
+− ˆJ− 
+
+> k
+
+)ξk/(2 κk) 
+
+> 6:
+
+ϑk+1 ← ϑk − αk ˆgk 
+
+> 7:
+
+end for  
+
+> 8:
+
+return deterministic policy πϑK
+
+where sig( z) := 1 /(1+ e−z ) is the sigmoid function and ν > 0
+
+is the temperature parameter. For any ν > 0, the stopping probability is smooth in ϑ and converges to πϑ(τ, β ) as ν → 0
+
+whenever ⟨ηϑ, β ⟩̸ = ψϑ(τ ).To balance the smoothness of the relaxation and its fi-delity to the deterministic policy, we employ a geometric annealing schedule when optimizing the objective function 
+
+Jν (ϑ) := J(πϑ,ν ). Specifically, for a total of K iterations, the temperature at iteration k is given by 
+
+νk := ν0(︃ νmin 
+
+ν0)︃ 
+
+> k/ (K−1)
+
+, k = 0 , . . . , K − 1. (5) Upon completion, we return the deterministic policy πϑ with the optimized parameters.  
+
+> 3) Policy Optimization via SPSA:
+
+We employ SPSA [27] to minimize Jν (ϑ). SPSA estimates the gradient by simul-taneously perturbing all parameters along a randomly chosen direction, requiring only two objective function evaluations per iteration regardless of the parameter dimension nϑ. This feature makes SPSA particularly attractive for the present problem, where an analytical expression for the gradient is not readily available and the parameter dimension grows linearly with M and τmax .The procedure of SPSA is summarized in Algorithm 1. Let ˆJν (ϑ) denote a simulation-based estimate of Jν (ϑ) under the policy πϑ,ν . At iteration k, a random perturbation vector 
+
+ξk ∈ {− 1, 1}nϑ is generated with independent components taking the values −1 and 1 with equal probability. The gradient estimate is then given by 
+
+ˆgk := ˆJνk (ϑk + κkξk) − ˆJνk (ϑk − κkξk)2κk
+
+ξk, (6) where κk > 0 is the perturbation magnitude. Here, we have used the identity ξk(i)−1 = ξk(i) for each component ξk. The parameter vector is updated according to ϑk+1 = ϑk − αk ˆgk,
+
+where αk > 0 is the step size. An important feature of the proposed procedure is that the monotonicity constraints are enforced by construction. Consequently, the deterministic policy πϑk associated with each iterate satisfies the structural properties established in Proposition 4, regardless of the noise in the gradient estimates. 
+
+V. S IMULATION 
+
+We verify the theoretical results and the effectiveness of the proposed method through numerical simulations. The 8 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+simulations were implemented using pomdp py [28] and 
+
+pomdp-solve 5.5 and conducted on a computer equipped with an Intel Core Ultra 7 255H processor operating at 2.00 GHz and 32 GB of RAM. 
+
+A. Simulation Setting 
+
+Model: We consider a scalar plant with A = 0 .8, C = 1 ,and R = 0 .3. Let the channel mode be θ ∈ { 0, . . . , M }, and let the transmission success probability λ(θ) decrease linearly from λ(0) = 0 .9 to λ(M ). The mode deteriorates by one level at each time step with probability p, and the worst mode M is assumed to be absorbing. This channel satisfies Assumption 1. To ensure that the average time M/p until the worst mode is reached remains constant regardless of the value of M , we set 
+
+p = 0 .01 M . The discount factor is set to γ = 0 .95 .
+
+Settings: In Setting I, we set Q = 3 .0 and λ(M ) = 0 .05 ,whereas in Setting II, we set Q = 0 .3 and λ(M ) = 0 .2. Setting I is designed to make the channel-mode belief particularly important for decision making by increasing the growth rate of the estimation error and reducing the transmission success probability in the worst mode. In Setting II, even a threshold policy based solely on the holding time τ is nearly optimal. 
+
+Stopping Cost: The stopping cost is set to cstop = L +(U − L)/6. Here, L := cs(0) /(1 − γ) is the value be-low which immediate stopping is optimal at all states, and 
+
+U := ∑︁ t≥0 γtE[cs(τt)|τ0 = τmax , θ 0 = M ] is the expected discounted cost of continuing forever from the worst mode 
+
+M and a truncated holding time τmax . Placing cstop in the lower part of this interval ensures that the stopping region is neither empty nor the whole simplex. The resulting values are 
+
+cstop = 28 .79 in Setting I and cstop = 4 .82 in Setting II. 
+
+SPSA Parameters: Following [29], the step size and pertur-bation magnitude are given by 
+
+αk := α0
+
+(k + 1 + k0)0.602 , κk := κ0
+
+(k + 1) 0.101 , (7) The initial parameter is determined as follows. We first find the best threshold policy I{τ ≥ ¯k} based only on the holding time by a one-dimensional search over ¯k. We then choose ϑ0 such that ηϑ0 (θ) = 3 θ/M and ψϑ0 (τ ) = ( ¯k − 1/2) − min {τ, τ max }.This initial policy stops at any belief if τ ≥ ¯k, and stops earlier for τ < ¯k only when the belief is concentrated on worse modes. We avoid small values of ηϑ because the derivative of the softplus function decreases as its argument decreases, and hence the sensitivity of the update is small in the region where ηϑ is small. 
+
+Compared Methods: The following methods are compared to assess the approximation accuracy of the proposed policy, the benefit of exploiting monotonicity, and the trade-off be-tween offline training and online computation.  
+
+> •
+
+Exact solution: the optimal policy computed via value iteration with incremental pruning [26] for the model with the holding time truncated at τmax = 4 . Varying τmax 
+
+from 2 to 8 changed V (0 , e 0) by at most 7 × 10 −6 in relative terms for M = 1 , 2, 3. 
+
+> •
+
+MLP: a multilayer perceptron that takes (τ, β ) as input and outputs the stopping probability, with hidden widths 
+
+4 and 16 . To isolate the effect of the structure, the e0 e1             
+
+> e2
+> τ= 1
+> e0e1
+> e2
+> τ= 2
+> e0e1
+> e2
+> τ= 3
+> e0e1
+> e2
+> τ= 4 Stop Continue
+> Fig. 3 :Stopping region of the exact solution on the belief simplex for each holding time τin Setting I with M= 2 .
+
+optimizer and the initial policy are the same as those of the structured policy.  
+
+> •
+
+Rollout: an online policy adapted from the rollout ap-proach employed in [17] for a related sensor scheduling POMDP in which the standard TP2-based monotonicity conditions fail. The policy performs an exact one-step lookahead and estimates the subsequent cost under a base policy that stops with probability q = 0 .1 at each time step, using N = 100 Monte Carlo trajectories with a truncation horizon of H = 60 . While it requires no prior training, it incurs online computational costs at each decision epoch.  
+
+> •
+
+Structured policy (proposed): the policy class Π in Sec-tion IV-B with τmax = 4 optimized by Algorithm 1. The number of parameters is nϑ = M + 5 .For the methods that require training, we set α0 = 1 , K =1500 , ν0 = 0 .25 , and νmin = 0 .05 , evaluate the objective on 
+
+5000 training trajectories, and perform five runs with different random seeds. 
+
+Evaluation: We evaluate all policies using a model without truncation of the holding time, based on a common set of 
+
+2 × 10 4 trajectories generated with common random numbers, and compare the cost differences between policies for each trajectory. When an exact solution cannot be obtained, we use the optimal value under full observation of the channel mode, referred to as the MDP relaxation, as a lower bound on the optimal value. 
+
+B. Threshold Structure of Optimal Policy 
+
+Fig. 3 illustrates the stopping regions of the exact solution for Setting I with M = 2 on the belief simplex for each holding time. The stopping region includes the vertex eM
+
+of the worst mode for every positive value of τ shown and expands as τ increases. This is consistent with Theorem 2 (b) and (d). Note that immediately after a successful transmission, namely τ = 0 , the stopping region is empty. 
+
+C. Optimality and Computation Time 
+
+Optimality: Table I shows the percentage cost difference from the exact solution for each policy. For the learned policies, the average across 5 seeds is shown, with the worst-case value indicated in parentheses. The structured policies are within 0.05% for Setting I with M ≤ 4 and 0.03% for Setting II with M = 3 , 5, 10 . The number of parameters is only MITSUHASHI et al. : MONOTONICITY IN SENSOR SCHEDULING FOR REMOTE STATE ESTIMATION OVER HIDDEN MARKOV CHANNELS 9
+
+8, for example, when M = 3 . The MLP also demonstrates comparable performance, but a 16 -wide MLP diverged in one out of five seeds for Setting I with M = 4 . While the threshold policy based solely on the holding time is within 0.2% of the exact solution under Setting II, it is up to 1.13% worse under Setting I, indicating that the benefit of using the belief is greater under Setting I. The rollout policy incurs a cost 2–7% higher than the optimal cost in both settings. Nevertheless, it substantially improves upon the base policy, whose optimality gap is 36 –
+
+68% in Setting I and 6–8% in Setting II. The remaining gap may be attributed in part to the overestimation of the contin-uation cost. Specifically, when the expected cost-to-go under the base policy exceeds cstop , the one-step lookahead assigns a higher cost to continuation than would be incurred by simply stopping at the next time step, thereby favoring premature stopping even after a single transmission failure. Note that, due to computational constraints, the rollout policy was evaluated on a subset of 2000 evaluation trajectories. Moreover, q was selected from {0, 0.01 , 0.02 , 0.05 , 0.1, 0.2, 0.5, 1} using the same trajectories, which may bias the comparison in favor of the rollout policy. 
+
+Computation Time: Table I also reports the computation times. The time required to compute the exact solution depends strongly on the setting. In Setting I, it increases by a factor of 30 to 54 with each unit increase in M , reaching 3.3 hours at M = 4 . In Setting II, it grows more gradually, reaching 
+
+19 minutes at M = 10 . In contrast, the training time for the structured policy remains between 67 and 83 seconds across both settings and all values of M considered. The online computation time per decision exhibits little dependence on 
+
+M , averaging approximately 2.4 μs for the structured policy, 
+
+35 μs for the exact policy, which requires evaluating the 
+
+α-vectors representing the value function, and 4–5 ms for the rollout policy. Thus, although rollout requires no offline training, its online computation time per decision is more than three orders of magnitude greater than that of the structured policy. 
+
+Performance for M = 20 : In Setting I with M = 20 ,computing the exact solution is computationally prohibitive. Nevertheless, the lower bound obtained via the MDP relax-ation establishes that the optimality gap of the structured policy is at most 0.62% . Furthermore, even the best of the three threshold policies based solely on τ , β(M ), or the predicted transmission success probability incurs a cost 1.14% higher than that of the structured policy. 
+
+D. Robustness of Training 
+
+Sensitivity to the Step Size: Let Jτ denote the cost of the best τ -threshold policy. We classify a training run as a failure 
+
+if the cost J of the learned policy exceeds Jτ . A failure is further classified as a collapse if 
+
+J − Jτ > cstop − Jτ
+
+2 .
+
+This criterion is intended to capture severe performance degra-dation, such as convergence to a policy that stops immediately 0.1 0.3 1 3 10 30 Step size α0       
+
+> 10 −4
+> 10 −3
+> 10 −2
+> 10 −1
+> 10 0
+> 10 1
+> 10 2
+> (J − J ∗ )/ J ∗ (%)
+> Proposed MLP (4) MLP (16) Best τ-threshold
+> Fig. 4 :Cost gap from the optimal value versus the step size α0in Setting I with M= 3 . The markers indicate the average over five seeds, and the error bars indicate the range from the minimum to the maximum, extended to the lower limit of the vertical axis when the minimum is nonpositive. The dotted line indicates the best threshold policy based only on
+> τ.
+
+or never stops. For all runs classified as failures, the difference between J and Jτ was statistically significant. Fig. 4 shows the optimality gap as a function of the step-size parameter α0 in Setting I with M = 3 . For α0 ≤ 1,all methods achieve costs within 0.05% of the optimal value. At α0 = 3 , however, three out of five runs for the width-16 
+
+MLP and one out of five runs for the width-4 MLP collapse to a policy that stops immediately. In contrast, the proposed method exhibits no failures over the entire range of step sizes examined ( α0 ≤ 30 ). Similar trends are observed in the other configurations. In Setting I with M = 2 and 5, both MLPs exhibit collapse at 
+
+α0 = 3 , whereas the proposed method exhibits collapse only at α0 = 10 . Even at this step size, only one out of five runs collapses for the proposed method, compared with two to five runs for the MLPs. Although a failure is also observed for the proposed method at α0 = 3 with M = 2 , the resulting cost is only slightly higher than Jτ . In Setting II with M = 3 ,the MLPs exhibit collapse for α0 ≥ 30 , whereas the proposed method exhibits no failures up to α0 = 100 . These results suggest that the proposed method is less sensitive to the choice of step size and less prone to training collapse than the MLPs, although collapse may still occur for sufficiently large step sizes. 
+
+Monotonicity Violations: Unlike the proposed policy, the MLPs are not guaranteed to satisfy the monotonicity properties established in Theorem 2. To quantify deviations from these properties, we examine pairs of beliefs βi ≤r βj at the same holding time τ and record a violation whenever the learned policy stops at βi but continues at βj . In Setting I with M ranging from 2 to 20 , the violation rate of the MLPs, averaged over random seeds, ranges from 0.1% to 8% ,reaching as high as 30% for individual runs. For the proposed policy, Proposition 4 guarantees a zero violation rate for any parameter vector. 10 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+TABLE I : Computation time and cost gap from the exact solution. For the trained policies, the average over five seeds is shown with the worst value in parentheses. For M = 20 , the gap is measured from the lower bound given by the MDP relaxation, which provides an upper bound on the gap. Except for M = 20 , the half-width of the 95% confidence interval of the gaps is at most 0.04% .Struct.: proposed structured policy; MLP-4 and MLP-16: MLPs with hidden widths 4 and 16; τ -thr.: best threshold policy based only on τ .                                                                    
+
+> Time Gap [%] Setting MExact Struct. Struct. MLP-4 MLP-16 τ-thr. Rollout I10.2 s 80 s 0.00 (0.00) 0.00 (0.00) 0.00 (0.00) 0.14 3.32 27.3 s 67 s 0.04 (0.05) 0.02 (0.04) 0.01 (0.02) 1.13 6.73 36.6 min 80 s 0.02 (0.02) 0.02 (0.02) 0.00 (0.02) 0.69 5.30 43.3 h 71 s 0.04 (0.04) 0.04 (0.04) 10.09 (50.39) 0.68 5.88 20 N/A 68 s ≤0.62 ( ≤0.62) ≤0.61 ( ≤0.62) ≤0.60 ( ≤0.63) ≤1.77 ≤5.93 II 36.9 s 83 s 0.02 (0.03) 0.02 (0.02) 0.02 (0.02) 0.09 3.23 51.1 min 76 s 0.02 (0.02) 0.02 (0.03) 0.02 (0.02) 0.13 2.70 10 18.9 min 73 s 0.02 (0.02) 0.02 (0.02) 0.01 (0.02) 0.20 2.23
+
+VI. C ONCLUSION 
+
+This paper has investigated sensor scheduling for remote state estimation over a communication channel with a hid-den Markovian mode. By introducing state-space folding, we have restored the order-preserving properties of the transition kernels and established that the value function is increasing in the holding time and MLR increasing in the belief. Fur-thermore, in the optimal stopping setting, we have shown that the stopping region is an MLR upper set that expands with the holding time and contains the worst-mode vertex whenever it is nonempty. Consequently, the optimal policy admits a switching curve for each holding time, generalizing the scalar threshold structure in the binary case. We have also constructed a low-dimensional policy class that preserves these structural properties and developed an algorithm for op-timizing its parameters offline via SPSA. Numerical examples have demonstrated that the proposed method achieves near-optimal performance with nearly constant training time over the range of channel dimensions examined. The method is also applicable to problems for which computing the exact solution is computationally prohibitive. Compared with unstructured policies, the proposed policies exhibit greater robustness to the choice of step size during training. Furthermore, the proposed method outperforms the online rollout policy considered in this study while substantially reducing online computational cost. Future work includes the development of policy design algorithms that more precisely reflect the structure of the optimal policy with theoretical performance guarantees, and game-theoretic analyses of security settings in which the channel mode is manipulated by an adversary. 
+
+APPENDIX 
+
+A. Stochastic Orders and Total Positivity 
+
+We review stochastic orders and total positivity. In what follows, every domain is assumed to be a subset of Z for notational simplicity, although the results are not restricted to the discrete case. We begin by defining FSD order and MLR order for probability distributions. 
+
+Definition 1: Let p1(x) and p2(x) be probability mass functions defined on X . Then p2 dominates p1 in the FSD order (denoted by p1 ≤s p2) if ∑︁ x≥x p1(x) ≤∑︁ x≥x p2(x)
+
+for any x and in the MLR order (denoted by p1 ≤r p2) if 
+
+p1(x1)p2(x2) − p1(x2)p2(x1) ≥ 0
+
+for any x1 < x 2.Note that for a binary set X = {0, 1} MLR dominance p1 ≤r
+
+p2 is equivalent to p1(1) ≤ p2(1) .A function f of probability mass functions is said to be MLR increasing if p1 ≤r p2 implies f (p1) ≤ f (p2). Similarly, a map F whose values are probability mass functions is said to be MLR increasing if p1 ≤r p2 implies F (p1) ≤r F (p2). MLR dominance implies FSD [16, Theorem 11.3]. Moreover, FSD implies ordering in expectation for all increasing functions [16, Theorem 10.4]. 
+
+Lemma 4: For any increasing function v : X → R,∑︁  
+
+> x
+
+v(x)p1(x) ≤∑︁ x v(x)p2(x)
+
+if and only if p1 ≤s p2.Subsequently, we define TP2 for nonnegative functions. 
+
+Definition 2: A nonnegative function f (x, y ) is said to be totally positive of order two (TP2) if 
+
+f (x1, y 1)f (x2, y 2) − f (x1, y 2)f (x2, y 1) ≥ 0
+
+for any x1 < x 2 and y1 < y 2.For a TP2 stochastic kernel, its induced transformation pre-serves the MLR order of the input distribution, and the converse also holds [16, Theorem 11.10]. 
+
+Lemma 5: Let P (y|x) be a stochastic kernel and define 
+
+qi(y) := ∑︁ x∈X P (y|x)pi(x) for i = 1 , 2. Then q1 ≤r q2
+
+for any p1 ≤r p2 iff P is TP2. TP2 is preserved under marginalization [30, Prop. 3.4]. 
+
+Lemma 6: Let f1(x, y ) and f2(x, y ) be TP2 functions. Then 
+
+f (x, z ) := ∑︁ y f1(x, y )f2(y, z ) is TP2. An important application of the TP2 property arises in Bayesian inference [16, Theorems 11.5, 11.11]. 
+
+Lemma 7: Define the posterior distribution 
+
+p+(x|y) := K(y|x)p(x)∑︁  
+
+> x′∈X
+
+K(y|x′)p(x′)
+
+with a stochastic kernel K(y|x). Then p+1 (·| y) ≤r p+2 (·| y) for 
+
+p1 ≤r p2. Further, if K(y|x) is TP2, then p+(·| y1) ≤r p+(·| y2)
+
+for y1 ≤ y2.MITSUHASHI et al. : MONOTONICITY IN SENSOR SCHEDULING FOR REMOTE STATE ESTIMATION OVER HIDDEN MARKOV CHANNELS 11 
+
+B. Proof of Proposition 2 
+
+We follow the weighted sup-norm approach described in [31, Sec. 1.5]. The key step in our setting is to construct a weight function s(τ ) such that the one-stage cost has a finite weighted sup-norm and the Bellman operator becomes a contraction. We begin with the following lemma. 
+
+Lemma 8: For any r > ρ (A)2, there exists C > 0 such that 
+
+∥Aτ ∥22 ≤ Cr τ for any τ ∈ T .
+
+Proof: First, from Gelfand’s formula [32], we have 
+
+lim τ →∞ ∥Aτ ∥2/τ  
+
+> 2
+
+= ρ(A)2 < r . Thus, there exists ¯τ ∈ T 
+
+such that ∥Aτ ∥22 ≤ rτ for any τ > ¯τ . Hence, choosing 
+
+C := max {︁ 1, max 0≤τ ≤¯τ ∥Aτ ∥22/r τ}︁ 
+
+leads to the claim. Under Assumption 2, we can choose r such that 
+
+max {1, ρ (A)2} < r < 1/(1 − λ).
+
+Furthermore, since γ ∈ (0 , 1) , we can choose K > 0
+
+sufficiently large such that α := γ (1 + 1 /(K + 1)) < 1.
+
+Define the weight function s : T → R by s(τ ) := K + rτ .
+
+For a function f : T × ∆( Θ) × A → R, define the weighted sup-norm by ∥f ∥s := sup τ,β,a |f (τ, β, a )|/s (τ ). Let B denote the space of all such functions with finite weighted sup-norm. The following lemma holds. 
+
+Lemma 9: The following properties hold: (a) c ∈ B , (b) For any (τ, β, a ), γ∑︁ y∈Y σ(τ, β, y, a )s(y) ≤ αs (τ ).
+
+Proof: For (a), note that Tr (︁ M XM ⊤)︁ ≤ ∥ M ∥22Tr ( X)
+
+for any X ⪰ 0. Thus, by Lemma 8, we have 
+
+cs(τ ) = Tr (︁ Aτ ¯P (Aτ )⊤)︁ +∑︁ τ −1 
+
+> t=0
+
+Tr (︁ AtQ(At)⊤)︁ 
+
+≤ Cr τ Tr (︁ ¯P)︁ + C∑︁ τ −1 
+
+> t=0
+
+rtTr ( Q)
+
+≤ C(︂ Tr (︁ ¯P)︁ + Tr( Q)
+
+> r−1
+
+)︂ rτ ,
+
+where the last inequality follows from r > 1. Since ca(a) is bounded and s(τ ) ≥ rτ ≥ 1, property (a) follows. For (b), let σy := σ(τ, β, y, a ) for notational simplicity. Since σ0 ≥ λ, we have ∑︁  
+
+> y∈Y
+
+σy s(y) = σ0s(0) + (1 − σ0)s(τ + 1) = K + σ0 + (1 − σ0)rτ +1 
+
+≤ K + 1 + (1 − λ)rτ +1 
+
+≤ K + 1 + rτ = s(τ ) + 1 ,
+
+where the last inequality follows from (1 − λ)r < 1. There-fore, since s(τ ) ≥ K + 1 , we obtain γ∑︁ y∈Y σy s(y) ≤
+
+γ(︂ 1 + 1
+
+> K+1
+
+)︂ s(τ ) = αs (τ ), which proves property (b). Finally, we show Prop. 2 using the contraction property implied by Lemma 9. 
+
+Proof: Let Q, Q ′ ∈ B . For notational simplicity, let 
+
+Zt := ( τt, β t) and denote by Ez,a the expectation conditional on Z0 = z = ( τ, β ) and a0 = a. By Lemma 9(b), we have 
+
+|(TQ)( z, a ) − (TQ′)( z, a )|≤ γEz,a [max a′∈A |(Q − Q′)( Z1, a ′)|]
+
+≤ γEz,a [s(τ1)] ∥Q − Q′∥s ≤ αs (τ )∥Q − Q′∥s.
+
+Thus, ∥TQ − TQ′∥s ≤ α∥Q − Q′∥s. Hence, T is a contrac-tion mapping on B. By the Banach fixed-point theorem [31, Prop. 1.5.1], there exists a unique fixed point Q∗ ∈ B , and 
+
+TnQ0 converges to Q∗ in the weighted sup-norm for any 
+
+Q0 ∈ B . Thus, the claim holds. 
+
+C. Proof of Lemma 1 
+
+Proof: For (δ, τ ) in P fh, consider the cross-difference ∆τ,δ := P fh(0 |τ1, θ, a )P fh(1 |τ2, θ, a ) −
+
+P fh(1 |τ1, θ, a )P fh(0 |τ2, θ, a ) for τ1 ≤ τ2. It can be confirmed that ∆τ,δ = 0 because P fh is independent of τ . For 
+
+(δ, θ ), consider ∆θ,δ := P fh(0 |τ, θ 1, a )P fh(1 |τ, θ 2, a ) −
+
+P fh(1 |τ, θ 1, a )P fh(0 |τ, θ 2, a ) and then 
+
+∆θ,δ = λ(θ1, a )(1 − λ(θ2, a )) − (1 − λ(θ1, a )) λ(θ2, a )= λ(θ1, a ) − λ(θ2, a )
+
+for θ1 < θ 2, which is nonnegative from (1). It is clear from the definition that Bf is TP2 in the (ζ, δ ) direction. Since 
+
+Kf is defined by marginalization with respect to δ, the TP2 property in the (τ, ζ ) direction follows from Lemma 6. Finally, since Bf (ζ|δ, θ ) is independent of θ and Kf is defined by marginalization with respect to δ, Kf is TP2 in the (θ, ζ )
+
+direction. 
+
+D. Proof of Lemma 3 
+
+Proof: Throughout this proof, we assume that θ1 < θ 2.(a) Since eM (θ1) = 0 , the cross-difference β(θ1)eM (θ2) −
+
+β(θ2)eM (θ1) is nonnegative. It also follows that e0 ≤r β by the same reasoning from e0(θ2) = 0 . (b) When i < j , the negative term ei(θ2)ej (θ1) is nonzero only if θ2 = i and θ1 =
+
+j. However, this contradicts θ1 < θ 2 and i < j . (c) When 
+
+θ2 < M , the cross-difference is (1 −ϵ1)(1 −ϵ2){ ¯β(θ1) ¯β(θ2)−
+
+¯β(θ2) ¯β(θ1)} = 0 . When θ2 = M , since ¯β(M ) = 0 , the cross-difference is {(1 −ϵ1)ϵ2 −ϵ1(1 −ϵ2)} ¯β(θ1) = ( ϵ2 −ϵ1) ¯β(θ1) ≥
+
+0. The same holds for e0. (d) This follows immediately from the definition. 
+
+E. Proof of Theorem 2 
+
+Proof: Since cstop is a constant, Theorem 1 implies that 
+
+∆Q(τ, β ) := Q(τ, β, 1) − Q(τ, β, 0) = cstop − Q(τ, β, 0) 
+
+is decreasing in τ and MLR decreasing in β. Since ties are resolved in favor of stopping, R1(τ ) = {β : ∆ Q(τ, β ) ≤ 0}.If β1 ∈ R 1(τ ) and β1 ≤r β2, then ∆Q(τ, β 2) ≤ ∆Q(τ, β 1) ≤
+
+0, i.e., β2 ∈ R 1(τ ). Hence R1(τ ) is an upper set and R2(τ )
+
+is a lower set with respect to ≤r. (a) From Lemma 3 (c), an increase in ϵ corresponds to an increase in the MLR order on L(eM , ¯β) and to a decrease on L(e0, ¯β′). Hence the claim follows from the upper set property. (b) From Lemma 3 (a), 
+
+eM ∈ R 1(τ ) if R1(τ )̸ = ∅. For β ∈ R 1(τ ) \ { eM }, the segment from β to eM given by Lemma 3 (d) is contained in 
+
+R1(τ ) from (a). Therefore, every point in R1(τ ) is connected to eM by a segment within R1(τ ). The claim for R2(τ )
+
+follows in the same manner with the segments L(e0, ¯β′). The claim on ϵth follows from (a). (c) Since the vertices are ar-ranged in a total order by Lemma 3 (b), the vertices belonging to the upper set R1(τ ) form the tail {ei∗(τ )+1 , . . . , e M } of this order. Since (b) implies that eM ∈ R 1(τ ) and e0 ∈ R 2(τ ), it follows that i∗(τ ) ∈ { 0, . . . , M − 1}. (d) If β ∈ R 1(τ1), then by ∆Q(τ2, β ) ≤ ∆Q(τ1, β ) ≤ 0, it follows that β ∈ R 1(τ2).12 IEEE TRANSACTIONS, VOL. XX, NO. XX, DECEMBER 2026 
+
+ACKNOWLEDGMENT 
+
+The authors used GPT-6.3 Astra to improve the clarity and grammar of the manuscript and check the consistency of the mathematical exposition. All suggestions were independently reviewed and verified by the authors. 
+
+REFERENCES 
+
+[1] B. Sinopoli, L. Schenato, M. Franceschetti, K. Poolla, M. I. Jordan, and S. S. Sastry, “Kalman filtering with intermittent observations,” IEEE Trans. Autom. Control , vol. 49, no. 9, pp. 1453–1464, 2004. [2] L. Shi, M. Epstein, and R. M. Murray, “Kalman filtering over a packet-dropping network: A probabilistic perspective,” IEEE Trans. Autom. Control , vol. 55, no. 3, pp. 594–604, 2010. [3] J. Wu, Q. Jia, K. H. Johansson, and L. Shi, “Event-based sensor data scheduling: Trade-off between communication rate and estimation quality,” IEEE Trans. Autom. Control , vol. 58, no. 4, pp. 1041–1046, 2013. [4] H. Zhang, P. Cheng, L. Shi, and J. Chen, “Optimal denial-of-service attack scheduling with energy constraint,” IEEE Trans. Autom. Control ,vol. 60, no. 11, pp. 3023–3028, 2015. [5] Y. Li, D. E. Quevedo, S. Dey, and L. Shi, “SINR-based DoS attack on remote state estimation: A game-theoretic approach,” IEEE Trans. Control Netw. Syst. , vol. 4, no. 3, pp. 632–642, 2017. [6] H. Ishii and Q. Zhu, Security and Resilience of Control Systems .Springer, 2022. [7] H. Sasahara and H. Sandberg, “Asymptotic security using Bayesian defense mechanism with application to cyber deception,” IEEE Trans. Autom. Control , vol. 69, no. 8, pp. 5004–5019, 2024. [8] A. S. Leong, S. Dey, and D. E. Quevedo, “On the optimality of threshold policies in event triggered estimation with packet drops,” in Proc. European Control Conference (ECC) , 2015, pp. 927–933. [9] Y. Qi, P. Cheng, and J. Chen, “Optimal sensor data scheduling for remote estimation over a time-varying channel,” IEEE Trans. Autom. Control ,vol. 62, no. 9, pp. 4611–4617, 2017. [10] J. Wei and D. Ye, “Double threshold structure of sensor scheduling policy over a finite-state Markov channel,” IEEE Trans. Cybern. , vol. 53, no. 11, pp. 7323–7332, 2023. [11] S. Wu, X. Ren, S. Dey, and L. Shi, “Optimal scheduling of multiple sensors over shared channels with packet transmission constraint,” 
+
+Automatica , vol. 96, pp. 22–31, 2018. [12] S. Wu, X. Ren, Q.-S. Jia, K. H. Johansson, and L. Shi, “Learning optimal scheduling policy for remote state estimation under uncertain channel condition,” IEEE Trans. Control Netw. Syst. , vol. 7, no. 2, pp. 579–591, 2020. [13] J. Luo, G. Stamatakis, O. Simeone, and N. Pappas, “Remote state estimation over a wearing channel: Information freshness vs. channel aging,” IEEE Trans. Autom. Control , vol. 71, no. 10, pp. 7014–7021, 2026. [14] A. Roy, V. Borkar, A. Karandikar, and P. Chaporkar, “Online rein-forcement learning of optimal threshold policies for Markov decision processes,” IEEE Trans. Autom. Control , vol. 67, no. 7, pp. 3722–3729, 2022. [15] K. Nakhleh and I.-H. Hou, “DeepTOP: Deep threshold-optimal policy for MDPs and RMABs,” Proc. Conference on Neural Information Processing Systems (NeurIPS) , vol. 35, pp. 28 734–28 746, 2022. [16] V. Krishnamurthy, Partially Observed Markov Decision Processes: From Filtering to Controlled Sensing , 2nd ed. Cambridge University Press, 2025. [17] H. Liu, Y. Li, K. H. Johansson, J. M˚ artensson, and L. Xie, “Rollout approach to sensor scheduling for remote state estimation under integrity attack,” Automatica , vol. 144, no. 110473, 2022. [18] B. Sun and X. Cao, “Optimal sensor scheduling for remote state estimation with partial channel observation,” IEEE/CAA Journal of Automatica Sinica , vol. 12, no. 7, pp. 1510–1512, 2025. [19] ——, “Optimal sensor scheduling for remote state estimation over hidden Markovian channels,” IEEE Contr. Syst. Lett. , vol. 8, pp. 2541– 2546, 2024. [20] H. Sasahara, “Structural monotonicity in transmission scheduling for remote state estimation with hidden channel mode,” in Proc. 65th IEEE Conference on Decision and Control , 2026. [21] B. D. Anderson and J. B. Moore, Optimal Filtering . Dover Publications, 2005. [22] K. Ding, Y. Li, D. E. Quevedo, S. Dey, and L. Shi, “A multi-channel transmission schedule for remote state estimation under DoS attacks,” 
+
+Automatica , vol. 78, pp. 194–201, 2017. [23] Y. Xu, H. Xiang, L. Yang, R. Lu, and D. E. Quevedo, “Optimal transmission strategy for multiple Markovian fading channels: Existence, structure, and approximation,” Automatica , vol. 158, p. 111312, 2023. [24] M. Mushkin and I. Bar-David, “Capacity and coding for the Gilbert-Elliott channels,” IEEE Trans. Inf. Theory , vol. 35, no. 6, pp. 1277–1290, 1989. [25] Y. Liu and M. Liu, “To stay or to switch: Multiuser multi-channel dynamic access,” IEEE Trans. Mobile Comput. , vol. 14, no. 4, pp. 858– 871, 2015. [26] A. Cassandra, M. L. Littman, and N. L. Zhang, “Incremental pruning: A simple, fast, exact method for partially observable Markov decision processes,” in Proc. Thirteenth Conference on Uncertainty in Artificial Intelligence , 1997, p. 54–61. [27] J. C. Spall, “Multivariate stochastic approximation using a simultaneous perturbation gradient approximation,” IEEE Trans. Autom. Control ,vol. 37, no. 3, pp. 332–341, 1992. [28] K. Zheng and S. Tellex, “pomdp py: A framework to build and solve POMDP problems,” in ICAPS 2020 Workshop on Planning and Robotics (PlanRob) , 2020. [29] J. C. Spall, “Implementation of the simultaneous perturbation algorithm for stochastic optimization,” IEEE Transactions on Aerospace and Electronic Systems , vol. 34, no. 3, pp. 817–823, 1998. [30] S. Karlin and Y. Rinott, “Classes of orderings of measures and related correlation inequalities. I. Multivariate totally positive distributions,” 
+
+Journal of Multivariate Analysis , vol. 10, no. 4, pp. 467–498, 1980. [31] D. Bertsekas, Dynamic Programming and Optimal Control: Volume II ,4th ed. Athena Scientific, 2012. [32] V. Kozyakin, “On accuracy of approximation of the spectral radius by the Gelfand formula,” Linear Algebra and Its Applications , vol. 431, no. 11, pp. 2134–2141, 2009.

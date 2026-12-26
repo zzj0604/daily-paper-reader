@@ -1,0 +1,57 @@
+{
+  "date": "20261226",
+  "date_label": "",
+  "generated_at": "2026-12-26 23:04:15 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.35951v1",
+      "route": "202612/26/2612.35951v1-benchmarking-data-driven-models-for-feedback-control-of-a-soft-fabric-based-pneumatic-elbow-actuator",
+      "title": "Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "switched-ets"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "用于反馈控制的数据驱动ARX与Koopman模型",
+      "first_seen_at": "2026-12-26 23:04:15 UTC",
+      "updated_at": "2026-12-26 23:04:15 UTC"
+    },
+    {
+      "paper_id": "2612.40096v1",
+      "route": "202612/26/2612.40096v1-monotonicity-in-sensor-scheduling-for-remote-state-estimation-over-hidden-markov-channels",
+      "title": "Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "switched-ets"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "基于保持时间的事件型传感器调度，用于不可靠隐马尔可夫信道下的远程状态估计",
+      "first_seen_at": "2026-12-26 23:04:15 UTC",
+      "updated_at": "2026-12-26 23:04:15 UTC"
+    },
+    {
+      "paper_id": "2612.40525v1",
+      "route": "202612/26/2612.40525v1-policy-gradient-algorithm-for-optimal-singular-control-problems-with-unknown-drift-and-cost",
+      "title": "Policy gradient algorithm for optimal singular control problems with unknown drift and cost",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "switched-ets"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "未知动态与代价下的无模型策略梯度控制",
+      "first_seen_at": "2026-12-26 23:04:15 UTC",
+      "updated_at": "2026-12-26 23:04:15 UTC"
+    }
+  ]
+}

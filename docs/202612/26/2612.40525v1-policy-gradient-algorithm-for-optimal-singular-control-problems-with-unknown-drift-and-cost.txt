@@ -1,0 +1,2532 @@
+Title: Policy gradient algorithm for optimal singular control problems with unknown drift and cost
+
+URL Source: https://arxiv.org/pdf/2612.40525v1
+
+Published Time: Fri, 25 Dec 2026 02:27:39 GMT
+
+Number of Pages: 22
+
+Markdown Content:
+# Policy gradient algorithm for optimal singular control problems with unknown drift and cost 
+
+Xiaodong Luo ∗ Xiang Yu †
+
+Abstract 
+
+This paper studies continuous-time model-free reinforcement learning for singular control problems featuring the policy gradient of singular control laws. We consider a general formu-lation of one-dimensional state process with two-sided singular controls, allowing no-action and intervening regions as well as absorbing and reflection boundaries. We parameterize the singular control law and derive the PDE characterization of the policy gradient with mixed Neumann and Dirichlet boundary conditions. The PDE characterization leads to a probabilistic represen-tation via the q-functions, which provides the foundation for the deterministic policy gradient algorithm. We design the detailed learning algorithms and illustrate their effective performance in two classes of applications. 
+
+Mathematics Subject Classification: 93E20, 93E35, 49K45 
+
+Keywords: Singular stochastic control, singular control law, continuous-time reinforcement learning, policy gradient representation, policy gradient algorithms 
+
+## 1 Introduction 
+
+Singular stochastic control problems have wide applications in quantitative finance where the deci-sion maker can adjust the underlying state through cumulative interventions either continuously or instantaneously. Different models have been considered in the literature according to specific nature of these problems. In optimal dividend, irreversible reinsurance, and natural resource extraction (see Jeanblanc-Picqu´ e and Shiryaev (1995); Kogan (2001); Yan et al. (2022), among others), the state process is typically controlled by a singular control in one direction. Meanwhile, in applica-tions of dividend and capital injections, inventory control, and portfolio selection with transaction costs (see Kulenko and Schmidli (2008); Shreve et al. (1984); Davis and Norman (1990), among oth-ers), the state process is often controlled by two singular controls in opposite directions. Moreover, the admissible actions when approaching the boundary of the solvency region vary across formula-tions, allowing absorbing (Matom¨ aki (2012)), reflecting (Kulenko and Schmidli (2008); Ferrari and Schuhmann (2019)), or both behaviors (Løkka and Zervos (2008); Zhu and Yang (2016); Lindensj¨ oand Lindskog (2020)). In some model settings, the optimal policies may take single-, two-, or even multi-barrier forms, see Junca et al. (2024). Conventional approaches in solving singular control problems heavily rely on the full knowledge of the model parameters. Reinforcement learning (RL) offers a new way to learn the optimal 
+
+> ∗Department of Applied Mathematics, The Hong Kong Polytechnic University, Kowloon, Hong Kong ( xiaodong. luo@polyu.edu.hk ).
+> †Department of Applied Mathematics, The Hong Kong Polytechnic University, Kowloon, Hong Kong ( xiang.yu@ polyu.edu.hk ).
+
+1arXiv:2612.40525v1 [math.OC] 24 Dec 2026 singular control when the underlying dynamics or reward function is not fully known. Despite the significant progress for continuous-time RL in regular stochastic control problems, RL theories and algorithms for singular control problems remain relatively under-developed. Recently, Liang et al. (2025) develops a model-free q-learning framework without entropy regularization, which is to learn the singular control law by region iterations. Policy gradient algorithm has been a core model-free RL algorithm with vast applications. Es-sentially, in this type of algorithm, the policy is parameterized and updated along the gradient direction of its performance criterion. Recently, policy gradient algorithm has attracted consider-able attention in continuous-time RL. Under entropy regularization, the stochastic policy gradient theory and algorithm has been studied in Jia and Zhou (2022). In the same exploratory framework, many further extensions have been studies in different models such as Zhao et al. (2023); Giegrich et al. (2024); Frikha et al. (2025). Later, Cheng et al. (2025) developed the continuous-time de-terministic policy gradient representation and algorithm for regular stochastic control problems without entropy regularization. Some subsequent contributions along this direction can be found in Cheng et al. (2026); Guo et al. (2026); Bo et al. (2026). For singular stochastic control problems, how to design a proper entropy regularization is still an open problem, which makes the learning of deterministic singular control policy, i.e., the sin-gular control law, more suitable and straightforward. In Liang et al. (2025), the deterministic singular control law is updated by the iteration of regions using the associated q-functions. Many applications allow us to deduce some structured control laws, making policy-gradient updates on structural parameters more direct than region iterations. For example, optimal policies often reduce to a single barrier in dividend problems or two barriers in dividend and capital injection problems. Therefore, the goal of this work is to develop the model-free policy gradient approach for some classes of singular control problems, which cover both one-sided and two-sided singular controls. Moreover, our problem formulation accommodates absorbing and reflecting boundaries, and allows multiple no-action and intervention regions. Our approach and algorithm can be regarded as a new extension of the deterministic policy gradient approach in Cheng et al. (2025) from regular controls to singular controls in the setting of one-dimensional state process. The main contributions of this work are as follows. First, to the best of our knowledge, this is the first study of continuous-time policy gradient RL for general singular control problems with one-dimensional state process. The policy in the context is formulated as the singular control law, which plays a role analogous to the feedback policy of regular control. Our framework is general enough to cover many financial applications of broad interest (see Remark 2 for listed examples), accommodating both one-sided and two-sided singular controls with absorbing and reflecting boundaries, as well as multi-barrier policy structures. Second, we establish both PDE and probabilistic characterizations of the policy gradient with respect to singular control law under mixed reflecting and absorbing boundaries. Handling both reflection and absorbing boundaries simultaneously leads to mathematical subtleties in boundary regularity and boundary conditions. It turns out that the policy gradient is continuous across reflection boundaries governed by Neumann boundary conditions, yet discontinuous across absorb-ing boundaries governed by Dirichlet boundary conditions. We give two probabilistic representa-tions with distinct implications: the first connects policy gradient optimality to matching superior smooth-fit conditions at the boundaries, while the second is reformulated via the q-functions for singular control defined in Liang et al. (2025). This q-function representation is essential to our RL design, which enables learning the policy gradient. Moreover, the q-function representation has no zero-order q-function terms for problems without absorbing boundaries, which simplifies critic learning compared with the q-learning methods in Liang et al. (2025). Finally, we develop policy gradient RL algorithms and illustrate their broad applicability 2through two distinct classes of applications. Specifically, the first example is a finite-horizon two-sided dividend and capital injection problem with two pure reflection barriers, while the second investigates an infinite-horizon one-sided dividend/harvesting problem from Junca et al. (2024) with multiple barriers of both reflection and absorbing types. The numerical results demonstrate the effectiveness and efficiency of our RL theories and algorithms. The rest of the paper is organized as follows. Section 2 introduces the model formulation and the singular control law as the policy to parameterize and learn. Section 3 is devoted to the main theoretical results of this paper, including the PDE characterization, two probabilistic representations, and a martingale characterization theorem. Section 4 applies the theories to two different classes of applications with algorithm design and numerical performance. 
+
+## 2 Problem Formulation and Singular Control Law 
+
+2.1 Problem formulation 
+
+Let (Ω , F, {F t}t∈[0 ,T ], P) be a filtered probability space satisfying the usual conditions, on which 
+
+{Bt}t∈[0 ,T ] is a standard one-dimensional Brownian motion. For a given time horizon T , we consider a finite-horizon singular control problem with one-dimensional state process and two singular controls acting in opposite directions, where the objec-tive is to minimize 
+
+J(x, t ; ξ) := Ex,t [︃∫︂ 
+
+> τt
+
+e−β(r−t)H(Xξr , r )dr +∫︂ 
+
+> τt
+
+e−β(r−t)c+(Xξr , r ) ◦ dξ +
+
+> r
+
++∫︂ 
+
+> τt
+
+e−β(r−t)c−(Xξr , r ) ◦ dξ − 
+
+> r
+
++ e−β(τ −t)F (Xξτ )1 τ =T]︃ , ∀(x, t ) ∈ Q, 
+
+(2.1) where ξ = ( ξ+, ξ −) denotes the pair of opposite singular controls; Q := Qx × [0 , T ] is the solvency region and Qsc := Qsc x × [0 , T ] is the state constraint region (see (b) of Definition 2.1) with Qx and 
+
+Qsc x being closed intervals satisfying Qsc x ⊂ Qx ⊂ R;
+
+τ := inf {︁ r ∈ [t, T ]⃓⃓ Xξr− /∈ int (Qx) or Xξr /∈ int (Qx)}︁ ∧ T (2.2) is the truncated exit time; the given continuous functions H(·, ·), F (·), and c±(·, ·) denote the running cost function, terminal cost function, and control cost/reward functions, respectively. We assume ξ+ and ξ− cannot increase simultaneously, and the integral with respect to dξ ± is defined by ∫︂ τt
+
+φ(Xξr , r ) ◦ dξ ± 
+
+> r
+
+:= ∫︂ 
+
+> τt
+
+φ(Xξr , r )d(ξ±)cr +∑︂  
+
+> r∈[t,τ ]
+
+∫︂ 
+
+> ∆ξ±
+> r
+> 0
+
+φ(Xξr− ± u, r )du, 
+
+where setting τ = T implies that terminal jumps are allowed. The controlled state process under ξ = ( ξ+, ξ −) follows the SDE {︄ 
+
+dX ξr = μ(Xξr , r )dr + σ(Xξr , r )dB r + dξ + 
+
+> r
+
+− dξ − 
+
+> r
+
+, ∀r ∈ [t, τ ],Xξt− = x. (2.3) 
+
+Remark 1. The case Qsc x = Qx = R corresponds to a problem with no exogenously imposed absorbing boundary or reflection boundary; the case Qsc x ⊊ Qx = R corresponds to a problem with exogenously imposed reflection boundaries such as constraining capital injection at zero wealth; the case Qsc x = Qx ⊊ R corresponds to a problem with exogenously imposed absorbing boundaries such as bankruptcy at zero wealth. For concrete examples, see the next remark. 3Remark 2. The formulation (2.1) can accommodate at least three cases of financial applications: 
+
+• Dividend and capital injection problem with mandatory injection at zero wealth: Qsc x =[0 , +∞) and Qx = R; ξ+ and ξ− denote the cumulative capital injection and dividend, respectively; the cost/reward functions are H ≡ 0, c− ≡ − 11+ δd , c+ ≡ 11−δc with δd ∈ [0 , +∞)and δc ∈ [0 , 1) being the unit transaction costs for dividend and capital injection, while −F (·)is the terminal liquidation reward. 
+
+• Dividend problem with bankruptcy: Qsc x = Qx = [0 , +∞); ξ− denotes the cumulative divi-dend; the cost/reward functions are H ≡ 0, c− ≡ − 11+ δd , c+ ≡ +∞, where c+ ≡ +∞ forces 
+
+ξ+ to remain constant (see Remark 3), while −F (·) is the terminal liquidation reward. 
+
+• Irreversible reinsurance problem: Qsc x = Qx = R; ξ− denotes the cumulative reinsurance; 
+
+H(·, ·) > 0, F (·) > 0 are the running cost and terminal cost functions, c−(·, ·) > 0 is the marginal cost of reinsurance, and c+ ≡ +∞.We only focus on (2.1) with initial x ∈ int (Qx). The definitions of admissible control and optimal control for Problem (2.1) are recalled as follows. 
+
+Definition 2.1. A control ξ = ( ξ+, ξ −) is admissible for Problem (2.1) if the following conditions hold: (a) ξ± is {F r}r∈[t,T ]-adapted, non-decreasing, and c` adl` ag, with ξ± 
+
+> t−
+
+= 0. ξ+ and ξ− cannot increase simultaneously, i.e., dξ + ⊥ dξ − almost surely on [ t, T ]. (b) The SDE (2.3) has a unique strong solution Xξ on [ t, τ ], and Xξr ∈ Qsc x for r ∈ [t, τ ] almost surely. Moreover, ( Xξτ , τ ) must belong to ∂Q , and no control jump is allowed at τ if Xξτ − ∈ ∂Q x.(c) It holds that 
+
+Ex,t ∫︂ 
+
+> τt
+
+e−β(r−t)|H(Xξr , r )|dr + Ex,t ∫︂ 
+
+> τt
+
+e−β(r−t)|c±(Xξr , r )| ◦ dξ ± 
+
+> r
+
++ Ex,t |F (Xξτ )|1{τ =T } < +∞.
+
+Denote the set of all admissible controls for Problem (2.1) by A(x,t ). An admissible control ˆξ =( ˆξ+, ˆξ−) is an optimal control if 
+
+J(x, t ; ˆξ) = inf 
+
+> ξ∈A (x,t )
+
+J(x, t ; ξ).
+
+Remark 3. It is immediate from Definition 2.1 that if c+ ≡ +∞, a control ξ = ( ξ+, ξ −) can be admissible only when ξ+ remains constant on [ t−, τ ]. 
+
+2.2 Singular control law 
+
+As in Liang et al. (2025), the singular control law is naturally the policy to learn in singular control problems. This subsection extends the notion of singular control law to the general case, allowing two singular controls of opposite directions. Recalling the classical optimal singular dividend and capital injection problems, it holds that, under some common settings and mild conditions, Problem (2.1) has a Skorokhod-reflection type optimal control ˆξ, which is generated by a no-action region W , an injection region P+, and a dividend region P−. This leads to the following definition. 
+
+Definition 2.2 (singular control law) . (1) A singular control law Ξ = ( W Ξ, P Ξ+ , P Ξ 
+
+> −
+
+) for Problem (2.1) is a partition of the solvency region Q with W Ξ ⊂ Qsc relatively open and P Ξ+ , P Ξ 
+
+> −
+
+relatively 4closed in Q. The sub-regions W Ξ, P Ξ+ , P Ξ 
+
+> −
+
+denote the no-action region and two intervening regions for ξ+ and ξ−, respectively. (2) A singular control law Ξ is admissible if for any initial ( x, t ) ∈ Q, the Skorokhod reflection problem ⎧⎪⎪⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎪⎪⎩
+
+dX Ξ 
+
+> r
+
+= μ(XΞ 
+
+> r
+
+, r )dr + σ(XΞ 
+
+> r
+
+, r )dB r + d(ξΞ)+ 
+
+> r
+
+− d(ξΞ)− 
+
+> r
+
+, ∀r ∈ [t, τ ],
+
+(XΞ 
+
+> r
+
+, r ) ∈ W Ξ, ∀r ∈ [t, τ ],
+
+(ξΞ)+ 
+
+> r
+
+= ( ξΞ)+ 
+
+> t−
+
++∫︁ rt 1{(XΞ    
+
+> r′,r ′)∈PΞ+}
+
+◦ d(ξΞ)+ 
+
+> r′
+
+, ∀r ∈ [t, τ ],
+
+(ξΞ)− 
+
+> r
+
+= ( ξΞ)− 
+
+> t−
+
++∫︁ rt 1{(XΞ    
+
+> r′,r ′)∈PΞ
+> −}
+
+◦ d(ξΞ)− 
+
+> r′
+
+, ∀r ∈ [t, τ ],XΞ 
+
+> t−
+
+= x, (ξΞ)+ 
+
+> t−
+
+= ( ξΞ)− 
+
+> t−
+
+= 0 ,
+
+(2.4) where τ is defined in (2.2) with Xξ replaced by XΞ, admits a unique strong solution ( XΞ, ξ Ξ) on [t, τ ], and ξΞ is admissible as in Definition 2.1. Moreover, we call ξΞ the singular control generated by Ξ at ( x, t ). 
+
+Remark 4. The definition implies the following three properties for admissible singular control law: (1) Q \ Qsc must be contained in P Ξ+⋃︁ P Ξ 
+
+> −
+
+.(2) Since P Ξ+ and P Ξ 
+
+> −
+
+are disjoint and closed in Q, they cannot share any boundary point in Q.(3) If c+ ≡ +∞, then admissibility requires ( ξΞ)+ ≡ 0. In this case, whenever compatible with the state constraint, we can restrict attention to singular control laws with W Ξ and P Ξ 
+
+> −
+
+only. We impose the following basic assumption for our further analysis. 
+
+Assumption 1. Assume that there exists an admissible singular control law ˆΞ such that the control 
+
+ξ ˆΞ generated by ˆΞ at ( x, t ) is an optimal singular control for Problem (2.1). Moreover, we assume the singular control generated by the singular control law with no-action region equaling the whole 
+
+Qsc is admissible under Definitions 2.1. Under Assumption 1, to find an optimal singular control, it suffices to minimize J(x, t ; Ξ) := 
+
+J(x, t ; ξΞ) over all admissible singular control laws. To facilitate the policy gradient approach, we first parameterize the singular control law Ξ by Ξ θ for some θ ∈ Θ ⊆ Rm and iterate the parameter 
+
+θ ∈ Θ along the negative policy gradient direction. We impose the following admissibility and regularity assumptions for the parameterization. 
+
+Assumption 2. Assume for any θ ∈ Θ, the singular control law Ξ θ is admissible. Moreover, for any θ ∈ Θ, the boundaries ∂P Ξθ 
+
+> +
+
+and ∂P Ξθ 
+
+> −
+
+in the interior of Q are locally representable in the form x = Γ( t | θ), where Γ ∈ C1(Tloc × Θloc ) and | ∂∂t Γ( t|θ)| < ∞. Here, Tloc and Θ loc denote some suitable neighborhoods of the corresponding time and parameter values, respectively. Moreover, we define 
+
+G(x, t ; θ) := ∇θΓ( t|θ), (2.5) and assume that G(x, t ; θ)̸ = 0 for any ( x, t ) ∈ (∂P Ξθ
+
+> +
+
+⋃︁ ∂P Ξθ 
+
+> −
+
+)⋂︁ int (Q). Under Assumption 2, we can classify the boundaries in terms of whether Skorokhod reflection can happen; see the next definition. 
+
+Definition 2.3. We classify the boundaries in ∂P Ξθ 
+
+> +
+
+and ∂P Ξθ 
+
+> −
+
+in the interior of Q into two major classes and an exception class: (1) For ( x, t ) ∈ ∂P Ξθ
+
+> +
+
+⋃︁ ∂P Ξθ 
+
+> −
+
+\ ∂Q , if ( x − ε, t ) ∈ P Ξθ 
+
+> +
+
+or ( x + ε, t ) ∈ P Ξθ 
+
+> −
+
+for ε sufficiently small, we write ( x, t ) ∈ S θref , which belongs to the reflection boundary. 5(2) For ( x, t ) ∈ ∂P Ξθ
+
+> +
+
+⋃︁ ∂P Ξθ 
+
+> −
+
+\ ∂Q , if ( x + ε, t ) ∈ P Ξθ 
+
+> +
+
+or ( x − ε, t ) ∈ P Ξθ 
+
+> −
+
+for ε sufficiently small, we write ( x, t ) ∈ S θabs , which belongs to the absorbing boundary. (3) For ( x, t ) ∈ ∂P Ξθ
+
+> +
+
+⋃︁ ∂P Ξθ 
+
+> −
+
+\ ∂Q , if ( x ± ε, t ) ∈ W Ξθ
+
+for ε sufficiently small, we write ( x, t ) ∈ E θ,which belongs to the corner points, or equivalently the intersection of Sθref and Sθabs .In general context, we denote Sref , Sabs , E as the corresponding boundaries for a singular control law. An illustration of the regions and boundaries is shown in Fig 1. In many common singular control problems, the optimal singular controls are generated by singular control laws with reflection boundaries Sref only. continuous path jumps 
+
+Figure 1: An illustration of the classification of regions and boundaries with an example trajectory. We also introduce the following definition describing the immediate jumps under Skorokhod reflection (2.4). 
+
+Definition 2.4. For any ( x, t ) ∈ Q, define the jump distances to the waiting region W Ξθ
+
+by 
+
+Dθ
+
+> +
+
+(x, t ) = inf {a > 0|(x + a, t ) ∈ W Ξθ
+
+},Dθ
+
+> −
+
+(x, t ) = inf {a > 0|(x − a, t ) ∈ W Ξθ
+
+},
+
+define the next state after the immediate jumps by 
+
+N θ
+
+> +
+
+(x, t ) = x + Dθ
+
+> +
+
+(x, t ),N θ
+
+> −
+
+(x, t ) = x − Dθ
+
+> −
+
+(x, t ),N θ(x, t ) = 
+
+⎧⎪⎨⎪⎩
+
+x, if ( x, t ) ∈ W Ξθ
+
+,N θ
+
+> +
+
+(x, t ), if ( x, t ) ∈ P Ξθ 
+
+> +
+
+,N θ
+
+> −
+
+(x, t ), if ( x, t ) ∈ P Ξθ 
+
+> −
+
+.
+
+In the following sections, Assumptions 1 and 2 are enforced, and it is assumed that μ, H, F, c ±
+
+in the model may be unknown. Our goal is to develop a model-free policy gradient algorithm to learn the optimal singular control law. 
+
+Notations: In the following sections ( ξΞθ
+
+)±,c , ∆( ξΞθ
+
+)± denote the continuous and discrete parts of ( ξΞθ
+
+)±. If some function φ or its derivatives φx, φ xx may not be continuous across the boundary 6Sθabs or Sθref , then we shall denote φW , φ Wx , φ Wxx as the limits from W Ξθ
+
+, and φP , φ Px , φ Pxx as the limits from P Ξθ 
+
+> +
+
+or P Ξθ 
+
+> −
+
+. We also write [︁ c + φ]︁ (x, t ; θ) = c(x, t ) + φ(x, t ; θ) with arbitrary function 
+
+c(x, t ) and φ(x, t ; θ) for simplicity. 
+
+## 3 Policy Gradient Representation for Singular Control Law 
+
+This section aims to derive the probabilistic representation for the policy gradient ∇θJ(x, t ; θ) ∈ Rm,and further establish the martingale characterization for RL implementation. First, we impose the following regularity assumption. 
+
+Assumption 3. Assume that for any θ ∈ Θ, the value function J(x, t ; θ) is regular enough in the sense that 
+
+J(·, ·; θ) ∈ C2,1(W Ξθ
+
+)⋂︂ C1,0(int (P Ξθ 
+
+> +
+
+)) ⋂︂ C1,0(int (P Ξθ 
+
+> −
+
+)) ,Jx is absolutely continuous across reflection boundaries Sθref , J is continuous across the absorbing boundaries Sθabs , and 
+
+Ex,t ∫︂ 
+
+> τt
+
+[︁ e−β(r−t)σ(Xξr , r )Jx(Xξr , r ; θ)]︁ 2dr < ∞, ∀ξ ∈ A (x,t ).
+
+In some existing studies without Sθabs , the above regularity of the value function is natural; see Remark 2.14 and Proposition 2.15 in Liang et al. (2025). Moreover, the value function is continuous across the absorbing boundaries, which satisfies Assumption 3. 
+
+3.1 PDE characterization of policy gradient 
+
+First, the value function J(x, t ; θ) := J(x, t ; Ξ θ) satisfies some PDEs with boundary conditions as stated in the next result. 
+
+Theorem 3.1 (PDEs for value functions) . Under Assumptions 2 ∼3, the function J(x, t ; θ) satisfies 
+
+H(x, t ) − βJ (x, t ; θ) + AJ(x, t ; θ) = 0 , ∀(x, t ) ∈ W Ξθ
+
+, (3.1) 
+
+c+(x, t ) + Jx(x, t ; θ) = 0 , ∀(x, t ) ∈ int (P Ξθ 
+
+> +
+
+), (3.2) 
+
+c−(x, t ) − Jx(x, t ; θ) = 0 , ∀(x, t ) ∈ int (P Ξθ 
+
+> −
+
+), (3.3) 
+
+J(x, T ; θ) = ˜F (x; θ) := F (N θ(x, T )) + ∫︂  
+
+> Dθ
+> +(x,T )0
+
+c+(x + u, T )du +∫︂  
+
+> Dθ
+> −(x,T )0
+
+c−(x − u, T )du, (3.4) 
+
+J(x, t ; θ) = 0 , ∀(x, t ) ∈ ∂Q x × [0 , T ), (3.5) 
+
+where the infinitesimal operator A is defined by Aφ(x, t ) = [︁ φt + μφ x + 12 σ2φxx ]︁ (x, t ) for any function φ : Q ↦ → R. (Later, for vector-valued functions, A is defined to apply componentwise.) Proof. The terminal and boundary conditions (3.4) ∼(3.5) trivially hold. We only show the remain-ing three equations. 
+
+Proof of (3.2) and (3.3) in the intervening regions: 
+
+For any ( x, t ) ∈ Q, the Skorokhod reflection (2.4) implies that ∆( ξΞθ
+
+)± 
+
+> t
+
+= Dθ
+
+> ±
+
+(x, t ), a.s. and XΞθ 
+
+> t
+
+= N θ(x, t ), a.s. .
+
+7As a result, for ( x, t ) ∈ P Ξθ 
+
+> +
+
+,
+
+J(x, t ; θ) = J(N θ
+
+> +
+
+(x, t ), t ; θ)+ ∫︂ 
+
+> Dθ
+> +(x,t )0
+
+c+(x+u, t )du = J(N θ
+
+> +
+
+(x, t ), t ; θ)+ ∫︂  
+
+> Nθ
+> +(x,t )
+> x
+
+c+(u, t )du. (3.6) Noting that ( N θ
+
+> +
+
+(x, t ), t ) ∈ S θref , which is locally {(x, t )|x = Γ( t|θ)} under Assumption 2, it holds locally that ∂∂x N θ
+
+> +
+
+(x, t ) = 0 and ∂∂x Dθ
+
+> +
+
+(x, t ) = −1. For ( x, t ) ∈ int (P Ξθ 
+
+> +
+
+), differentiating both sides of (3.6) with respect to x, we deduce that 
+
+Jx(x, t ; θ) = −c+(x, t ), ∀(x, t ) ∈ int (P Ξθ 
+
+> +
+
+).
+
+The proof of (3.3) is similar. For ( x, t ) ∈ P Ξθ 
+
+> −
+
+, we have 
+
+J(x, t ; θ) = J(N θ
+
+> −
+
+(x, t ), t ; θ) + ∫︂  
+
+> xNθ
+> −(x,t )
+
+c−(u, t )du. 
+
+One obtains (3.3) by differentiating the last formula with respect to x.
+
+Proof of (3.1) in the no-action region: 
+
+For any ( x, t ) ∈ W Ξθ
+
+, as W Ξθ
+
+is open, there exists a compact set K in the interior of W Ξθ
+
+such that ( x, t ) ∈ K . Define τK := inf {r ≥ t|(Xr, r ) /∈ K} . The Skorokhod reflection (2.4) implies that 
+
+ξr = ξt− for any r ≤ τK, which leads to 
+
+J(x, t ; θ) = Ex,t [︃∫︂ 
+
+> (t+h)∧τK
+> t
+
+e−β(r−t)H(Xr, r )dr + e−β[( t+h)∧τK−t]J(X(t+h)∧τK , (t + h) ∧ τK; θ)]︃ ,
+
+where X is the uncontrolled process following {︄ 
+
+dX r = μ(Xr, r )dr + σ(Xr, r )dB r, ∀r ∈ [t, τ ],Xt = x. 
+
+Applying Itˆ o’s formula and taking expectations yields 0 = Ex,t {︃ 1
+
+h∫︂ 
+
+> (t+h)∧τK
+> t
+
+e−β(r−t)[︂ H(Xr, r ) − βJ (Xr, r ; θ) + AJ(Xr, r ; θ)]︂ dr }︃ . (3.7) For any fixed w ∈ Ω, it holds that ( t + h) ∧ τK(w) = t + h for h sufficiently small, which implies lim 
+
+> h→0+
+
+1
+
+h∫︂ 
+
+> (t+h)∧τK
+> t
+
+e−β(r−t)[︂ H(Xr, r )−βJ (Xr, r ; θ)+ AJ(Xr, r ; θ)]︂ dr = H(x, t )−βJ (x, t ; θ)+ AJ(x, t ; θ),
+
+almost surely. Assumption 3 ensures that J ∈ C2,1(K). Then, we can take h → 0+ in (3.7) and use the dominated convergence theorem to obtain (3.1). 
+
+Remark 5. The above result is the necessary condition for the value function, which is different from Theorem 2.13 in Liang et al. (2025) that serves as a sufficient condition. The difference is that one has to find the PDE for the value function when using the policy gradient, while one constructs the policies and verifies that the value functions converge to the optimal value function in q-learning. The next theorem offers the PDE characterization of the policy gradient. 8Theorem 3.2 (PDEs for policy gradient) . Under Assumptions 2 ∼3, assume in addition that 
+
+J(x, t ; θ) as a function of (x, t, θ ) ∈ Q × Θ is in C2,1,1(W)⋂︁ C1,0,1(P+)⋂︁ C1,0,1(P−) where 
+
+W := {(x, t, θ ) ∈ Q × Θ|(x, t ) ∈ W Ξθ
+
+},
+
+P± := {(x, t, θ ) ∈ Q × Θ|(x, t ) ∈ int (P Ξθ 
+
+> ±
+
+)},
+
+and that the relevant derivatives admit continuous one-sided extensions to the corresponding smooth boundaries. Denote the policy gradient by f (x, t ; θ) := ∇θJ(x, t ; θ). Then f (x, t ; θ) satisfies 
+
+− βf (x, t ; θ) + Af (x, t ; θ) = 0 , ∀(x, t ) ∈ W Ξθ
+
+, (3.8) 
+
+f Wx (x, t ; θ) = [︁ ∓ c± 
+
+> x
+
+(x, t ) − JWxx (x, t ; θ)]︁ G(x, t ; θ), ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sθref , (3.9) 
+
+f W (x, t ; θ) = f P (x, t ; θ) + [︁ ∓ c±(x, t ) − JWx (x, t ; θ)]︁ G(x, t ; θ), ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sθabs , (3.10) 
+
+fx(x, t ; θ) = 0 , ∀(x, t ) ∈ int (P Ξθ 
+
+> +
+
+)⋃︂ int (P Ξθ 
+
+> −
+
+), , (3.11) 
+
+f (x, T ; θ) = ∇θ ˜F (x; θ), (3.12) 
+
+f (x, t ; θ) = 0 , ∀(x, t ) ∈ ∂Q x × [0 , T ), (3.13) 
+
+where G(·, ·; ·) is defined in (2.5). Proof. The equations (3.8),(3.11), (3.12), and (3.13) are directly obtained by differentiating the corresponding equations of J(x, t ; θ) in Theorem 3.1 with respect to θ. It remains to prove the Neumann-type boundary condition (3.9) on Sθref and the Dirichlet-type boundary condition (3.10) on Sθabs .First, consider a point ( x, t ) belonging to the reflection boundary Sθref . Without loss of gener-ality, we only prove the case ( x, t ) ∈ ∂P Ξθ 
+
+> +
+
+, and the ∂P Ξθ 
+
+> −
+
+case is similar and omitted. For the case ( x, t ) ∈ ∂P Ξθ
+
+> +
+
+⋂︁ Sθref , it holds that ( x + ε, t ) ∈ W Ξθ
+
+for sufficiently small ε > 0 (see Fig 1). Under Assumption 2, this reflection boundary can be locally written as x = Γ( t|θ). Under Assumption 3, it holds that J(x, t ; θ) is C1 in x across this local boundary x = Γ( t|θ), which yields 
+
+JWx (Γ( t|θ), t ; θ) + c+(Γ( t|θ), t ) = JPx (Γ( t|θ), t ; θ) + c+(Γ( t|θ), t ) = 0 .
+
+Differentiating the above formula with respect to θ, we obtain that 
+
+JWxx (Γ( t|θ), t ; θ)∇θΓ( t|θ) + f Wx (Γ( t|θ), t ; θ) + c+ 
+
+> x
+
+(Γ( t|θ), t )∇θΓ( t|θ) = 0 ,
+
+which yields (3.9) under ( x, t ) ∈ P Ξθ 
+
+> +
+
+.Now consider ( x, t ) belonging to the absorbing boundary Sθabs and we prove (3.10). Still, we only prove the case ( x, t ) ∈ P Ξθ 
+
+> +
+
+, and the other case is similar. For the case ( x, t ) ∈ P Ξθ
+
+> +
+
+⋂︁ Sθabs , it holds that ( x − ε, t ) ∈ W Ξθ
+
+for sufficiently small ε > 0 (see Fig 1). Under Assumption 2, this absorbing boundary can be locally written as x = Γ( t|θ). Under Assumption 3, it holds that J(x, t ; θ) is C0 in x across this local boundary x = Γ( t|θ), which yields 
+
+JW (Γ( t|θ), t ; θ) = JP (Γ( t|θ), t ; θ).
+
+Differentiating the above formula with respect to θ, we obtain that 
+
+JWx (Γ( t|θ), t ; θ)∇θΓ( t|θ) + f W (Γ( t|θ), t ; θ) = JPx (Γ( t|θ), t ; θ)∇θΓ( t|θ) + f P (Γ( t|θ), t ; θ)= − c+(Γ( t|θ), t )∇θΓ( t|θ) + f P (Γ( t|θ), t ; θ)which yields (3.10) under ( x, t ) ∈ P Ξθ 
+
+> +
+
+.9From the above theorem, the policy gradient f (x, t ; θ) satisfies a PDE in W Ξθ
+
+with Neumann boundary conditions at Sθref and Dirichlet boundary conditions at Sθabs . The policy gradient is only 
+
+C0 across the Sθref and even not C0 across Sθabs , implying that the regularity is one order weaker than that of the value function J(x, t ; θ). 
+
+3.2 Probabilistic representation of policy gradient 
+
+We can further deduce the probabilistic representation for the policy gradient using the PDEs in Theorem 3.2. 
+
+Theorem 3.3 (Probabilistic representation for policy gradient) . Under all assumptions in Theorem 3.2, assume: (i) the integrability condition 
+
+Ex,t [︂ e−β(τ −t)⃦⃦ ∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)⃦⃦ 1{τ =T }]︂ < +∞,
+
+Ex,t ∫︂ 
+
+> τt
+
+e−β(r−t)⃦⃦⃦[︁ (∓c± 
+
+> x
+
+− JWxx )G]︁ (XΞθ 
+
+> r
+
+, r ; θ)⃦⃦⃦ d(ξΞθ
+
+)±,c r < +∞,
+
+Ex,t ∑︂  
+
+> r∈[t,τ ]
+
+e−β(r−t)⃦⃦⃦[︁ (∓c± − JWx )G]︁ (XΞθ
+
+> r−
+
+, r ; θ)⃦⃦⃦ 1{∆( ξΞθ )±  
+
+> r>0}
+
+< ∞;
+
+(ii) the square integrability condition Ex,t ∫︁ τt e−2β(r−t)⃦⃦ fx(XΞθ 
+
+> r
+
+, r ; θ)⃦⃦ 2σ2(XΞθ 
+
+> r
+
+, r )dr < ∞;(iii) ξΞθ
+
+has at most finitely many jumps on [t, τ ] almost surely; then the policy gradient f (x, t ; θ) has the probabilistic representation: 
+
+f (x, t ; θ) = Ex,t [︃ e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } +∫︂ 
+
+> τt
+
+e−β(r−t)[︁ (c+ 
+
+> x
+
++ JWxx )G]︁ (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)+,c r
+
++∫︂ 
+
+> τt
+
+e−β(r−t)[︁ (c− 
+
+> x
+
+− JWxx )G]︁ (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)−,c r
+
++∑︂  
+
+> r∈[t,τ ]
+
+e−β(r−t)[︁ (−c+ − JWx )G]︁ (XΞθ
+
+> r−
+
+, r ; θ)1 {∆( ξΞθ )+ 
+
+> r>0}
+
++∑︂  
+
+> r∈[t,τ ]
+
+e−β(r−t)[︁ (c− − JWx )G]︁ (XΞθ
+
+> r−
+
+, r ; θ)1 {∆( ξΞθ )− 
+
+> r>0}
+
+]︃ , ∀(x, t ) ∈ W Ξθ ,f (x, t ; θ) = f (N θ(x, t ), t ; θ), ∀(x, t ) /∈ W Ξθ ,
+
+(3.14) 
+
+where the first expression for f on ∂W Ξθ
+
+may be discontinuous and should be understood as f W .Proof. Thanks to (3.11), we only need to prove the probabilistic representation for ( x, t ) ∈ W Ξθ .For ( x, t ) ∈ W Ξθ , let ( XΞθ
+
+, ξ Ξθ
+
+) be the solution to the Skorokhod reflection problem (2.4). Iteratively define the jump times of ξΞθ
+
+by 
+
+τ1 := inf {r ∈ [t, τ ] : ∆( ξΞθ
+
+)+ 
+
+> r
+
++ ∆( ξΞθ
+
+)− 
+
+> r
+
+> 0} ∧ τ, τk := inf {r ∈ (τk−1, τ ] : ∆( ξΞθ
+
+)+ 
+
+> r
+
++ ∆( ξΞθ
+
+)− 
+
+> r
+
+> 0} ∧ τ. 
+
+Denote the total number of jumps of a trajectory w ∈ Ω by K = K(w), then τk is defined for 1 ≤ k ≤ K + 1 with τK+1 = τ . Then, all jump times of ξΞθ
+
+are τk, 1 ≤ k ≤ K.10 Denote τ0 := t. Applying Itˆ o’s formula componentwise on ( τk−1, τ k) for all 1 ≤ k ≤ K + 1, it holds that 
+
+e−βτ k f W (XΞθ 
+
+> τk−
+
+, τ k; θ) − e−βτ k−1 f (XΞθ 
+
+> τk−1
+
+, τ k−1; θ)=∫︂ 
+
+> τk
+> τk−1
+
+e−βr [−βf + Af ]( XΞθ 
+
+> r
+
+, r ; θ)dr +∫︂ 
+
+> τk
+> τk−1
+
+e−βr [σf x]( XΞθ 
+
+> r
+
+, r ; θ)dB r
+
++∫︂  
+
+> τk−
+> τk−1
+
+e−βr f Wx (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)+,c r −∫︂  
+
+> τk−
+> τk−1
+
+e−βr f Wx (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)−,c r ,
+
+where the Itˆ o integral term has zero expectation due to the square integrability condition (ii). We emphasize that the pre-jump state ( XΞθ 
+
+> τk−
+
+, τ k) ∈ S abs where f is discontinuous, while the after-jump state ( XΞθ 
+
+> τk
+
+, τ k) ∈ S θref where f is continuous. Noting that there can only be continuous increase of (ξΞθ
+
+)± on ( τk−1, τ k) caused by reflection at Sθref , using (3.8) and (3.9), we then have 
+
+e−βτ k f W (XΞθ 
+
+> τk−
+
+, τ k; θ) − e−βτ k−1 f (XΞθ 
+
+> τk−1
+
+, τ k−1; θ)=∫︂ 
+
+> τk
+> τk−1
+
+e−βr [σf x]( XΞθ 
+
+> r
+
+, r ; θ)dB r +∫︂  
+
+> τk−
+> τk−1
+
+e−βr [︁ (−c+ 
+
+> x
+
+− JWxx )G]︁ (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)+,c r
+
+−∫︂  
+
+> τk−
+> τk−1
+
+e−βr [︁ (c− 
+
+> x
+
+− JWxx )G]︁ (XΞθ 
+
+> r
+
+, r ; θ)d(ξΞθ
+
+)−,c r , ∀1 ≤ k ≤ K + 1 .
+
+(3.15) On the other hand, for 1 ≤ k ≤ K, applying (3.11) and (3.10) to the jump at τk yields 
+
+e−βτ k f (XΞθ 
+
+> τk
+
+, τ k; θ) − e−βτ k f W (XΞθ 
+
+> τk−
+
+, τ k; θ)=e−βτ k f P (XΞθ 
+
+> τk−
+
+, τ k; θ) − e−βτ k f W (XΞθ 
+
+> τk−
+
+, τ k; θ)=e−βτ k[︂(︁ c+ + JWx)︁ G]︂ (XΞθ 
+
+> τk−
+
+, τ k; θ)1 ∆( ξΞθ )+ 
+
+> τk>0
+
++ e−βτ k[︂(︁ − c− + JWx)︁ G]︂ (XΞθ 
+
+> τk−
+
+, τ k; θ)1 ∆( ξΞθ )− 
+
+> τk>0
+
+.
+
+(3.16) Summing (3.15) for 1 ≤ k ≤ K + 1 and (3.16) for 1 ≤ k ≤ K, taking expectations, and using 
+
+τK+1 = τ with (3.12) ∼(3.13), we obtain (3.14). 
+
+Remark 6. Usually, when designing RL algorithms, the parameterization of J is required to satisfy a specific terminal condition independent of θ in order to apply martingale characterization theorems such as Theorem 4.1. Then ˜F would be independent of θ, and the terminal term in (3.14) would vanish. We readily have the next corollary. 
+
+Corollary 3.4. The following two statements are equivalent: (a) the superior smooth-fit conditions hold that 
+
+JWxx (x, t ; θ) = JPxx (x, t ; θ), ∀(x, t ) ∈ S θref ,JWx (x, t ; θ) = JPx (x, t ; θ), ∀(x, t ) ∈ S θabs ,
+
+(b) the policy gradient f (x, t ; θ) equals zero for all (x, t ) ∈ Q.
+
+11 Proof. Proof of (a) ⇒(b): 
+
+Under the superior smooth-fit condition, we have 
+
+c± 
+
+> x
+
+(x, t ) ± JWxx (x, t ; θ) = c± 
+
+> x
+
+(x, t ) ± JPxx (x, t ; θ) = 0 , ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sθref ,c±(x, t ) ± JWx (x, t ; θ) = c±(x, t ) ± JPx (x, t ; θ) = 0 , ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sθabs .
+
+Then, the conclusion follows from (3.14) 
+
+Proof of (b) ⇒(a): If f (x, t ; θ) ≡ 0 for all ( x, t ) ∈ Q, then f Wx (x, t ; θ) = 0 in (3.9) and 
+
+f W (x, t ; θ) = f P (x, t ; θ) in (3.10). With Assumption 2 that G(x, t ; θ)̸ = 0, the conclusion follows. The conclusion of this corollary is consistent with the C2 superior smooth-fit conditions com-monly used to characterize optimal reflection boundaries in singular control problems. The probabilistic representation (3.14) can be rewritten using the q-functions for singular con-trol, which are first introduced in Liang et al. (2025). 
+
+Proposition 3.5. Under the assumptions of Theorem 3.3, assume additionally that σ2(x, t ) >
+
+0 on Sθref , and that J ∈ C2,1(int (P Ξθ 
+
+> +
+
+)) ⋂︁ C2,1(int (P Ξθ 
+
+> −
+
+)) with the relevant derivatives admitting continuous one-sided extensions to the corresponding reflection boundaries. Let us introduce the q-functions 
+
+q± 
+
+> 0
+
+(x, t ; θ) := c±(x, t ) ± Jx(x, t ; θ),q1(x, t ; θ) := H(x, t ) − βJ (x, t ; θ) + AJ(x, t ; θ).
+
+Then, the policy gradient given in (3.14) can be equivalently presented by 
+
+f (x, t ; θ) = Ex,t {︃ e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } +∫︂ 
+
+> τt
+
+e−β(r−t)[︁ 2
+
+σ2 qP 
+
+> 1
+
+G]︁ (XΞθ 
+
+> r
+
+, r ; θ)[︁ d(ξΞθ
+
+)−,c r − d(ξΞθ
+
+)+,c r]︁ 
+
++∑︂  
+
+> r∈[t,τ ]
+
+e−β(r−t)[︂[︁ (q− 
+
+> 0
+
+)W G]︁ (XΞθ
+
+> r−
+
+, r ; θ)1 {∆( ξΞθ )− 
+
+> r>0}
+
+−[︁ (q+0 )W G]︁ (XΞθ
+
+> r−
+
+, r ; θ)1 {∆( ξΞθ )+ 
+
+> r>0}
+
+]︂}︃ , ∀(x, t ) ∈ W Ξθ ,f (x, t ; θ) = f (N θ(x, t ), t ; θ), ∀(x, t ) /∈ W Ξθ .
+
+(3.17) 
+
+Proof. For ( x, t ) ∈ S θref , by the first-order smooth fit, we have 
+
+qW 
+
+> 1
+
+(x, t ; θ) = H(x, t ) − βJ (x, t ; θ) + JWt (x, t ; θ)+ μ(x, t )Jx(x, t ; θ) + 12 σ2(x, t )JWxx (x, t ; θ),qP 
+
+> 1
+
+(x, t ; θ) = H(x, t ) − βJ (x, t ; θ) + JPt (x, t ; θ)+ μ(x, t )Jx(x, t ; θ) + 12 σ2(x, t )JPxx (x, t ; θ).
+
+Subtracting the above two expressions and noting that qW 
+
+> 1
+
+(x, t ; θ) = 0, we obtain 
+
+qP 
+
+> 1
+
+(x, t ; θ) = JPt (x, t ; θ) − JWt (x, t ; θ) + 12 σ2(x, t )[︁ JPxx (x, t ; θ) − JWxx (x, t ; θ)]︁ .
+
+12 Suppose the Sθref boundary is locally presented by x = Γ( t|θ), noting that 
+
+∂∂t J(Γ( t|θ), t ; θ) = Jx(Γ( t|θ)±, t ; θ) ∂∂t Γ( t|θ) + Jt(Γ( t|θ)±, t ; θ),
+
+we deduce that Jt is continuous across the boundary. Then, it follows that 
+
+qP 
+
+> 1
+
+(x, t ; θ) = 12 σ2(x, t )[︁ ∓ c± 
+
+> x
+
+(x, t ) − JWxx (x, t ; θ)]︁ , ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sθref . (3.18) On the other hand, for ( x, t ) ∈ S abs , we have (q± 
+
+> 0
+
+)W (x, t ; θ) = c±(x, t ) ± JWx (x, t ; θ),
+
+(q± 
+
+> 0
+
+)P (x, t ; θ) = c±(x, t ) ± JPx (x, t ; θ).
+
+Subtracting the above two expressions and noting that ( q± 
+
+> 0
+
+)P (x, t ; θ) = 0, we obtain (q± 
+
+> 0
+
+)W (x, t ; θ) = ±[︁ JWx (x, t ; θ) − JPx (x, t ; θ)]︁ = c±(x, t ) ± JWx (x, t ; θ), ∀(x, t ) ∈ ∂P Ξθ
+
+> ±
+
+⋂︂ Sabs .
+
+(3.19) Plugging (3.18) and (3.19) into (3.14), we obtain (3.17). 
+
+3.3 Martingale characterization for policy gradient 
+
+To end this section, we give the martingale characterization of the policy gradient based on (3.17), which will be useful later in algorithm design. By the second relation for ( W Ξθ )c in (3.17), one only needs to learn the policy gradient on W Ξθ .The following theorem characterizes the policy gradient in W Ξθ via an auxiliary martingale. 
+
+Theorem 3.6. Under all conditions in Theorem 3.3 and Proposition 3.5, given σ(·, ·) and Ξθ, θ 
+
+with the corresponding q1(·, ·; ·), q ± 
+
+> 0
+
+(·, ·; ·), G (·, ·; ·), then an arbitrary function ˜f (·, ·) defined on W Ξθ
+
+equals the policy gradient f (·, ·; θ) on W Ξθ if and only if: (i) The terminal condition holds that ˜f (x, T ) = ∇θ ˜F (x; θ) on W Ξθ , and the boundary condition holds that ˜f (x, t ) = 0 for x ∈ ∂Q x.(ii) For any initial (x, t ) ∈ W Ξθ , the process 
+
+Mr− := {︄ e−β(r−t) ˜f (XΞθ
+
+> r−
+
+, r ) + Ar−, r ≤ τ, Aτ , r > τ, r ∈ [t, T ], (3.20) 
+
+is an Rm-valued {F r−}r∈[t,T ] martingale, where the process A is defined by 
+
+Ar := ∫︂ 
+
+> r∧τt
+
+e−β(s−t)[︃ 2
+
+σ2 qP 
+
+> 1
+
+G]︃ (XΞθ 
+
+> s
+
+, s ; θ)[︁ d(ξΞθ
+
+)−,c s − d(ξΞθ
+
+)+,c s]︁ 
+
++∑︂  
+
+> s∈[t,r ∧τ]
+
+e−β(s−t)[︂[︁ (q− 
+
+> 0
+
+)W G]︁ (XΞθ
+
+> s−
+
+, s ; θ)1 {∆( ξΞθ )−  
+
+> s>0}
+
+−[︁ (q+0 )W G]︁ (XΞθ
+
+> s−
+
+, s ; θ)1 {∆( ξΞθ )+ 
+
+> s>0}
+
+]︂ .
+
+with At− := 0 and Ar− := lim  
+
+> s↑r
+
+As for r > t excluding the jump contribution at time r.Proof. The proof of ⇒: If ˜f equals the policy gradient, then clearly the terminal and the boundary conditions in (i) hold by Theorem 3.2. To prove the martingale property, using the probabilistic representation (3.17), we have 
+
+e−β(r−t)f (XΞθ
+
+> r−
+
+, r ; θ) = Ex,t [︁ e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } + AT − Ar− | F r−]︁ , ∀r ≤ τ, 
+
+13 which yields 
+
+Mr− = Ex,t [︂ e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } + AT | F r−]︂ , ∀r ≤ τ. 
+
+The last relation also holds for r > τ because AT = Aτ is Fr−-measurable when r > τ . Then, the integrability of e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } and AT implies the martingality of Mr−.
+
+The proof of ⇐: If (i) and (ii) hold, then the martingality in (ii) implies that ˜f (x, t ) = Mt− =
+
+Ex,t MT −. For τ = T , we have MT − = e−β(T −t)∇θ ˜F (XΞθ 
+
+> T−
+
+; θ) + AT − from (i). Comparing (3.17) at 
+
+t = T − and at t = T yields 
+
+e−β(T −t)∇θ ˜F (XΞθ 
+
+> T−
+
+; θ) − e−β(T −t)∇θ ˜F (XΞθ 
+
+> T
+
+; θ) = AT − AT −.
+
+Then, it holds for τ = T that 
+
+MT − = e−β(T −t)∇θ ˜F (XΞθ 
+
+> T−
+
+; θ) + AT − = e−β(T −t)∇θ ˜F (XΞθ 
+
+> T
+
+; θ) + AT .
+
+For τ < T , we have MT − = Aτ = AT . Then, for both τ < T and τ = T , it holds that 
+
+MT − = e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } + AT .
+
+Then, we have ˜f (x, t ) = Mt− = Ex,t MT − = Ex,t [︂ e−β(τ −t)∇θ ˜F (XΞθ 
+
+> τ
+
+; θ)1 {τ =T } + AT]︂ = f W (x, t ; θ),
+
+and the proof is complete. 
+
+Remark 7. If we have prior knowledge that there is no absorbing boundary in the interior of Q,such as our first example in Subsection 4.1, then the q± 
+
+> 0
+
+terms in (3.17) and (3.20) vanish. The critic no longer needs to learn q± 
+
+> 0
+
+, which is another advantage compared with the q-learning algorithm in Liang et al. (2025). 
+
+## 4 Actor-Critic Policy Gradient Algorithms and Applications 
+
+This section aims to design some actor-critic algorithms based on the policy gradient representation. The algorithms are presented and illustrated in two classes of financial applications. Before we start, it is worth noting that the results in the previous sections for finite-horizon problems can be readily extended to infinite-horizon problems with some minor modifications. Especially, the terminal conditions such as (3.4) and (3.12) are dropped; the transversality condition lim   
+
+> T→+∞
+
+Ex,t e−βT f (XΞθ 
+
+> T
+
+, T ; θ) = 0 is additionally required in Theorem 3.3; the terminal condition in Theorem 3.6 is replaced with the transversality condition. In all our algorithms, the critic possibly needs to evaluate the value function J(x, t ; θ), the q-functions q± 
+
+> 0
+
+(x, t ; θ), q 1(x, t ; θ), as well as the policy gradient f (x, t ; θ). The following theorem gives the simultaneous martingale characterization for J and the q-functions q± 
+
+> 0
+
+, q 1 as a direction modification of Theorem 3.5 in Liang et al. (2025) for the two-sided singular control problem, whose proof is omitted. 
+
+Theorem 4.1. Fix any policy parameter θ ∈ Θ, and suppose ˜J, ˜q± 
+
+> 0
+
+, and ˜q1 are four given functions on Q. Assume ˜J satisfies the same regularity condition as for J(·, ·; θ) in Assumption 3, the same terminal and boundary conditions (3.4) ∼(3.5) as for J(·, ·; θ), and 
+
+˜q± 
+
+> 0
+
+(x, t ) = 0 , ∀(x, t ) ∈ int (P Ξθ 
+
+> ±
+
+),
+
+14 ˜q1(x, t ) = 0 , ∀(x, t ) ∈ W Ξθ
+
+.
+
+Then, the following two statements are equivalent: (i) ˜J, ˜q± 
+
+> 0
+
+, and ˜q1 equal J(·, ·; θ), q± 
+
+> 0
+
+(·, ·; θ), and q1(·, ·; θ).(ii) For any admissible singular control η, the process 
+
+˜M := {︃ ˜Mr := e−β(r∧τ −t) ˜J(Xηr∧τ , r ∧ τ ) + ∫︂ 
+
+> r∧τt
+
+e−β(r′−t)[︁ H(Xηr′ , r ′) − ˜q1(Xηr′ , r ′)]︁ dr ′
+
++∫︂ 
+
+> r∧τt
+
+e−β(r′−t)[︁ c+(Xηr′ , r ′) − ˜q+0 (Xηr′ , r ′)]︁ ◦ dη +
+
+> r′
+
++∫︂ 
+
+> r∧τt
+
+e−β(r′−t)[︁ c−(Xηr′ , r ′) − ˜q− 
+
+> 0
+
+(Xηr′ , r ′)]︁ ◦ dη − 
+
+> r′
+
+, ∀r ∈ [t, T ]}︃ 
+
+(4.1) 
+
+is an {F r}r∈[t,T ] martingale. 
+
+Remark 8. If we do not need to learn q± 
+
+> 0
+
+as mentioned in Remark 7, we can just set η ≡ 0 and the martingale (4.1) reduces to ˜M := {︃ ˜Mr := e−β(r∧τ −t) ˜J(Xηr∧τ , r ∧ τ ) + ∫︂ 
+
+> r∧τt
+
+e−β(r′−t)[︁ H(Xηr′ , r ′) − ˜q1(Xηr′ , r ′)]︁ dr ′}︃ ,
+
+which will be used in two of our examples. The main steps of our actor-critic algorithms are briefly stated as follows: 
+
+Critic: Update the critic parameters for J, q ± 
+
+> 0
+
+, q 1 using the sample under η and the martingale (4.1), and update the critic parameters for f using the sample under Ξ θ and the martingale (3.20). 
+
+Actor: Update the actor parameters using the policy gradient f .We present two examples below with algorithms and numerical experiments. 
+
+4.1 A two-sided control example 
+
+Let us consider the problem (2.1) for a dividend and capital injection problem with mandatory capital injection at zero wealth, shown in Remark 2. We assume β, μ, σ, δ c, δ d are constants, and only μ is unknown. All wealth is liquidated via dividends at the terminal time, thus we have 
+
+F (x) = c−x = −x 
+
+> 1+ δd
+
+. The objective is now to minimize 
+
+J(x, t ; ξ) := Ex,t [︃∫︂ 
+
+> τt
+
+e−β(r−t) 11 − δc
+
+◦ dξ + 
+
+> r
+
++∫︂ 
+
+> τt
+
+e−β(r−t) −11 + δd
+
+◦ dξ − 
+
+> r
+
++ e−β(τ −t) −Xξτ
+
+1 + δd
+
+1{τ =T }]︃ ,
+
+where 
+
+Xξr = x + μ(r − t) + σ(Br − Bt) + ξ+ 
+
+> r
+
+− ξ− 
+
+> r
+
+, ∀r ∈ [t, τ ].
+
+The HJB equations characterizing the optimal dividend and injection boundaries are given by min {− βV (x, t ) + AV (x, t ), 11 − δc
+
++ Vx(x, t ), −11 + δd
+
+− Vx(x, t )} = 0 ,V (x, T ) = −x
+
+1 + δd
+
+, ∀x ∈ [0 , +∞), Vx(0 , t ) = −11 − δc
+
+, ∀t ∈ [0 , T ].
+
+(4.2) 
+
+Remark 9. For this problem, it is actually never optimal to inject capital unless necessary due to the discounting effect. The regularity and existence of a solution for the problem with fixed injection boundary at zero surplus is given in Ferrari and Schuhmann (2019). To illustrate the effectiveness of our theory for two-sided singular control problems, we assume the agent is not aware of the fact that the injection boundary is optimal at zero surplus. 15 A standard approach to numerically solve (4.2) is to approximate it by the penalty method, which solves 
+
+− βV (x, t ) + AV (x, t ) − K( 11 − δc
+
++ Vx(x, t )) − − K( −11 + δd
+
+− Vx(x, t )) − = 0 , ∀(x, t ) ∈ [0 , ˜M ] × [0 , T ],Vx(0 , t ) = −11 − δc
+
+, Vx( ˜M , t ) = −11 + δd
+
+, V (x, T ) = −x
+
+1 + δd
+
+,
+
+where K and ˜M are sufficiently large. In our numerical experiment, the model parameters are set as μ = 0 .1, σ = 0 .2, β = 0 .05 , δ c =0.1, δ d = 0 .05 , T = 1, and we use the penalty approach with ˜M = 1 .2, K = 2000 and a 3200 × 1600 mesh grid to give a benchmark. To design the policy network and the critic network for RL, we first introduce the time trans-formation u(t) := 1 −√︁ 1 − t/T to capture the potentially rapid variation of the boundaries near the terminal time. For the policy network, we parameterize the injection and dividend boundaries using p-th order Bernstein polynomials Bj,p (u) := (︁ pj)︁ uj (1 − u)p−j with 2 p parameters θ1,j ≥ 0 and 
+
+θ2,j > 0 for j = 0 , . . . , p − 1: Γθ
+
+> inj
+
+(t) = 
+
+> p−1
+
+∑︂ 
+
+> j=0
+
+θ1,j Bj,p (u(t)) , Γθ
+
+> div
+
+(t) = Γ θ
+
+> inj
+
+(t) + 
+
+> p−1
+
+∑︂ 
+
+> j=0
+
+θ2,j Bj,p (u(t)) .
+
+The critic network is constructed given the parameterized Γ θinj and Γ θdiv . In this example with only reflection boundaries, we only need to learn J and q1 by setting η ≡ 0 in the martingale (4.1). Define the state transformation y(x, t ) := ( x − Γθinj (t)) /(Γ θdiv (t) − Γθinj (t)). The value function J in the waiting region where x ∈ [Γ θinj (t), Γθdiv (t)] is parameterized by 
+
+Jζ (x, t ; θ) = − 11 + δd
+
+x+ 
+
+> 11−δc
+
+− 11+ δd
+
+2 (Γ θdiv (t)−Γθinj (t))[1 −y(x, t )] 2 +(1 −u(t)) N ζ (1 −u(t), h (y(x, t ))) with h(x) := 3 x2 − 2x3 satisfying h′(0) = h′(1) = 0 and N ζ being a neural network with scalar output. The above parameterization extends linearly into the intervening regions. Such parameter-ization is C1 in x with the required terminal constraint. The q1 function is linear in the intervening regions by definition, and can be parameterized by 
+
+qι
+
+> 1
+
+(x, t ; θ) = 
+
+⎧⎪⎨⎪⎩
+
+ηι
+
+> inj
+
+(1 − u(t)) + β 11−δc(︁ x − Γθinj (t))︁ , x < Γθinj (t),
+
+0, Γθinj (t) ≤ x ≤ Γθdiv (t),ηι
+
+> div
+
+(1 − u(t)) + β 11+ δd(︁ x − Γθdiv (t))︁ , x > Γθdiv (t),
+
+where N ι 
+
+> 1
+
+= ( ηι
+
+> inj
+
+, η ι
+
+> div
+
+) is a neural network with output of R2. The policy gradient f ϕ in the waiting region is parameterized by 
+
+f ϕ(x, t ; θ) = (1 − u(t)) N ϕ(1 − u(t), y (x, t )) ,
+
+where N ϕ is a neural network with output of R2p. The parameterization extends to the intervening region by copying the values at the boundaries. We use multi-step TD as in Cheng et al. (2025) to learn Jζ and qι
+
+> 1
+
+. Let Rθ = {W Ξθ
+
+, P Ξθ 
+
+> −
+
+, P Ξθ 
+
+> +
+
+}.For each region R ∈ R θ, we simulate BR uncontrolled trajectories starting in R under η ≡ 0. Each trajectory is stopped when it reaches the boundary of its starting region or at maturity, whichever occurs first. For trajectory ℓ in region R, let ( Xℓ,i , t ℓ,i )nℓ 
+
+> i=0
+
+denote its observations, including the 16 stopped endpoint. For each starting index i = 0 , . . . , n ℓ − 1, set j = min {i + L, n ℓ} and define the TD residual by 
+
+Dζ,ι ℓ,i = Jζ (Xℓ,i , t ℓ,i ; θ) − e−β(tℓ,j −tℓ,i )Jζ (Xℓ,j , t ℓ,j ; θ) + 
+
+> j−1
+
+∑︂ 
+
+> k=i
+
+e−β(tℓ,k −tℓ,i )qι
+
+> 1
+
+(Xℓ,k , t ℓ,k ; θ)( tℓ,k +1 − tℓ,k ).
+
+Let NR =∑︁ BR 
+
+> ℓ=1
+
+nℓ be the total number of TD starting points in region R. We minimize using SGD the averaged TD loss 
+
+LTD (ζ, ι ) = 13∑︂ R∈R θ
+
+1
+
+NRBR∑︂ 
+
+> ℓ=1
+> nℓ−1
+
+∑︂ 
+
+> i=0
+
+(︁ 
+
+Dζ,ι ℓ,i )︁ 2. (4.3) We minimize the squared martingale loss (abbr. ML) to learn f ϕ. For a batch of B trajectories under Ξ θ, we minimize using SGD the on-policy martingale loss 
+
+LML (ϕ) = ∆t
+
+2B
+
+> B
+
+∑︂  
+
+> ℓ=1
+> N−1
+
+∑︂ 
+
+> i=0
+
+⃦⃦⃦⃦⃦ 
+
+e−βt i f ϕ(Xℓ,i , t ℓ,i ; θ) − 
+
+> N−1
+
+∑︂ 
+
+> k=i
+
+Gℓ,ι,θ k⃦⃦⃦⃦⃦ 
+
+> 22
+
+, (4.4) 
+
+Gℓ,ι,θ k = 2e−βt ℓ,k 
+
+σ2[︂ qι
+
+> 1,div
+
+(tℓ,k ) ∇θΓθdiv (tℓ,k ) ∆ ξ− 
+
+> k
+
+− qι
+
+> 1,inj
+
+(tℓ,k ) ∇θΓθinj (tℓ,k ) ∆ ξ+
+
+> k
+
+]︂ ,
+
+where qι
+
+> 1,inj
+
+(t) and qι
+
+> 1,div
+
+(t) denote the one-sided limits of qι 
+
+> 1
+
+from the two intervening regions. The pseudo-code Algorithm 1 for this example is as follows. 
+
+Algorithm 1 RL algorithm for dividend and capital injection 
+
+INPUT: Number of episodes M , number of mesh grids N , batch sizes BR and B, multi-step L,critic parameterizations Jζ , q ι
+
+> 1
+
+, f ϕ and actor parameterization Ξ θ = (Γ θinj , Γθdiv ), initial learning rates and their learning rate schedule functions, actor evaluation grid G.Initialize parameters ζ, ι, ϕ, θ .
+
+for episode m = 1 , 2, · · · , M do 
+
+Simulate 3 BR uncontrolled trajectories under η ≡ 0 and B trajectories under Ξ θ.Update critic parameters ζ and ι by minimizing (4.3) using SGD. Update critic parameters ϕ by minimizing (4.4) using SGD. Update actor parameters θ by θ ← θ − αθlθ(m) 1
+
+> |G|
+
+∑︁ (x,t )∈G f ϕ(x, t ; θ). 
+
+end for 
+
+In the numerical experiment, we set the polynomial order p = 3, and all critic networks are fully connected neural networks with one hidden layer of 16 neurons and tanh activation. The total number of episodes is M = 1000; the numbers of mesh grids for J, q 1 and for f are 64 and 32, respectively; we set L = 8 and BR = B = 192. The initial critic and actor parameters are set as ( αζ , α ι, α ϕ, α θ) = (0 .0002 , 0.000025 , 0.0005 , 0.05 ∗ (1 , 1, 1) ⊤(1 , 1)), and the learning rate schedule functions are lζ (m) = e−m/ 150 , l ι(m) = e−m/ 250 , l ϕ(m) = (1 + m/ 200) −1, l θ(m) = e−m/ 200 .The results are shown in Figures 2 ∼3. 17 0 200 400 600 800 1000 Episodes 0.01 0.02 0.03 0.04 0.05 0.06 0.07 0.08 0.09 Error      
+
+> L2 Error of J
+> 0200 400 600 800 1000 Episodes 0.0075 0.0100 0.0125 0.0150 0.0175 0.0200 0.0225 0.0250 Error
+> L2 Error of q1
+
+Figure 2: L2 errors of the learned V and q1 relative to the benchmarks 0 200 400 600 800 1000 Episodes 0.00 0.02 0.04 0.06 0.08 Error           
+
+> L2 Error of Boundaries
+> Injection boundary Dividend boundary
+> 0.0 0.2 0.4 0.6 0.8 1.0 Time 0.00 0.01 0.02 0.03 0.04 Wealth
+> Injection boundary
+> benchmark initial learned
+> 0.0 0.2 0.4 0.6 0.8 1.0 Time 0.00 0.05 0.10 0.15 0.20 0.25 0.30 0.35 Wealth
+> Dividend boundary
+> benchmark initial learned
+
+Figure 3: Left: L2 errors of the learned boundaries relative to their benchmarks; Middle and Right: Comparison of the initial, learned, and benchmark boundaries. 
+
+4.2 A multibarrier example 
+
+In this subsection, we consider the infinite-horizon dividend/harvesting problem in Junca et al. (2024). The objective can be rewritten as minimizing 
+
+J(x; ξ) = Ex[︂∫︂ 
+
+τ
+
+0
+
+e−βt c(Xξt−) ◦ dξ t]︂ ,
+
+where τ = inf {t > 0|Xξt < 0} is the bankruptcy time and 
+
+Xξt = x + μt + σB t − ξt, ∀t ∈ [0 , τ ].
+
+The HJB for this problem is {︄ 
+
+min { σ2
+
+2 V ′′ (x) + μV ′(x) − βV (x), c (x) − V ′(x)} = 0 , x > 0,V (0) = 0 .
+
+We consider the same problem as Junca et al. (2024) with μ = 2 .4, σ = 2 , β = 0 .2 and c(x) = 
+
+− 0.3x2
+
+0.5x3−0.32 x+0 .2 , and assume μ and c(·) are unknown. The benchmark is computed by the penalty method similar to the previous example with ˜M = 8, K = 2000, and a 16000 mesh grid. We assume the agent is aware of the optimal solution structure that the waiting region is [0 , b ∗
+
+1)⋃︁ (b∗
+
+2, b ∗
+
+3) for some constants b∗
+
+i , i = 1 , 2, 3. Therefore, the policy can be parameterized by 
+
+bθ
+
+1 = θ1, b θ
+
+2 = θ1 + θ2, b θ
+
+3 = θ1 + θ2 + θ3 with θ = ( θ1, θ 2, θ 3) ∈ (0 , +∞)3.18 Given fixed θ, denote the state transformations y1(x) = x/b θ 
+
+> 1
+
+and y2(x) = ( x − bθ
+
+> 2
+
+)/(bθ 
+
+> 3
+
+− bθ
+
+> 2
+
+). The value function J is parameterized by 
+
+Jζ (x; θ) = 
+
+⎧⎪⎪⎪⎪⎪⎪⎨⎪⎪⎪⎪⎪⎪⎩
+
+Aζ
+
+> 1
+
+h1(y1(x)) + bθ
+
+> 1
+
+(N ζ 
+
+> 1
+
+)′(bθ
+
+> 1
+
+)h2(y1(x)) + N ζ 
+
+> 2
+
+(y1(x)) h3(y1(x)) , ∀x ∈ [0 , b θ
+
+> 1
+
+),Aζ 
+
+> 1
+
++ N ζ 
+
+> 1
+
+(x) − N ζ 
+
+> 1
+
+(bθ
+
+> 1
+
+), ∀x ∈ [bθ
+
+> 1
+
+, b θ
+
+> 2
+
+],Aζ 
+
+> 2
+
++ ( Aζ 
+
+> 3
+
+− Aζ
+
+> 2
+
+)h1(y2(x)) + ( bθ 
+
+> 3
+
+− bθ
+
+> 2
+
+)( N ζ 
+
+> 1
+
+)′(bθ
+
+> 3
+
+)h2(y2(x)) +N ζ 
+
+> 3
+
+(y2(x)) h3(y2(x)) , ∀x ∈ (bθ
+
+> 2
+
+, b θ
+
+> 3
+
+),Aζ 
+
+> 3
+
++ N ζ 
+
+> 1
+
+(x) − N ζ 
+
+> 1
+
+(bθ
+
+> 3
+
+), ∀x ∈ [bθ
+
+> 3
+
+, +∞)with h1(y) := 2 y − y2, h2(y) := y(y − 1), h3(y) = y(y − 1) 2, Aζ 
+
+> 2
+
+:= Aζ 
+
+> 1
+
++ N ζ 
+
+> 1
+
+(bθ
+
+> 2
+
+) − N ζ 
+
+> 1
+
+(bθ
+
+> 1
+
+), and Aζ
+
+> 1
+
+, A ζ
+
+> 3
+
+being two trainable scalar parameters, and N ζi , i = 1 , 2, 3 being three neural networks with scalar output. The q-functions are parameterized by 
+
+qκ 
+
+> 0
+
+(x; θ) = 
+
+⎧⎪⎨⎪⎩
+
+(1 − y1(x)) N κ 
+
+> 1
+
+(y1(x)) , x ∈ [0 , b θ
+
+> 1
+
+),
+
+(1 − y2(x)) N κ 
+
+> 2
+
+(y2(x)) , x ∈ (bθ
+
+> 2
+
+, b θ
+
+> 3
+
+),
+
+0, else ,qι
+
+> 1
+
+(x; θ) = 
+
+⎧⎪⎨⎪⎩
+
+N ι
+
+> 1
+
+(( x − bθ
+
+> 1
+
+)/(bθ 
+
+> 2
+
+− bθ
+
+> 1
+
+)) , x ∈ [bθ
+
+> 1
+
+, b θ
+
+> 2
+
+],N ι
+
+> 2
+
+(( x − bθ
+
+> 3
+
+)/( ˜M − bθ
+
+> 3
+
+)) , x ∈ [bθ
+
+> 3
+
+, +∞),
+
+0, else ,
+
+where N κi , i = 1 , 2 are two neural networks for q0 with scalar output, and N ιi , i = 1 , 2 are two neural networks for q1 with scalar output. The policy gradient is parameterized by 
+
+f ϕ(x; θ) = 
+
+⎧⎪⎪⎪⎪⎨⎪⎪⎪⎪⎩
+
+y1(x)N ϕ 
+
+> 1
+
+(y1(x))(1 , 0, 0) ⊤, 0 ≤ x < b θ
+
+> 1
+
+,N ϕ 
+
+> 1
+
+(1)(1 , 0, 0) ⊤, bθ 
+
+> 1
+
+≤ x ≤ bθ
+
+> 2
+
+,N ϕ 
+
+> 1
+
+(1)(1 , 0, 0) ⊤ + qκ 
+
+> 0
+
+(bθ
+
+> 2
+
++; θ)(1 , 1, 0) ⊤ + y2(x)N ϕ 
+
+> 2
+
+(y2(x)) , bθ 
+
+> 2
+
+< x < b θ
+
+> 3
+
+,N ϕ 
+
+> 1
+
+(1)(1 , 0, 0) ⊤ + qκ 
+
+> 0
+
+(bθ
+
+> 2
+
++; θ)(1 , 1, 0) ⊤ + N ϕ 
+
+> 2
+
+(1) , x ≥ bθ
+
+> 3
+
+,
+
+where N ϕ 
+
+> 1
+
+and N ϕ 
+
+> 2
+
+are neural networks with scalar-valued and R3-valued outputs, respectively. We use on-policy ML to learn Jζ . Specifically, we simulate B trajectories under Ξ θ, and calculate the accumulated discounted control cost for each trajectory ℓ as Cℓ,t =∫︁ t 
+
+> 0
+
+e−βs c(Xℓs−) ◦ dξ ℓs, where 
+
+t ∈ [0 , S ℓ] with Sℓ = τℓ ∧ S and S being a prescribed simulation horizon. Then we minimize the following martingale loss with λJ set as 0 .5: 
+
+LJ
+
+> ML
+
+(ζ) = 12B
+
+> B
+
+∑︂ 
+
+> ℓ=1
+
+[︂⃓⃓⃓ 
+
+Jζ (Xℓ
+
+> 0−
+
+; θ) − Cℓ,S ℓ⃓⃓⃓ 
+
+> 2
+
++ λJ∫︂ 
+
+> Sℓ
+> 0
+
+⃓⃓⃓ e−βt Jζ (Xℓt ; θ) − (Cℓ,S ℓ − Cℓ,t )⃓⃓⃓ 2
+
+dt ]︂ . (4.5) We still use multi-step TD to learn qκ 
+
+> 0
+
+and qι
+
+> 1
+
+. Let Wθ = {(0 , b θ
+
+> 1
+
+), (bθ
+
+> 2
+
+, b θ
+
+> 3
+
+)} and Pθ = {(bθ
+
+> 1
+
+, b θ
+
+> 2
+
+), (bθ
+
+> 3
+
+, +∞)},and let Rθ = Wθ ∪ P θ. For R ∈ R θ, we simulate BR trajectories under η, which is designed to make a jump of size 0 .02 times the width of R (the width for R = [ bθ
+
+> 3
+
+, +∞) is truncated by ˜M − bθ
+
+> 3
+
+)with probability 0 .05 at each grid point and remains constant otherwise. Still, each trajectory is stopped upon reaching the boundary of its starting region or at the prescribed simulation horizon 
+
+S. For trajectory ℓ in region R, denote by X− 
+
+> ℓ,k
+
+and X+ 
+
+> ℓ,k
+
+the states immediately before and after the jump at tℓ,k , respectively, and by ( X− 
+
+> ℓ,n ℓ
+
+, t ℓ,n ℓ ) the stopped endpoint. For each i = 0 , . . . , n ℓ − 1, 19 set j = min {i + L, n ℓ} and define the multi-step TD residuals associated with the jumps and the uncontrolled evolution, respectively, by 
+
+Djump  
+
+> ℓ,i
+
+(ζ, κ ) := 
+
+> j−1
+
+∑︂ 
+
+> k=i
+
+e−β(tℓ,k −tℓ,i )[︃ Jζ (X−
+
+> ℓ,k
+
+; θ) − Jζ (X+
+
+> ℓ,k
+
+; θ) − Cℓ,k +∫︂ 
+
+> X−
+> ℓ,k
+> X+
+> ℓ,k
+
+qκ 
+
+> 0
+
+(z; θ)dz ]︃ ,Dunc  
+
+> ℓ,i
+
+(ζ, ι ) := Jζ (X−
+
+> ℓ,i
+
+; θ) − e−β(tℓ,j −tℓ,i )Jζ (X− 
+
+> ℓ,j
+
+; θ) + 
+
+> j−1
+
+∑︂ 
+
+> k=i
+
+e−β(tℓ,k −tℓ,i )[︁ Jζ (X+
+
+> ℓ,k
+
+; θ) − Jζ (X−
+
+> ℓ,k
+
+; θ)+ qι
+
+> 1
+
+(X+
+
+> ℓ,k
+
+; θ)( tℓ,k +1 − tℓ,k )]︁ ,
+
+where Cℓ,k is the observed control cost at tℓ,k . Let Iℓ ={︁ i :∑︁ min {i+L,n ℓ}− 1 
+
+> k=i
+
+∆ηℓ,k > 0}︁ be the set of starting indices whose multi-step window has at least one jump, and denote NR =∑︁ BR 
+
+> ℓ=1
+
+nℓ and ˜︁ 
+
+NR =∑︁ BR 
+
+> ℓ=1
+
+|I ℓ|. Since q0 vanishes in the action regions and q1 vanishes in the waiting regions, we can learn qκ 
+
+> 0
+
+and qι 
+
+> 1
+
+by minimizing, respectively, 
+
+Lq0
+
+> TD
+
+(κ) = 12∑︂ R∈W θ
+
+1˜︁ 
+
+NRBR∑︂ 
+
+> ℓ=1
+
+∑︂ i∈I ℓ(︁ 
+
+Djump  
+
+> ℓ,i
+
+(ˆζ, κ ))︁ 2, (4.6) 
+
+Lq1
+
+> TD
+
+(ι) = 12∑︂ R∈P θ
+
+1
+
+NRBR∑︂ 
+
+> ℓ=1
+> nℓ−1
+
+∑︂ 
+
+> i=0
+
+(︁ 
+
+Dunc  
+
+> ℓ,i
+
+(ˆζ, ι ))︁ 2. (4.7) The policy gradient f ϕ is still learned using on-policy ML, by minimizing 
+
+LML (ϕ) = 12B
+
+> B
+
+∑︂ 
+
+> ℓ=1
+
+∫︂ 
+
+> τℓ∧S
+> 0
+
+⃦⃦⃦⃦⃦ e−βt f ϕ(Xℓt ; θ) −∫︂ 
+
+> τℓ∧St
+
+e−βs dG ℓs⃦⃦⃦⃦⃦ 
+
+> 22
+
+dt, (4.8) 
+
+dG ℓs = 2
+
+σ2 qι
+
+> 1
+
+(bθ
+
+> 1
+
++; θ)(1 , 0, 0) ⊤dD ℓ, 1 
+
+> s
+
++ 2
+
+σ2 qι
+
+> 1
+
+(bθ
+
+> 3
+
++; θ)(1 , 1, 1) ⊤dD ℓ, 3 
+
+> s
+
++ qκ 
+
+> 0
+
+(bθ
+
+> 2
+
++; θ)(1 , 1, 0) ⊤d1{s≥ρℓ},
+
+where Dℓ, 1 and Dℓ, 3 denote the increments at bθ 
+
+> 1
+
+and bθ
+
+> 3
+
+, and ρℓ is the time of reaching bθ
+
+> 2
+
+.The pseudo-code Algorithm 2 for this example is as follows. 
+
+Algorithm 2 RL algorithm for multibarrier dividend/harvesting 
+
+INPUT: Number of episodes M , number of mesh grids N , batch sizes BJ , B R and B, multi-step L,critic parameterizations Jζ , q ι
+
+> 1
+
+, q κ 
+
+> 0
+
+, f ϕ and actor parameterization Ξ θ = ( bθ
+
+> 1
+
+, b θ
+
+> 2
+
+, b θ
+
+> 3
+
+), initial learning rates and learning rate schedule functions, actor evaluation grid G.Initialize parameters ζ, ι, κ, ϕ, θ .
+
+for episode m = 1 , 2, · · · , M do 
+
+Simulate 4 BR off-policy trajectories under η and 4 BJ + B on-policy trajectories under Ξ θ.Update critic parameters ζ by minimizing (4.5) using Adam. Update critic parameters ι and κ by minimizing (4.7) and (4.6) using Adam. Update critic parameters ϕ by minimizing (4.8) using Adam. Update actor parameters θ by θ ← θ − αθlθ(m) 1
+
+> |G|
+
+∑︁ x∈G f ϕ(x; θ). 
+
+end for 
+
+In the numerical experiment, all neural networks are fully connected with one hidden layer of 12 neurons and tanh activation. The total number of episodes is M = 1000, with the first 100 warm-up episodes used only for critic learning. For multi-step TD, we set L = 16 and BR = 96. For on-policy 20 ML, we simulate BJ = 96 trajectories from each region for learning J, and B = 24 trajectories for learning f . The simulation horizon for both is set to 20. The initial critic learning rates are set as ( αζ , α κ, α ι, α ϕ) = (0 .012 , 0.008 , 0.00025 , 0.002), and the corresponding learning rate schedule functions are lζ (m) = e−m/ 350 , lκ(m) = e−m/ 350 , lι(m) = e−m/ 200 , and lϕ(m) = (1 + m/ 350) −1. For actor learning, the initial parameter is θ(0) = (1 .1, 0.4, 1.25) ⊤, and the initial learning rate vector is 
+
+αθ = 0 .01(1 .2, 0.7, 3.8) ⊤, with exponential decay lθ(m) = e−m/ 350 . The results are shown in Figure 4∼50 200 400 600 800 1000 Episodes 0.0 0.5 1.0 1.5 2.0           
+
+> L2 error
+> J
+> 0200 400 600 800 1000 Episodes 0.1 0.2 0.3 0.4
+> L2 error
+> q0
+> 0200 400 600 800 1000 Episodes 0.10 0.12 0.14 0.16 0.18 0.20 0.22 0.24
+> L2 error
+> q1
+
+Figure 4: L2 errors of the learned V , q0 and q1 relative to their benchmarks 0 200 400 600 800 1000 Episodes 0.925 0.950 0.975 1.000 1.025 1.050 1.075 1.100           
+
+> b1
+> b1
+> Initial Learned Benchmark 0200 400 600 800 1000 Episodes 1.15 1.20 1.25 1.30 1.35 1.40 1.45 1.50
+> b2
+> b2
+> Initial Learned Benchmark 0200 400 600 800 1000 Episodes 2.2 2.3 2.4 2.5 2.6 2.7
+> b3
+> b3
+> Initial Learned Benchmark
+
+Figure 5: Comparison of the initial, learned, and benchmark boundaries. 
+
+Acknowledgements : Xiang Yu is supported by the Hong Kong RGC General Research Fund (GRF) under grants no.15211524, no.15214125, no.15306523 and by the Research Centre for Quantitative Finance at the Hong Kong Polytechnic University under grant no.P0042708. 
+
+## References 
+
+L. Bo, Y. Huang, and C. Lu. Boundary-aware reinforcement learning for hypercube state spaces via deterministic policy gradient. Preprint, arXiv:2610.09712 , 2026. Z. Cheng, X. Guo, and Y. Zhang. Deterministic policy gradient for reinforcement learning with continuous time and state. Preprint arXiv:2509.23711 , 2025. Z. Cheng, X. Guo, H. Pham, and Y. Zhang. Actor-critic learning for extended mean field control with deterministic policies. Preprint, arXiv:2607.11005 , 2026. 21 M. H. A. Davis and A. R. Norman. Portfolio selection with transaction costs. Mathematics of Operations Research , 15(4):676–713, 1990. G. Ferrari and P. Schuhmann. An optimal dividend problem with capital injections over a finite horizon. SIAM Journal on Control and Optimization , 57(4):2686–2719, 2019. N. Frikha, M. Germain, M. Lauriere, H. Pham, and X. Song. Actor-critic learning for mean-field control in continuous time. Journal of Machine Learning Research , 26(127):1–42, 2025. M. Giegrich, C. Reisinger, and Y. Zhang. Convergence of policy gradient methods for finite-horizon exploratory linear-quadratic control problems. SIAM Journal on Control and Optimization , 62 (2):1060–1092, 2024. X. Guo, Y. Huang, and X. Yu. Deterministic policy gradient for learning equilibrium in time-inconsistent control problems. Preprint, arXiv:2606.11798 , 2026. M. Jeanblanc-Picqu´ e and A. N. Shiryaev. Optimization of the flow of dividends. Russian Mathe-matical Surveys , 50(2):257–277, 1995. Y. Jia and X. Zhou. Policy gradient and actor–critic learning in continuous time and space: Theory and algorithms. Journal of Machine Learning Research , 23(275):1–50, 2022. M. Junca, H. A. Moreno-Franco, and J.-L. P´ erez. An optimal multibarrier strategy for a singular stochastic control problem with a state-dependent reward. Applied Mathematics & Optimization ,90(2):37, 2024. L. Kogan. An equilibrium model of irreversible investment. Journal of Financial Economics , 62 (2):201–245, 2001. N. Kulenko and H. Schmidli. Optimal dividend strategies in a cram´ er–lundberg model with capital injections. Insurance: Mathematics and Economics , 43(2):270–278, 2008. Z. Liang, X. Luo, and X. Yu. A reinforcement learning framework for some singular stochastic control problems. Preprint, arXiv:2506.22203 , 2025. K. Lindensj¨ o and F. Lindskog. Optimal dividends and capital injection under dividend restrictions. 
+
+Mathematical Methods of Operations Research , 92(3):461–487, 2020. A. Løkka and M. Zervos. Optimal dividend and issuance of equity policies in the presence of proportional costs. Insurance: Mathematics and Economics , 42(3):954–961, 2008. P. Matom¨ aki. On solvability of a two-sided singular control problem. Mathematical Methods of Operations Research , 76(3):239–271, 2012. S. E. Shreve, J. P. Lehoczky, and D. P. Gaver. Optimal consumption for general diffusions with absorbing and reflecting barriers. SIAM Journal on Control and Optimization , 22(1):55–75, 1984. T. Yan, K. Park, and H. Y. Wong. Irreversible reinsurance: A singular control approach. Insurance: Mathematics and Economics , 107:326–348, 2022. H. Zhao, W. Tang, and D. D. Yao. Policy optimization for continuous reinforcement learning. In 
+
+Advances in Neural Information Processing Systems , volume 36, pages 13637–13663, 2023. J. Zhu and H. Yang. Optimal capital injection and dividend distribution for growth restricted diffusion models with bankruptcy. Insurance: Mathematics and Economics , 70:259–271, 2016. 22

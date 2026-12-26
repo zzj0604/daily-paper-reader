@@ -1,0 +1,54 @@
+{
+  "label": "2026-12-26",
+  "date": "2026-12-26",
+  "generated_at": "2026-12-26T23:04:16",
+  "count": 3,
+  "papers": [
+    {
+      "paper_id": "202612/26/2612.35951v1-benchmarking-data-driven-models-for-feedback-control-of-a-soft-fabric-based-pneumatic-elbow-actuator",
+      "section": "quick",
+      "title_en": "Benchmarking Data-Driven Models for Feedback Control of a Soft Fabric-Based Pneumatic Elbow Actuator",
+      "authors": "Mehrnoosh Ayazi, Konstantinos Karydis",
+      "date": "2026-12-21",
+      "pdf": "https://arxiv.org/pdf/2612.35951v1",
+      "score": "7.0",
+      "evidence": "用于反馈控制的数据驱动ARX与Koopman模型",
+      "tldr": "针对软织物气动肘部执行器非线性和迟滞强、解析建模困难的问题，论文评估数据驱动模型对反馈控制的支持能力。作者比较带外源输入的自回归模型和Koopman算子模型，并分别嵌入线性二次积分与模型预测积分控制器，与PID基线在统一闭环指标下进行设定点调节、扰动抑制和阶跃跟踪实验。结果表明，仅看预测精度不足以判断控制适用性，需结合闭环性能选择数据驱动模型，为软体执行器控制提供基准。",
+      "tags": "query:switched-ets",
+      "abstract_en": "Soft pneumatic actuators are promising for wearable assistive devices, but their nonlinear dynamics and hysteresis make model-based control challenging. Data-driven models offer a practical alternative to analytical models, yet their predictive accuracy alone does not indicate how well they support feedback control. This work compares autoregressive models with exogenous input (ARX) and Koopman operator-based models within linear quadratic integral (LQI) and model predictive integral (MPCI) controllers, against a proportional-integral-derivative (PID) baseline. All controllers were tuned to a common closed-loop specification and evaluated in setpoint regulation, disturbance rejection, and step tracking experiments on an infant-scale elbow test rig with six fabric-based pneumatic actuators. At matched rise time and overshoot, the model-based controllers required up to $25\\%$ lower root-mean-square (RMS) pressure than PID during setpoint regulation and $7-15\\%$ lower during step tracking, consistent with their effort-penalizing costs. However, PID reached and held the target ($\\pm1.5^\\circ$) in the most tracking steps ($52.8\\%$ over $32.8-41.1\\%$), and no model-based controller recovered from disturbances faster than PID, with MPCI settling roughly three to four times more slowly. Although the ARX model predicted more accurately than the Koopman model over seven steps, neither model performed best across tests; their relative performance depended on the control formulation.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202612/26/2612.40096v1-monotonicity-in-sensor-scheduling-for-remote-state-estimation-over-hidden-markov-channels",
+      "section": "quick",
+      "title_en": "Monotonicity in Sensor Scheduling for Remote State Estimation over Hidden Markov Channels",
+      "authors": "Koei Mitsuhashi, Hampei Sasahara",
+      "date": "2026-12-24",
+      "pdf": "https://arxiv.org/pdf/2612.40096v1",
+      "score": "7.0",
+      "evidence": "基于保持时间的事件型传感器调度，用于不可靠隐马尔可夫信道下的远程状态估计",
+      "tldr": "在信道模态不可观测的远程状态估计中，调度器只能依据距上次成功传输的保持时间做决策，而标准单调性论证因转移核不满足二阶全正性而失效。本文提出状态空间折叠技术，恢复转移核的保序性质，从而重新建立最优调度策略关于保持时间的单调结构。基于该结构可以给出更高效的调度与阈值形式刻画，在估计性能与动作代价之间取得平衡。该结果为部分可观测通信约束下的事件型传输调度提供了结构性理论支撑。",
+      "tags": "query:switched-ets",
+      "abstract_en": "This study considers sensor scheduling for remote state estimation over an unreliable channel with a hidden Markovian mode. A scheduler selects actions based on the time elapsed since the last successful transmission (holding time), observed through acknowledgment feedback from a remote estimator, to balance estimation performance and action cost. While structural monotonicity has been established in various settings with observable channel modes, standard monotonicity arguments fail under partial observability because the holding-time transition kernel violates total positivity of order two. In this paper, we restore the order-preserving property of the transition kernel by introducing a novel technique called state-space folding. This enables us to prove that the value function is increasing in the holding time and in the belief with respect to the monotone likelihood ratio (MLR) order. Furthermore, in an optimal stopping formulation, we prove that the stopping region is an MLR upper set that expands with the holding time. Leveraging this structure, we develop a computationally efficient policy design algorithm that optimizes a low-dimensional family of structured policies via simultaneous perturbation stochastic approximation. Numerical examples demonstrate near-optimal performance with nearly constant training time as the number of channel modes increases and greater robustness to hyperparameters than unstructured policies.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202612/26/2612.40525v1-policy-gradient-algorithm-for-optimal-singular-control-problems-with-unknown-drift-and-cost",
+      "section": "quick",
+      "title_en": "Policy gradient algorithm for optimal singular control problems with unknown drift and cost",
+      "authors": "Xiaodong Luo, Xiang Yu",
+      "date": "2026-12-24",
+      "pdf": "https://arxiv.org/pdf/2612.40525v1",
+      "score": "6.0",
+      "evidence": "未知动态与代价下的无模型策略梯度控制",
+      "tldr": "针对连续时间奇异控制问题中漂移项和代价函数未知、难以建立显式模型进行最优控制设计的问题，论文研究无模型强化学习方法。作者参数化奇异控制律，推导带混合边界条件的策略梯度偏微分方程刻画，并借助q函数给出概率表示，进而设计确定性策略梯度算法。该工作将无模型学习扩展到含双侧奇异控制、无动作区和边界约束的控制问题，为未知动态下的数据驱动控制提供了理论和方法基础。",
+      "tags": "query:switched-ets",
+      "abstract_en": "This paper studies continuous-time model-free reinforcement learning for singular control problems featuring the policy gradient of singular control laws. We consider a general formulation of one-dimensional state process with two-sided singular controls, allowing no-action and intervening regions as well as absorbing and reflection boundaries. We parameterize the singular control law and derive the PDE characterization of the policy gradient with mixed Neumann and Dirichlet boundary conditions. The PDE characterization leads to a probabilistic representation via the q-functions, which provides the foundation for the deterministic policy gradient algorithm. We design the detailed learning algorithms and illustrate their effective performance in two classes of applications.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}
